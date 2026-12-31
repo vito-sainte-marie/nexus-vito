@@ -2,8 +2,8 @@
 -- ECRITE, JAMAIS APPLIQUEE PAR L'AUTEUR : Guardian l'applique sur Test sur GO, la Production sur un GO distinct du gerant.
 --
 -- Ce que la migration pose :
---   1. quatre colonnes NULLES sur le point zero (carburant_stock_reference_lignes) : la valeur initiale du stock d'avant NEXUS, en deux parts de meme cout
---      (part confirmee par la facture du dernier achat, reste estime = stock_reel moins la part confirmee, JAMAIS stocke) ;
+--   1. trois colonnes NULLES sur le point zero (carburant_stock_reference_lignes) : la valeur initiale du stock d'avant NEXUS. Decision du gerant (30/12, 19:58) :
+--      le stock est valorise EN TOTALITE au cout de la derniere facture, comme cout CONFIRME, avec cette facture pour source ; aucune part estimee ;
 --   2. la table de trace IMMUABLE carburant_cout_revalorisations (ajout seul : ni update, ni delete, ni truncate, meme pour le proprietaire) ;
 --   3. TROIS declencheurs de non-contournement (P2), SEULS ecrivains de la trace : sur le cout d'une ligne de reception (toute modification du cout est tracee, par
 --      n'importe quel chemin), sur la valeur initiale du point zero, et sur les nouveaux tarifs poses PAR UN LOT ;
@@ -39,24 +39,19 @@ begin
   end if;
 end $prerequis$;
 
--- 1. La valeur initiale du stock d'avant NEXUS, sur le point zero. Quatre colonnes nulles ; AUCUN default, AUCUNE donnee ecrite par cette migration.
+-- 1. La valeur initiale du stock d'avant NEXUS, sur le point zero. Trois colonnes nulles ; AUCUN default, AUCUNE donnee ecrite par cette migration.
 alter table public.carburant_stock_reference_lignes
   add column if not exists cout_initial_par_litre numeric,
-  add column if not exists cout_initial_litres_confirmes numeric,
   add column if not exists cout_initial_date date,
   add column if not exists cout_initial_reference_piece text;
 comment on column public.carburant_stock_reference_lignes.cout_initial_par_litre is
-  'LOT D : cout du dernier achat d''avant NEXUS (5 decimales), le meme pour les deux parts du stock initial. Nul = aucune valeur initiale.';
-comment on column public.carburant_stock_reference_lignes.cout_initial_litres_confirmes is
-  'LOT D : litres du stock initial confirmes par la facture du dernier achat. La part ESTIMEE = stock_reel moins cette valeur, calculee a la lecture, jamais stockee.';
+  'LOT D : cout du dernier achat d''avant NEXUS (5 decimales), applique a TOUT le stock initial (decision du gerant 30/12 19:58). Nul = aucune valeur initiale.';
 comment on column public.carburant_stock_reference_lignes.cout_initial_date is 'LOT D : date du dernier achat d''avant NEXUS (source datee du cout).';
 comment on column public.carburant_stock_reference_lignes.cout_initial_reference_piece is 'LOT D : reference de la FACTURE de ce dernier achat (donnee de la base, jamais du depot).';
 alter table public.carburant_stock_reference_lignes drop constraint if exists carburant_stock_reference_lignes_cout_initial_coherent;
 alter table public.carburant_stock_reference_lignes add constraint carburant_stock_reference_lignes_cout_initial_coherent check (
-  (cout_initial_par_litre is null and cout_initial_litres_confirmes is null and cout_initial_date is null and cout_initial_reference_piece is null)
-  or (cout_initial_par_litre is not null and cout_initial_par_litre >= 0
-      and cout_initial_litres_confirmes is not null and cout_initial_litres_confirmes >= 0 and cout_initial_litres_confirmes <= stock_reel
-      and (cout_initial_litres_confirmes = 0 or btrim(coalesce(cout_initial_reference_piece, '')) <> '')));
+  (cout_initial_par_litre is null and cout_initial_date is null and cout_initial_reference_piece is null)
+  or (cout_initial_par_litre is not null and cout_initial_par_litre >= 0 and cout_initial_date is not null and btrim(coalesce(cout_initial_reference_piece, '')) <> ''));
 
 -- 2. La trace. Une ligne = un changement de cout (d'une ligne de reception, du stock initial, ou d'un tarif pose par un lot). Jamais modifiee, jamais supprimee.
 create table if not exists public.carburant_cout_revalorisations (
@@ -80,7 +75,7 @@ create table if not exists public.carburant_cout_revalorisations (
   source_apres_id           uuid references public.carburant_tarifs_achat(id),
   detail_avant              jsonb,
   detail_apres              jsonb,
-  source                    text not null check (source in ('facture', 'tarif', 'lettre_fournisseur', 'correction_tarif', 'stock_initial', 'retour', 'non_precise')),
+  source                    text not null check (source in ('facture', 'tarif', 'lettre_fournisseur', 'correction_tarif', 'retour', 'non_precise')),
   reference_piece           text,
   reference_tarif           text,
   motif                     text not null check (btrim(motif) <> ''),
@@ -179,7 +174,7 @@ security definer
 set search_path = public, pg_temp
 as $fn$
 declare
-  v_avant jsonb := case when tg_op = 'UPDATE' then jsonb_build_object('litres_confirmes', old.cout_initial_litres_confirmes, 'date', old.cout_initial_date, 'reference_piece', old.cout_initial_reference_piece, 'stock_reel', old.stock_reel) end;
+  v_avant jsonb := case when tg_op = 'UPDATE' then jsonb_build_object('date', old.cout_initial_date, 'reference_piece', old.cout_initial_reference_piece, 'stock_reel', old.stock_reel) end;
 begin
   insert into public.carburant_cout_revalorisations (
     site, cible_type, stock_reference_ligne_id, carburant, cout_avant, cout_apres, detail_avant, detail_apres,
@@ -187,7 +182,7 @@ begin
   values (
     new.site, 'stock_initial', new.id, new.carburant,
     case when tg_op = 'UPDATE' then old.cout_initial_par_litre end, new.cout_initial_par_litre, v_avant,
-    jsonb_build_object('litres_confirmes', new.cout_initial_litres_confirmes, 'date', new.cout_initial_date, 'reference_piece', new.cout_initial_reference_piece, 'stock_reel', new.stock_reel),
+    jsonb_build_object('date', new.cout_initial_date, 'reference_piece', new.cout_initial_reference_piece, 'stock_reel', new.stock_reel),
     coalesce(nullif(current_setting('nexus.revalorisation_source', true), ''), 'non_precise'),
     new.cout_initial_reference_piece, nullif(current_setting('nexus.revalorisation_reference_tarif', true), ''),
     coalesce(nullif(btrim(current_setting('nexus.revalorisation_motif', true)), ''), 'non précisé (modification directe)'),
@@ -198,10 +193,9 @@ begin
 end $fn$;
 drop trigger if exists carburant_cout_revalorisation_stock_maj on public.carburant_stock_reference_lignes;
 create trigger carburant_cout_revalorisation_stock_maj
-  after update of cout_initial_par_litre, cout_initial_litres_confirmes, cout_initial_date, cout_initial_reference_piece on public.carburant_stock_reference_lignes
+  after update of cout_initial_par_litre, cout_initial_date, cout_initial_reference_piece on public.carburant_stock_reference_lignes
   for each row
   when (old.cout_initial_par_litre is distinct from new.cout_initial_par_litre
-     or old.cout_initial_litres_confirmes is distinct from new.cout_initial_litres_confirmes
      or old.cout_initial_date is distinct from new.cout_initial_date
      or old.cout_initial_reference_piece is distinct from new.cout_initial_reference_piece)
   execute function public.carburant_cout_revalorisation_stock();
@@ -341,7 +335,7 @@ begin
 end $fn$;
 
 create or replace function public.carburant_poser_stock_initial(
-  p_site text, p_stock_ligne_id uuid, p_cout numeric, p_litres_confirmes numeric, p_date_achat date, p_reference_piece text, p_lot text, p_auteur text, p_source text, p_motif text)
+  p_site text, p_stock_ligne_id uuid, p_cout numeric, p_date_achat date, p_reference_piece text, p_lot text, p_auteur text, p_source text, p_motif text)
 returns jsonb
 language plpgsql
 volatile
@@ -352,17 +346,16 @@ declare
   v_l public.carburant_stock_reference_lignes%rowtype;
 begin
   if btrim(coalesce(p_lot, '')) = '' or btrim(coalesce(p_auteur, '')) = '' or btrim(coalesce(p_motif, '')) = '' then raise exception 'lot_auteur_motif_obligatoires' using errcode = 'P0001'; end if;
-  if p_source is null or p_source not in ('stock_initial', 'retour') then raise exception 'source_invalide' using errcode = 'P0001'; end if;
-  -- Un retour peut effacer la valeur (tout nul) ; un depot exige le cout, les litres confirmes et, s'il y en a, la reference de la facture.
-  if p_source = 'stock_initial' and (p_cout is null or p_cout < 0 or p_litres_confirmes is null or p_litres_confirmes < 0) then raise exception 'stock_initial_invalide' using errcode = 'P0001'; end if;
-  if p_source = 'stock_initial' and p_litres_confirmes > 0 and btrim(coalesce(p_reference_piece, '')) = '' then raise exception 'reference_piece_obligatoire' using errcode = 'P0001'; end if;
+  if p_source is null or p_source not in ('facture', 'retour') then raise exception 'source_invalide' using errcode = 'P0001'; end if;
+  -- Un retour peut effacer la valeur (tout nul) ; un depot exige le cout, la date du dernier achat et la reference de la FACTURE (source = facture).
+  if p_source = 'facture' and (p_cout is null or p_cout < 0 or p_date_achat is null) then raise exception 'stock_initial_invalide' using errcode = 'P0001'; end if;
+  if p_source = 'facture' and btrim(coalesce(p_reference_piece, '')) = '' then raise exception 'reference_piece_obligatoire' using errcode = 'P0001'; end if;
   select * into v_l from public.carburant_stock_reference_lignes where id = p_stock_ligne_id and site = p_site for update;
   if not found then raise exception 'ligne_point_zero_introuvable_pour_ce_site' using errcode = 'P0001'; end if;
-  if p_litres_confirmes is not null and p_litres_confirmes > v_l.stock_reel then raise exception 'litres_confirmes_superieurs_au_stock' using errcode = 'P0001'; end if;
   if exists (select 1 from public.carburant_cout_revalorisations where lot = p_lot and cible_type = 'stock_initial' and stock_reference_ligne_id = p_stock_ligne_id) then
     return jsonb_build_object('statut', 'deja_fait', 'stock_reference_ligne_id', p_stock_ligne_id);
   end if;
-  if v_l.cout_initial_par_litre is not distinct from p_cout and v_l.cout_initial_litres_confirmes is not distinct from p_litres_confirmes
+  if v_l.cout_initial_par_litre is not distinct from p_cout
      and v_l.cout_initial_date is not distinct from p_date_achat and v_l.cout_initial_reference_piece is not distinct from nullif(btrim(p_reference_piece), '') then
     return jsonb_build_object('statut', 'egal', 'stock_reference_ligne_id', p_stock_ligne_id);
   end if;
@@ -371,7 +364,7 @@ begin
   perform set_config('nexus.revalorisation_source', p_source, true);
   perform set_config('nexus.revalorisation_motif', p_motif, true);
   update public.carburant_stock_reference_lignes
-     set cout_initial_par_litre = p_cout, cout_initial_litres_confirmes = p_litres_confirmes, cout_initial_date = p_date_achat, cout_initial_reference_piece = nullif(btrim(p_reference_piece), '')
+     set cout_initial_par_litre = p_cout, cout_initial_date = p_date_achat, cout_initial_reference_piece = nullif(btrim(p_reference_piece), '')
    where id = p_stock_ligne_id and site = p_site;
   perform set_config('nexus.revalorisation_lot', '', true);
   perform set_config('nexus.revalorisation_auteur', '', true);
@@ -388,6 +381,6 @@ revoke all on function public.carburant_cout_revalorisation_stock() from public,
 revoke all on function public.carburant_cout_revalorisation_tarif() from public, anon, authenticated, service_role;
 revoke all on function public.carburant_revaloriser_ligne(text, uuid, numeric, uuid, text, text, text, text, text, text) from public, anon, authenticated, service_role;
 revoke all on function public.carburant_poser_tarif_lot(text, text, date, numeric, numeric, text, text, text, text, text, text) from public, anon, authenticated, service_role;
-revoke all on function public.carburant_poser_stock_initial(text, uuid, numeric, numeric, date, text, text, text, text, text) from public, anon, authenticated, service_role;
+revoke all on function public.carburant_poser_stock_initial(text, uuid, numeric, date, text, text, text, text, text) from public, anon, authenticated, service_role;
 
 commit;

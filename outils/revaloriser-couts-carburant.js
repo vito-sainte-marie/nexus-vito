@@ -12,13 +12,14 @@
 // Le module `pg` n'est PAS une dépendance du dépôt : l'adaptateur le charge à la demande ; absent, le script le dit et s'arrête. La logique ci-dessous est éprouvée contre un PORT EN MÉMOIRE.
 //
 // FORMAT DU CSV (séparateur « ; », première ligne = en-têtes, lignes « # » ignorées, virgule ou point décimal, dates AAAA-MM-JJ) :
-//   lot ; cible ; carburant ; date ; bon_livraison_reference ; cout_5_decimales ; vente ; source ; reference_piece ; reference_tarif ; litres_confirmes ; date_achat ; motif
+//   lot ; cible ; carburant ; date ; bon_livraison_reference ; cout_5_decimales ; vente ; source ; reference_piece ; reference_tarif ; date_achat ; motif
 //   cible = tarif | ligne | stock_initial
 //     tarif          date = date d'effet ; cout = prix d'achat ; vente = prix de vente (reprise d'un prix de vente archivé) ; source = lettre_fournisseur (nouvelle ligne) | correction_tarif (nouvelle ligne
 //                    de MÊME date d'effet, le prix de vente existant est recopié et jamais modifié) ; reference_tarif = arrêté du mois ET date de la lettre du fournisseur
 //     ligne          date = date de la visite ; bon_livraison_reference = clé avec la date et le carburant (UNE seule ligne retenue, sinon tout le lot est refusé) ;
 //                    source = facture ; reference_piece = la facture de la RÉCEPTION (obligatoire)
-//     stock_initial  date = date du point zéro ; cout = coût du dernier achat d'avant NEXUS ; litres_confirmes = part confirmée par la facture ; date_achat ; reference_piece = cette facture ; source = stock_initial
+//     stock_initial  date = date du point zéro ; cout = coût de la DERNIÈRE FACTURE de ce carburant ; date_achat = date de cette facture ; reference_piece = cette facture ; source = facture. Décision du gérant (30/12, 19:58) : le stock
+//                    d'avant NEXUS est valorisé EN TOTALITÉ à ce coût, comme coût confirmé ; UNE seule ligne par carburant, aucune part estimée. Motif conseillé : « décision du gérant : stock entier au prix de la dernière facture »
 // Auteur enregistré : « Opérateur : Guardian ». L'ordre d'exécution ne dépend PAS de l'ordre du fichier : (1) tarifs, (2) lignes de réception, (3) stock initial.
 // EXEMPLE FICTIF (aucune valeur réelle) : voir docs/conception/lot-d-exemple-fichier-fictif.csv
 const fs = require('fs');
@@ -26,14 +27,14 @@ const path = require('path');
 const crypto = require('crypto');
 
 const AUTEUR = 'Opérateur : Guardian';
-const COLONNES = ['lot', 'cible', 'carburant', 'date', 'bon_livraison_reference', 'cout_5_decimales', 'vente', 'source', 'reference_piece', 'reference_tarif', 'litres_confirmes', 'date_achat', 'motif'];
+const COLONNES = ['lot', 'cible', 'carburant', 'date', 'bon_livraison_reference', 'cout_5_decimales', 'vente', 'source', 'reference_piece', 'reference_tarif', 'date_achat', 'motif'];
 const CARBURANTS = ['go', 'sp95', 'gnr'];
-const SOURCES = { tarif: ['lettre_fournisseur', 'correction_tarif'], ligne: ['facture'], stock_initial: ['stock_initial'] };
+const SOURCES = { tarif: ['lettre_fournisseur', 'correction_tarif'], ligne: ['facture'], stock_initial: ['facture'] };
 const STATUTS_EXCLUS = ['en_cours', 'annulee_doublon'];
 const PARAMETRES = {
   carburant_revaloriser_ligne: ['site', 'ligne_id', 'cout', 'tarif_id', 'lot', 'auteur', 'source', 'reference_piece', 'reference_tarif', 'motif'],
   carburant_poser_tarif_lot: ['site', 'carburant', 'date_effet', 'prix_achat', 'prix_vente', 'reference_tarif', 'lot', 'auteur', 'source', 'motif', 'source_type'],
-  carburant_poser_stock_initial: ['site', 'stock_ligne_id', 'cout', 'litres_confirmes', 'date_achat', 'reference_piece', 'lot', 'auteur', 'source', 'motif'],
+  carburant_poser_stock_initial: ['site', 'stock_ligne_id', 'cout', 'date_achat', 'reference_piece', 'lot', 'auteur', 'source', 'motif'],
 };
 const STATUTS_OK = ['applique', 'deja_fait', 'egal'];
 
@@ -68,7 +69,6 @@ function lireCsv(texte) {
     o.cout = nombre(r.cout_5_decimales, 'cout_5_decimales', n, erreurs, false);
     if (o.cout != null && Math.abs(o.cout * 100000 - Math.round(o.cout * 100000)) > 1e-6) erreurs.push('ligne ' + n + ' : plus de 5 décimales');
     o.vente = nombre(r.vente, 'vente', n, erreurs, true);
-    o.litresConfirmes = nombre(r.litres_confirmes, 'litres_confirmes', n, erreurs, true);
     o.bon = r.bon_livraison_reference; o.referencePiece = r.reference_piece; o.referenceTarif = r.reference_tarif; o.dateAchat = r.date_achat;
     if (r.cible === 'ligne') {
       if (!r.bon_livraison_reference) erreurs.push('ligne ' + n + ' : bon_livraison_reference obligatoire pour une ligne de réception');
@@ -76,9 +76,8 @@ function lireCsv(texte) {
     }
     if (r.cible === 'tarif' && !r.reference_tarif) erreurs.push('ligne ' + n + ' : reference_tarif (arrêté et date de la lettre) obligatoire');
     if (r.cible === 'stock_initial') {
-      if (o.litresConfirmes == null) erreurs.push('ligne ' + n + ' : litres_confirmes obligatoire pour le stock initial');
+      if (!r.reference_piece) erreurs.push('ligne ' + n + ' : reference_piece (la dernière facture) obligatoire pour le stock initial');
       if (!/^\d{4}-\d{2}-\d{2}$/.test(r.date_achat)) erreurs.push('ligne ' + n + ' : date_achat obligatoire pour le stock initial');
-      if (o.litresConfirmes > 0 && !r.reference_piece) erreurs.push('ligne ' + n + ' : reference_piece obligatoire quand des litres sont confirmés');
     }
     if (erreurs.length === e0) lignes.push(o);
   });
@@ -135,18 +134,17 @@ function appliquerOperation(tables, nom, p, ctx) {
   }
   if (nom === 'carburant_poser_stock_initial') {
     obligatoires();
-    if (['stock_initial', 'retour'].indexOf(p.source) < 0) throw new ErreurRevalorisation('source_invalide');
-    if (p.source === 'stock_initial' && (p.cout == null || p.cout < 0 || p.litres_confirmes == null || p.litres_confirmes < 0)) throw new ErreurRevalorisation('stock_initial_invalide');
-    if (p.source === 'stock_initial' && p.litres_confirmes > 0 && !String(p.reference_piece || '').trim()) throw new ErreurRevalorisation('reference_piece_obligatoire');
+    if (['facture', 'retour'].indexOf(p.source) < 0) throw new ErreurRevalorisation('source_invalide');
+    if (p.source === 'facture' && (p.cout == null || p.cout < 0 || !p.date_achat)) throw new ErreurRevalorisation('stock_initial_invalide');
+    if (p.source === 'facture' && !String(p.reference_piece || '').trim()) throw new ErreurRevalorisation('reference_piece_obligatoire');
     const l = T.carburant_stock_reference_lignes.find((x) => x.id === p.stock_ligne_id && x.site === p.site);
     if (!l) throw new ErreurRevalorisation('ligne_point_zero_introuvable_pour_ce_site');
-    if (p.litres_confirmes != null && p.litres_confirmes > l.stock_reel) throw new ErreurRevalorisation('litres_confirmes_superieurs_au_stock');
     if (trace.some((x) => x.lot === p.lot && x.cible_type === 'stock_initial' && x.stock_reference_ligne_id === p.stock_ligne_id)) return { statut: 'deja_fait', stock_reference_ligne_id: p.stock_ligne_id };
     const nv = (x) => (x == null || x === '' ? null : x), ref = nv(p.reference_piece);
-    if (nv(l.cout_initial_par_litre) === nv(p.cout) && nv(l.cout_initial_litres_confirmes) === nv(p.litres_confirmes) && nv(l.cout_initial_date) === nv(p.date_achat) && nv(l.cout_initial_reference_piece) === ref) return { statut: 'egal', stock_reference_ligne_id: p.stock_ligne_id };
-    const avant = { cout: nv(l.cout_initial_par_litre), detail: { litres_confirmes: nv(l.cout_initial_litres_confirmes), date: nv(l.cout_initial_date), reference_piece: nv(l.cout_initial_reference_piece), stock_reel: l.stock_reel } };
-    l.cout_initial_par_litre = nv(p.cout); l.cout_initial_litres_confirmes = nv(p.litres_confirmes); l.cout_initial_date = nv(p.date_achat); l.cout_initial_reference_piece = ref;
-    ajouter({ cible_type: 'stock_initial', stock_reference_ligne_id: l.id, carburant: l.carburant, cout_avant: avant.cout, cout_apres: nv(p.cout), detail_avant: avant.detail, detail_apres: { litres_confirmes: nv(p.litres_confirmes), date: nv(p.date_achat), reference_piece: ref, stock_reel: l.stock_reel }, source: p.source, reference_piece: ref });
+    if (nv(l.cout_initial_par_litre) === nv(p.cout) && nv(l.cout_initial_date) === nv(p.date_achat) && nv(l.cout_initial_reference_piece) === ref) return { statut: 'egal', stock_reference_ligne_id: p.stock_ligne_id };
+    const avant = { cout: nv(l.cout_initial_par_litre), detail: { date: nv(l.cout_initial_date), reference_piece: nv(l.cout_initial_reference_piece), stock_reel: l.stock_reel } };
+    l.cout_initial_par_litre = nv(p.cout); l.cout_initial_date = nv(p.date_achat); l.cout_initial_reference_piece = ref;
+    ajouter({ cible_type: 'stock_initial', stock_reference_ligne_id: l.id, carburant: l.carburant, cout_avant: avant.cout, cout_apres: nv(p.cout), detail_avant: avant.detail, detail_apres: { date: nv(p.date_achat), reference_piece: ref, stock_reel: l.stock_reel }, source: p.source, reference_piece: ref });
     return { statut: 'applique', stock_reference_ligne_id: p.stock_ligne_id, cout_avant: avant.cout, cout_apres: nv(p.cout) };
   }
   throw new ErreurRevalorisation('operation_inconnue', nom);
@@ -243,7 +241,7 @@ async function appliquer(tx, site, plan, lecture) {
   }
   for (const op of plan.operations.filter((o) => o.type === 'stock_initial')) {
     const r = op.csv;
-    await appel('carburant_poser_stock_initial', { site, stock_ligne_id: op.stock.id, cout: r.cout, litres_confirmes: r.litresConfirmes, date_achat: r.dateAchat, reference_piece: r.referencePiece, lot: r.lot, auteur: AUTEUR, source: r.source, motif: r.motif }, op);
+    await appel('carburant_poser_stock_initial', { site, stock_ligne_id: op.stock.id, cout: r.cout, date_achat: r.dateAchat, reference_piece: r.referencePiece, lot: r.lot, auteur: AUTEUR, source: r.source, motif: r.motif }, op);
   }
   return resultats;
 }
@@ -317,7 +315,7 @@ function operationsDeRetour(T, site, lot) {
   lignes.sort((a, b) => rang(a) - rang(b)).forEach((t) => {
     const motif = 'Retour du lot ' + lot;
     if (t.cible_type === 'ligne_reception') ops.push({ nom: 'carburant_revaloriser_ligne', p: { site, ligne_id: t.ligne_id, cout: t.cout_avant, tarif_id: t.override_avant ? null : t.source_avant_id, lot: lotRetour, auteur: AUTEUR, source: 'retour', reference_piece: null, reference_tarif: null, motif } });
-    else if (t.cible_type === 'stock_initial') { const d = t.detail_avant || {}; ops.push({ nom: 'carburant_poser_stock_initial', p: { site, stock_ligne_id: t.stock_reference_ligne_id, cout: t.cout_avant, litres_confirmes: d.litres_confirmes == null ? null : d.litres_confirmes, date_achat: d.date || null, reference_piece: d.reference_piece || null, lot: lotRetour, auteur: AUTEUR, source: 'retour', motif } }); }
+    else if (t.cible_type === 'stock_initial') { const d = t.detail_avant || {}; ops.push({ nom: 'carburant_poser_stock_initial', p: { site, stock_ligne_id: t.stock_reference_ligne_id, cout: t.cout_avant, date_achat: d.date || null, reference_piece: d.reference_piece || null, lot: lotRetour, auteur: AUTEUR, source: 'retour', motif } }); }
     else if (t.cible_type === 'tarif_achat') {
       const prec = t.source_avant_id && tarif(t.source_avant_id);
       if (!prec) restent.push('tarif neuf du ' + t.date_effet + ' (' + t.carburant + ') : aucun tarif d\'avant à rétablir, le retirer exige une décision (jamais une suppression)');

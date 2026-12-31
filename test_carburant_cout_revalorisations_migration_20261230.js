@@ -11,7 +11,7 @@ let n = 0, echecs = 0;
 const ok = (c, m) => { if (c) { n++; console.log('  ok  ' + m); } else { echecs++; console.error('  ECHEC ' + m); } };
 const nu = (s) => s.replace(/--[^\n]*/g, '');
 const fonc = (s, nom) => { const i = s.indexOf('create or replace function public.' + nom + '('); if (i < 0) return ''; return s.slice(i, s.indexOf('end $fn$;', i) + 9); };
-const OPERATEUR = { carburant_revaloriser_ligne: 'text, uuid, numeric, uuid, text, text, text, text, text, text', carburant_poser_tarif_lot: 'text, text, date, numeric, numeric, text, text, text, text, text, text', carburant_poser_stock_initial: 'text, uuid, numeric, numeric, date, text, text, text, text, text' };
+const OPERATEUR = { carburant_revaloriser_ligne: 'text, uuid, numeric, uuid, text, text, text, text, text, text', carburant_poser_tarif_lot: 'text, text, date, numeric, numeric, text, text, text, text, text, text', carburant_poser_stock_initial: 'text, uuid, numeric, date, text, text, text, text, text' };
 const DECLENCHEUR = ['carburant_cout_revalorisation_ligne', 'carburant_cout_revalorisation_stock', 'carburant_cout_revalorisation_tarif'];
 
 function epreuve(src) {
@@ -51,7 +51,7 @@ function epreuve(src) {
     if (nom !== 'carburant_cout_revalorisation_tarif' && /\bif\b[^;]*current_setting/i.test(c)) f.push('une variable de session décide de la trace : ' + nom);
   }
   if (!/after update of cout_achat_par_litre, prix_achat_source_id, prix_achat_override on public\.carburant_reception_visite_lignes\s+for each row\s+when \(old\.cout_achat_par_litre is distinct from new\.cout_achat_par_litre\s+or old\.prix_achat_source_id is distinct from new\.prix_achat_source_id\s+or old\.prix_achat_override is distinct from new\.prix_achat_override\)/.test(mig)) f.push('déclencheur de ligne : trois colonnes, égalité sans trace');
-  if (!/after update of cout_initial_par_litre, cout_initial_litres_confirmes, cout_initial_date, cout_initial_reference_piece on public\.carburant_stock_reference_lignes/.test(mig) || !/after insert on public\.carburant_stock_reference_lignes\s+for each row when \(new\.cout_initial_par_litre is not null\)/.test(mig)) f.push('déclencheur du point zéro : mise à jour et insertion');
+  if (!/after update of cout_initial_par_litre, cout_initial_date, cout_initial_reference_piece on public\.carburant_stock_reference_lignes/.test(mig) || !/after insert on public\.carburant_stock_reference_lignes\s+for each row when \(new\.cout_initial_par_litre is not null\)/.test(mig)) f.push('déclencheur du point zéro : mise à jour et insertion');
   if (!/create trigger carburant_cout_revalorisation_tarif after insert on public\.carburant_tarifs_achat/.test(mig)) f.push('déclencheur de tarif');
   if (!/'non précisé \(modification directe\)'/.test(mig) || !/'non précisé \(' \|\| session_user \|\| '\)'/.test(mig)) f.push('modification directe : motif et auteur « non précisé »');
   // Trois fonctions d'opérateur : INVOKER, volatile, search_path fixé, signatures exactes ; validations de la fiche.
@@ -80,13 +80,15 @@ function epreuve(src) {
   if (!/order by created_at desc, id desc limit 1/.test(tar)) f.push('la plus récente gagne');
   if (!/insert into public\.carburant_tarifs_achat/.test(tar) || /update public\.carburant_tarifs_achat/.test(tar) || /delete from public\.carburant_tarifs_achat/.test(tar)) f.push('tarif : insertion seulement');
   const sto = fonc(mig, 'carburant_poser_stock_initial');
-  if (!/litres_confirmes_superieurs_au_stock/.test(sto) || !/ligne_point_zero_introuvable_pour_ce_site/.test(sto)) f.push('stock initial : litres et site');
+  if (!/ligne_point_zero_introuvable_pour_ce_site/.test(sto)) f.push('stock initial : site');
+  if (!/p_source not in \('facture', 'retour'\)/.test(sto) || !/p_source = 'facture' and btrim\(coalesce\(p_reference_piece, ''\)\) = '' then raise exception 'reference_piece_obligatoire'/.test(sto)) f.push('stock initial : source facture et référence de la facture obligatoire (décision du gérant 30/12 19:58)');
+  if (/litres_confirmes|part_estimee|estim/i.test(nu(src.mig))) f.push('plus de part confirmée ni estimée du stock initial');
   // Droits d'exécution : revoke nommés pour les sept fonctions, jamais un grant.
   const sigs = [['carburant_cout_revalorisations_immuable', ''], ['carburant_cout_revalorisation_ligne', ''], ['carburant_cout_revalorisation_stock', ''], ['carburant_cout_revalorisation_tarif', '']].concat(Object.entries(OPERATEUR));
   for (const [nom, sg] of sigs) if (!new RegExp('revoke all on function public\\.' + nom + '\\(' + sg + '\\) from public, anon, authenticated, service_role;').test(mig)) f.push('revoke d\'exécution : ' + nom);
-  // Colonnes du point zéro : quatre colonnes nulles, une contrainte de cohérence, aucune donnée écrite.
-  for (const c of ['cout_initial_par_litre numeric', 'cout_initial_litres_confirmes numeric', 'cout_initial_date date', 'cout_initial_reference_piece text']) if (!mig.includes('add column if not exists ' + c)) f.push('colonne ' + c);
-  if (!/cout_initial_litres_confirmes <= stock_reel/.test(mig)) f.push('litres confirmés au plus égaux au stock');
+  // Colonnes du point zéro : trois colonnes nulles, une contrainte de cohérence, aucune donnée écrite.
+  for (const c of ['cout_initial_par_litre numeric', 'cout_initial_date date', 'cout_initial_reference_piece text']) if (!mig.includes('add column if not exists ' + c)) f.push('colonne ' + c);
+  if (!/cout_initial_par_litre >= 0 and cout_initial_date is not null and btrim\(coalesce\(cout_initial_reference_piece, ''\)\) <> ''/.test(mig)) f.push('valeur initiale : coût, date et facture ensemble');
   if (/\binsert into public\.carburant_stock_reference_lignes|\bupdate public\.carburant_stock_reference_lignes\s+set/.test(mig.replace(/create or replace function[\s\S]*?end \$fn\$;/g, ''))) f.push('la migration écrit des données du point zéro');
   // Retour arrière : refuse tant que la trace ou une valeur initiale existe, ne supprime aucun tarif.
   if (!/exists \(select 1 from public\.carburant_cout_revalorisations\)/.test(ret) || !/cout_initial_par_litre is not null/.test(ret)) f.push('retour : garde trace et valeur initiale');
@@ -124,7 +126,9 @@ const MUT = [
   ['lecture sans filtre de site', "using (site = (select current_employee_site_id()) and (select current_employee_role()) = any (array['manager', 'gerant']));", "using ((select current_employee_role()) = any (array['manager', 'gerant']));"],
   ['un end if oublié dans une fonction', "then raise exception 'cout_invalide' using errcode = 'P0001'; end if;", "then raise exception 'cout_invalide' using errcode = 'P0001';"],
   ['retour sans garde sur la trace', "exists (select 1 from public.carburant_cout_revalorisations)", "false"],
-  ['litres confirmés au-delà du stock', 'cout_initial_litres_confirmes <= stock_reel', 'cout_initial_litres_confirmes >= 0'],
+  ['valeur initiale sans référence de facture', "and cout_initial_date is not null and btrim(coalesce(cout_initial_reference_piece, '')) <> ''))", "and cout_initial_date is not null))"],
+  ['dépôt du stock initial sans facture exigée', "then raise exception 'reference_piece_obligatoire' using errcode = 'P0001'; end if;\n  select * into v_l", "then null; end if;\n  select * into v_l"],
+  ['source stock_initial rétablie', "p_source not in ('facture', 'retour')", "p_source not in ('stock_initial', 'retour')"],
 ];
 const surv = [];
 MUT.forEach(([nom, a, b]) => {

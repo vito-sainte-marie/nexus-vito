@@ -40,20 +40,20 @@ function monde() {
     audits_caisse: moisComplets().concat([{ site: AUTRE, date: '2026-11-02', quart: '1', litrage_gazole: 5, litrage_sp95: 5, litrage_gnr: 5, vente_piste: 0 }]),
     carburant_tarifs_achat: tarifs, carburant_reception_visites: visites, carburant_reception_visite_lignes: lignes, carburant_reception_mesures: [],
     carburant_stock_references: [{ id: 'r1', site: SITE, date: '2026-11-01' }, { id: 'r2', site: AUTRE, date: '2026-11-01' }],
-    carburant_stock_reference_lignes: FUELS.map((f) => ({ id: 's-' + f, reference_id: 'r1', site: SITE, carburant: f, stock_reel: 3500, cout_initial_par_litre: null, cout_initial_litres_confirmes: null, cout_initial_date: null, cout_initial_reference_piece: null }))
-      .concat([{ id: 's-b', reference_id: 'r2', site: AUTRE, carburant: 'gnr', stock_reel: 100, cout_initial_par_litre: null, cout_initial_litres_confirmes: null, cout_initial_date: null, cout_initial_reference_piece: null }]),
+    carburant_stock_reference_lignes: FUELS.map((f) => ({ id: 's-' + f, reference_id: 'r1', site: SITE, carburant: f, stock_reel: 3500, cout_initial_par_litre: null, cout_initial_date: null, cout_initial_reference_piece: null }))
+      .concat([{ id: 's-b', reference_id: 'r2', site: AUTRE, carburant: 'gnr', stock_reel: 100, cout_initial_par_litre: null, cout_initial_date: null, cout_initial_reference_piece: null }]),
     station_config: [{ site: SITE, horaires: null }, { site: AUTRE, horaires: null }], carburant_cout_revalorisations: [],
   };
 }
-const EN_TETE = 'lot;cible;carburant;date;bon_livraison_reference;cout_5_decimales;vente;source;reference_piece;reference_tarif;litres_confirmes;date_achat;motif';
-const L = (o) => [o.lot || 'LOT-1', o.cible, o.carburant, o.date, o.bon || '', o.cout, o.vente || '', o.source, o.piece || '', o.tarif || '', o.litres || '', o.achat || '', o.motif || 'motif fictif'].join(';');
+const EN_TETE = 'lot;cible;carburant;date;bon_livraison_reference;cout_5_decimales;vente;source;reference_piece;reference_tarif;date_achat;motif';
+const L = (o) => [o.lot || 'LOT-1', o.cible, o.carburant, o.date, o.bon || '', o.cout, o.vente || '', o.source, o.piece || '', o.tarif || '', o.achat || '', o.motif || 'motif fictif'].join(';');
 function csv(lignes) { return [EN_TETE].concat(lignes).join('\n') + '\n'; }
 const LIGNES = {
   tarifNeuf: L({ cible: 'tarif', carburant: 'go', date: '2026-11-15', cout: '1,50000', vente: '1,77000', source: 'lettre_fournisseur', tarif: 'ARRETE-FICTIF-01 / LETTRE-FICTIVE-A' }),
   tarifCorr: L({ cible: 'tarif', carburant: 'gnr', date: '2026-11-01', cout: '1,05000', source: 'correction_tarif', tarif: 'ARRETE-FICTIF-02 / LETTRE-FICTIVE-B' }),
   ligneGo: L({ cible: 'ligne', carburant: 'go', date: '2026-11-30', bon: 'BL-A-2', cout: '1,50000', source: 'facture', piece: 'FACT-FICTIVE-1' }),
   ligneGnr: L({ cible: 'ligne', carburant: 'gnr', date: '2026-11-30', bon: 'BL-A-2', cout: '1,23456', source: 'facture', piece: 'FACT-FICTIVE-1' }),
-  stock: L({ cible: 'stock_initial', carburant: 'gnr', date: '2026-11-01', cout: '0,90000', source: 'stock_initial', piece: 'FACT-FICTIVE-2', litres: '1000', achat: '2026-10-20' }),
+  stock: L({ cible: 'stock_initial', carburant: 'gnr', date: '2026-11-01', cout: '0,90000', source: 'facture', piece: 'FACT-FICTIVE-2', achat: '2026-10-20', motif: 'décision du gérant : stock entier au prix de la dernière facture' }),
 };
 const COMPLET = () => csv([LIGNES.tarifNeuf, LIGNES.tarifCorr, LIGNES.ligneGo, LIGNES.ligneGnr, LIGNES.stock]);
 const ligneDe = (T, id) => T.carburant_reception_visite_lignes.find((l) => l.id === id);
@@ -71,7 +71,9 @@ ep('1 : le fichier est validé en entier avant toute lecture de la base (en-têt
   assert.ok(mal(LIGNES.ligneGo.replace(';go;', ';diesel;')), 'carburant inconnu');
   assert.ok(mal(LIGNES.ligneGo.replace(';facture;', ';lettre_fournisseur;')), 'source invalide pour une ligne');
   assert.ok(mal(LIGNES.tarifNeuf.replace('ARRETE-FICTIF-01 / LETTRE-FICTIVE-A', '')), 'tarif sans reference_tarif');
-  assert.ok(mal(LIGNES.stock.replace(';1000;', ';;')), 'stock initial sans litres confirmés');
+  assert.ok(mal(LIGNES.stock.replace('FACT-FICTIVE-2', '')), 'stock initial sans la dernière facture');
+  assert.ok(mal(LIGNES.stock.replace(';facture;', ';stock_initial;')), 'plus de source stock_initial');
+  assert.ok(mal(LIGNES.stock.replace('2026-10-20', '')), 'stock initial sans date de facture');
   assert.ok(mal(LIGNES.ligneGo.replace('motif fictif', '')) || R.lireCsv(csv([L({ cible: 'ligne', carburant: 'go', date: '2026-11-30', bon: 'BL-A-2', cout: '1', source: 'facture', piece: 'F', motif: '' })])).erreurs.length > 0, 'motif obligatoire');
   assert.ok(R.lireCsv(EN_TETE.replace('motif', 'autre') + '\n').erreurs.length > 0, 'en-tête inconnu');
   assert.strictEqual(R.lireCsv(csv([LIGNES.ligneGo.replace('1,50000', '1.5')])).lignes[0].cout, 1.5, 'le point décimal est accepté');
@@ -160,13 +162,16 @@ ep('9 : reprise d\'un prix de vente archivé : le tarif neuf porte le prix de ve
   const tr = port.etat().carburant_cout_revalorisations.find((x) => x.cible_type === 'ligne_reception' && x.carburant === 'go');
   assert.ok(tr && tr.reference_piece === 'FACT-FICTIVE-1' && tr.source === 'facture' && tr.auteur_libelle === 'Opérateur : Guardian' && tr.lot === 'LOT-1' && tr.cout_avant === 1.6 && tr.cout_apres === 1.5, 'la pièce de la réception est distincte de la référence du tarif');
 });
-ep('10 : stock initial : part confirmée et valeur posées sur le point zéro, tracées ; les autres carburants et l\'autre site intacts', async (R) => {
+ep('10 : stock initial : UNE ligne par carburant, au coût de la dernière facture, source facture ; les autres carburants et l\'autre site intacts', async (R) => {
   const { port } = await ecrireTout(R), T = port.etat(), s = T.carburant_stock_reference_lignes.find((x) => x.id === 's-gnr');
-  assert.ok(s.cout_initial_par_litre === 0.9 && s.cout_initial_litres_confirmes === 1000 && s.cout_initial_date === '2026-10-20' && s.cout_initial_reference_piece === 'FACT-FICTIVE-2');
+  assert.ok(s.cout_initial_par_litre === 0.9 && s.cout_initial_date === '2026-10-20' && s.cout_initial_reference_piece === 'FACT-FICTIVE-2'); assert.ok(!('cout_initial_litres_confirmes' in s), 'plus de part confirmée');
   assert.strictEqual(T.carburant_stock_reference_lignes.find((x) => x.id === 's-go').cout_initial_par_litre, null);
-  const tr = T.carburant_cout_revalorisations.find((x) => x.cible_type === 'stock_initial'); assert.ok(tr && tr.source === 'stock_initial' && tr.cout_avant === null && tr.cout_apres === 0.9 && tr.detail_apres.litres_confirmes === 1000);
-  const trop = await run(R, csv([LIGNES.stock.replace(';1000;', ';4000;')]), {}); assert.ok(!trop.ok && /litres_confirmes_superieurs_au_stock/.test(trop.erreurs.join(' ')), 'part confirmée au plus égale au stock');
+  const tr = T.carburant_cout_revalorisations.find((x) => x.cible_type === 'stock_initial'); assert.ok(tr && tr.source === 'facture' && tr.reference_piece === 'FACT-FICTIVE-2' && tr.cout_avant === null && tr.cout_apres === 0.9 && tr.motif === 'décision du gérant : stock entier au prix de la dernière facture');
+  const sans = R.lireCsv(csv([LIGNES.stock])).lignes[0]; assert.strictEqual(Object.keys(sans).filter((k) => /litres|part/i.test(k)).length, 0, 'aucune notion de part dans la ligne lue');
+  const r = await run(R, csv([LIGNES.stock.replace('FACT-FICTIVE-2', ' ')]), {}); assert.ok(!r.ok);
+  const dbl = await run(R, csv([LIGNES.stock, LIGNES.stock.replace('0,90000', '0,95000')]), {}); assert.ok(!dbl.ok && /même cible/.test(dbl.erreurs.join(' ')), 'une seule ligne de stock initial par carburant');
 });
+
 ep('11 : toute écriture échoue en bloc : une panne en cours de route ne laisse RIEN (une seule transaction)', async (R) => {
   const texte = COMPLET(), T = monde(), port = R.portMemoire(T, { echecApres: 3 }), avant = JSON.stringify(port.etat());
   const r = await R.executer({ texte, site: SITE, port, ecrire: true, empreinteSaisie: R.empreinte(texte), lignesSaisies: 5 });
@@ -179,6 +184,10 @@ ep('12 : une facture sans reference_piece est refusée par la règle elle-même 
   assert.throws(() => R.appliquerOperation(T, 'carburant_revaloriser_ligne', Object.assign({}, p, { reference_piece: 'F', ligne_id: 'l-va3-go' }), ctx), /visite_non_retenue/, 'visite annulée en doublon');
   assert.throws(() => R.appliquerOperation(T, 'carburant_revaloriser_ligne', Object.assign({}, p, { reference_piece: 'F', ligne_id: 'l-va5-go' }), ctx), /visite_non_retenue/, 'visite en cours');
   assert.throws(() => R.appliquerOperation(T, 'carburant_revaloriser_ligne', Object.assign({}, p, { reference_piece: 'F', motif: ' ' }), ctx), /lot_auteur_motif_obligatoires/);
+  const ps = { site: SITE, stock_ligne_id: 's-gnr', cout: 0.9, date_achat: '2026-10-20', reference_piece: 'FACT-FICTIVE-2', lot: 'X', auteur: R.AUTEUR, source: 'facture', motif: 'm' };
+  assert.throws(() => R.appliquerOperation(T, 'carburant_poser_stock_initial', Object.assign({}, ps, { reference_piece: '' }), ctx), /reference_piece_obligatoire/, 'stock initial sans la dernière facture');
+  assert.throws(() => R.appliquerOperation(T, 'carburant_poser_stock_initial', Object.assign({}, ps, { source: 'stock_initial' }), ctx), /source_invalide/, 'plus de source stock_initial');
+  assert.throws(() => R.appliquerOperation(T, 'carburant_poser_stock_initial', Object.assign({}, ps, { stock_ligne_id: 's-b' }), ctx), /ligne_point_zero_introuvable_pour_ce_site/, 'point zéro d\'un autre site');
 });
 ep('13 : le retour d\'un lot rétablit les coûts, le stock initial et les tarifs corrigés (par lignes de retour), ne supprime rien et se rejoue sans doubler', async (R) => {
   const { port } = await ecrireTout(R), T0 = monde();
@@ -191,7 +200,7 @@ ep('13 : le retour d\'un lot rétablit les coûts, le stock initial et les tarif
   const T = port.etat(), go = ligneDe(T, 'l-va2-go'), gnr = ligneDe(T, 'l-va2-gnr'), o = (id) => ligneDe(T0, id);
   assert.strictEqual(go.cout_achat_par_litre, o('l-va2-go').cout_achat_par_litre); assert.strictEqual(go.prix_achat_override, true); assert.strictEqual(go.prix_achat_source_id, null);
   assert.strictEqual(gnr.cout_achat_par_litre, o('l-va2-gnr').cout_achat_par_litre);
-  assert.strictEqual(T.carburant_stock_reference_lignes.find((x) => x.id === 's-gnr').cout_initial_par_litre, null); assert.strictEqual(T.carburant_stock_reference_lignes.find((x) => x.id === 's-gnr').cout_initial_litres_confirmes, null);
+  assert.strictEqual(T.carburant_stock_reference_lignes.find((x) => x.id === 's-gnr').cout_initial_par_litre, null); 
   const gnrT = T.carburant_tarifs_achat.filter((t) => t.site === SITE && t.carburant === 'gnr' && t.date_effet === '2026-11-01').sort((a, b) => (a.created_at < b.created_at ? -1 : 1));
   assert.strictEqual(gnrT.length, 3, 'le tarif corrigé est rétabli par une NOUVELLE ligne'); assert.strictEqual(gnrT[2].prix_achat_par_litre, 1); assert.strictEqual(gnrT[2].prix_vente_par_litre, 1.2);
   assert.ok(T.carburant_tarifs_achat.length >= T0.carburant_tarifs_achat.length + 3, 'aucun tarif supprimé');
@@ -246,7 +255,7 @@ const MUTANTS = [
   ['le prix de vente d\'une correction peut changer', "else if (prec.prix_vente_par_litre != null && prec.prix_vente_par_litre !== vente) throw new ErreurRevalorisation('prix_de_vente_existant_different');", ""],
   ['une lettre peut écraser un tarif existant', "if (p.source === 'lettre_fournisseur' && prec) throw", "if (false) throw"],
   ['la correction met à jour la ligne existante', "T.carburant_tarifs_achat.push({ id, site: p.site,", "if (prec) { prec.prix_achat_par_litre = p.prix_achat; } T.carburant_tarifs_achat.push({ id, site: p.site,"],
-  ['la facture sans pièce passe', "if (p.source === 'facture' && !String(p.reference_piece || '').trim()) throw new ErreurRevalorisation('reference_piece_obligatoire');", ""],
+  ['la facture sans pièce passe', "if (p.source === 'facture' && !String(p.reference_piece || '').trim()) throw new ErreurRevalorisation('reference_piece_obligatoire');\n    const l = T.carburant_reception_visite_lignes", "const l = T.carburant_reception_visite_lignes"],
   ['la ligne d\'un autre site est acceptée', "const l = T.carburant_reception_visite_lignes.find((x) => x.id === p.ligne_id && x.site === p.site);", "const l = T.carburant_reception_visite_lignes.find((x) => x.id === p.ligne_id);"],
   ['l\'idempotence des lignes disparaît', "if (trace.some((x) => x.lot === p.lot && x.cible_type === 'ligne_reception' && x.ligne_id === p.ligne_id)) return { statut: 'deja_fait', ligne_id: p.ligne_id };", ""],
   ['l\'idempotence des tarifs disparaît', "if (trace.some((x) => x.lot === p.lot && x.cible_type === 'tarif_achat' && x.site === p.site && x.carburant === p.carburant && x.date_effet === p.date_effet)) return { statut: 'deja_fait', carburant: p.carburant, date_effet: p.date_effet };", ""],
@@ -254,7 +263,8 @@ const MUTANTS = [
   ['le retour supprime au lieu de rétablir (tarif neuf retiré en silence)', "if (!prec) restent.push(", "if (!prec) {} else if (false) restent.push("],
   ['le retour rejoue dans l\'ordre direct (tarifs d\'abord)', "const rang = (t) => ({ stock_initial: 0, ligne_reception: 1, tarif_achat: 2 }[t.cible_type]);", "const rang = (t) => ({ stock_initial: 2, ligne_reception: 1, tarif_achat: 0 }[t.cible_type]);"],
   ['le fichier peut vivre dans le dépôt', "startsWith(path.resolve(path.join(__dirname, '..')) + path.sep)", "startsWith('/nulle-part')"],
-  ['la part confirmée peut dépasser le stock', "if (p.litres_confirmes != null && p.litres_confirmes > l.stock_reel) throw new ErreurRevalorisation('litres_confirmes_superieurs_au_stock');", ""],
+  ['le stock initial accepte encore une part (source stock_initial)', "if (['facture', 'retour'].indexOf(p.source) < 0) throw new ErreurRevalorisation('source_invalide');\n    if (p.source === 'facture' && (p.cout == null", "if (['facture', 'retour', 'stock_initial'].indexOf(p.source) < 0) throw new ErreurRevalorisation('source_invalide');\n    if (p.source === 'facture' && (p.cout == null"],
+  ['la facture du stock initial n\'est plus exigée', "if (p.source === 'facture' && !String(p.reference_piece || '').trim()) throw new ErreurRevalorisation('reference_piece_obligatoire');\n    const l = T.carburant_stock_reference_lignes", "const l = T.carburant_stock_reference_lignes"],
   ['l\'auteur n\'est plus l\'opérateur Guardian', "const AUTEUR = 'Opérateur : Guardian';", "const AUTEUR = 'inconnu';"],
   ['le rapport ne regarde pas le mois suivant', "fm++; if (fm > 12) { fm = 1; fa++; }", ""],
 ];
