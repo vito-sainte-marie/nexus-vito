@@ -5,7 +5,7 @@ Deux outils d'opérateur, sans interface, sans migration, sans droit nouveau, **
 | Outil | CSV | Exemple fictif |
 |---|---|---|
 | `outils/reprise-receptions-carburant.js` | `date;bl;facture;go_l;sp95_l;commentaire` | `outils/exemple-reprise-receptions-fictif.csv` |
-| `outils/reprise-jaugeages-carburant.js` | `date;go_cuve1_l;go_cuve2_l;sp95_l;action;commentaire` (ou `date;go_l;sp95_l;action;commentaire` avec `--go-sur-cuve1`) | `outils/exemple-reprise-jaugeages-fictif.csv` |
+| `outils/reprise-jaugeages-carburant.js` | **format retenu** : `date;go_l;sp95_l;action;commentaire` avec `--go-sur-cuve1` (le gérant n'a besoin que du total gazole) ; format à six colonnes `date;go_cuve1_l;go_cuve2_l;sp95_l;action;commentaire` toujours disponible | `outils/exemple-reprise-jaugeages-fictif.csv` |
 
 ## 1. Générer
 
@@ -71,7 +71,7 @@ Une visite par bon, `mode_saisie = 'regularisation'`, `statut = 'terminee'` (pos
 **La piste de Guardian** (mesures reconstituées : `jaugeage_avant_l` = jaugeage du matin du même jour, `jaugeage_apres_l` = avant + litres) rend bien la marge, **mais la provenance ne peut pas être dite sans migration**. La colonne `source` a un CHECK à deux valeurs (migration `20260919103000`) : `saisie_nexus` (jaugeage saisi dans NEXUS pendant le dépotage) et `releve_manuscrit` (relevé papier recopié). Une mesure reconstituée n'est ni l'un ni l'autre : écrire `saisie_nexus` ou `releve_manuscrit` serait **mentir** sur la mesure. Une troisième valeur (par exemple `reconstitution`) exige de modifier le CHECK : **une migration, donc la décision du gérant. Rien n'a été fait.** Aucun code de reconstitution n'est écrit dans ce lot.
 
 **Ce qu'il faudrait poser, établi dans le code** (si le gérant décide) :
-- une ligne de mesure par cuve (`cuve_id` est NOT NULL, `jaugeage_avant_l` et `jaugeage_avant_le` NOT NULL) : le total gazole demande les deux cuves, donc **le jaugeage du matin par cuve** (le point 3 de Guardian, en attente du gérant, est un préalable : un total seul ne peut pas être réparti sans l'inventer) ;
+- une ligne de mesure par cuve (`cuve_id` est NOT NULL, `jaugeage_avant_l` et `jaugeage_avant_le` NOT NULL). **Convention décidée par le gérant (31/12) : la répartition par cuve ne l'intéresse pas, le total suffit.** Pour le gazole : une seule mesure, le total en cuve 1 (`cuve1`, l'identifiant de cuve par défaut de `station_config`), et la mention « total gazole porté en cuve 1, répartition par cuve non connue » écrite. La marge somme les cuves : le total tombe juste. Aucune mesure en cuve 2 (une valeur 0 inventerait une mesure) ;
 - `jaugeage_avant_le` = `mesure_le` du jaugeage repris ; `jaugeage_apres_l` et `jaugeage_apres_le` : voir ci-dessous.
 
 **Limites de la reconstitution, à dire au gérant.**
@@ -79,7 +79,7 @@ Une visite par bon, `mode_saisie = 'regularisation'`, `statut = 'terminee'` (pos
 2. Une mesure avec `jaugeage_apres_l` non nul n'est une **ancre de réception** que si la visite a aussi `heure_fin` (`chargerDernieresAncresReception`, `nexus-carburant-donnees.js` l. 243 à 267). Les visites reprises gardent `heure_fin` NULL : elles ne deviennent donc pas ancres. Poser `jaugeage_apres_l` n'est pas nécessaire à la marge : le laisser NULL est le plus prudent.
 3. Les mesures alimentent aussi l'empreinte de doublon du lecteur documentaire (`carburant:cuve:avant:apres`, `nexus-carburants-p0-fixes.js` l. 37) et les lecteurs de signature de livraison (`nexus-carburant-donnees.js` l. 1263 à 1344) : un stock avant reconstitué y est lu comme un stock mesuré à la livraison.
 
-**Ordre d'exécution qui en découlerait** : jaugeages d'abord (ajouts du jour concerné), puis réceptions. **Si le jaugeage du matin du jour d'un bon manque, l'outil de réceptions devrait REFUSER ce bon** (jamais de repli silencieux sur « stock avant absent »). Le contrôle se ferait par une garde SQL (relevé du jour présent, `mesure_le` non nul, cuves renseignées).
+**Ordre d'exécution qui en découlerait** : jaugeages d'abord (ajouts du jour concerné), puis réceptions. **Convention seulement documentée, AUCUN code écrit : le point reste bloqué sur la migration du CHECK de `source`.** Si le jaugeage du matin du jour d'un bon manque, l'outil de réceptions devrait REFUSER ce bon** (jamais de repli silencieux sur « stock avant absent »). Le contrôle se ferait par une garde SQL (relevé du jour présent, `mesure_le` non nul, cuves renseignées).
 
 **Ce qui est décidé et fait dans ce lot** : `--quantite-mesuree egale-bl` écrit automatiquement dans la note de chaque visite la mention « quantité du bon, non mesurée à la livraison » (comprise dans les 500 caractères de la note). Le défaut de l'outil reste NULL. Sans stock avant, avec ou sans cette option, **le coût moyen des bons qui suivent un changement de tarif reste faux** : c'est le point bloqué ci-dessus.
 
@@ -99,7 +99,7 @@ Table `carburant_releves` (une ligne par `(site, date)`, vue courante) et sa pre
 
 ### Ajout et correction
 
-- **Ajout** : jour sans relevé ni version. Version 1 `saisie_initiale`, puis relevé (comme l'écran : preuve d'abord). Livraisons et mouvements à 0, GNR vide. Gazole : les **deux cuves** sont exigées (le total `stockReelGoTotal` est nul si l'une manque, dans toute la chaîne) ; le format à cinq colonnes impose `--go-sur-cuve1` (total en cuve 1, 0 en cuve 2 : ce n'est pas la répartition réelle).
+- **Ajout** : jour sans relevé ni version. Version 1 `saisie_initiale`, puis relevé (comme l'écran : preuve d'abord). Livraisons et mouvements à 0, GNR vide. Gazole : le stock de gazole exige les **deux cuves** (le total `stockReelGoTotal` est nul si l'une manque, dans toute la chaîne). **Format retenu** (cinq colonnes, `go_l` = total, option `--go-sur-cuve1` obligatoire) : le total est posé en cuve 1 et **0 en cuve 2** ; ce n'est pas la répartition réelle. La mention « **total gazole porté en cuve 1, répartition par cuve non connue** » est alors écrite AUTOMATIQUEMENT, pour chaque jour portant du gazole : dans la colonne `commentaire` du relevé et de sa version (ajout), dans le motif de la version (correction), et dans la provenance (`diff_vs_precedent.provenance.repartition_gazole`). Sans l'option ou sans gazole ce jour-là, elle est absente. Le format à six colonnes (une valeur par cuve) reste disponible. En correction avec `--go-sur-cuve1`, la cuve 2 est elle aussi remise à 0 : si le jour avait une vraie répartition, elle est remplacée (la version d'origine reste en base).
 - **Correction** : jour avec relevé. Le SQL lit le relevé courant, calcule le diff `avant/après`, **refuse si rien ne change** (comme l'écran, scénario C09), pose la version `n+1` `correction_manager` (motif = motif du lot + commentaire, auteur, `origine manager`) puis met la vue courante à jour, et **vérifie que la version d'origine est toujours lisible à l'identique**. Une cellule vide **conserve** la valeur actuelle ; un zéro est une valeur. Un jour décalé d'un jour se corrige en deux lignes (le mauvais jour, le bon jour).
 - **Correction rétroactive : permise par le mécanisme.** L'écran corrige n'importe quelle date (bannière « Rattrapage »), avec un motif obligatoire ; aucune règle de date dans l'écran ni dans les politiques. Rien n'est contourné. L'outil exige le motif.
 - Rôle : connexion propriétaire (contourne le RLS). Ces tables n'ont pas de garde de rôle ; la garde de site accepte une écriture sans compte avec un site non nul.
@@ -120,6 +120,26 @@ Table `carburant_releves` (une ligne par `(site, date)`, vue courante) et sa pre
 | Verify | aucun accès direct | sans objet |
 
 À noter : le cas « jaugeage du 2 matin reporté le 1er » n'a aucun code de ce nom dans le dépôt (recherche de « reporté » : aucun résultat). Le comportement établi est celui du jour fermé ci-dessus (le niveau du lendemain matin est repris pour un jour fermé sans relevé, valeur dérivée, rien d'écrit) : un relevé repris sur le jour fermé le remplace par une valeur propre.
+
+### Lecteurs par cuve (analyse du code, hors tests)
+
+Question : un lecteur compare-t-il les cuves entre elles, ou lit-il une cuve seule ? Réponse établie par lecture : **aucun lecteur ne compare les cuves entre elles, aucun ne rapproche une cuve de sa capacité sur un relevé.** Un jour repris avec tout le gazole en cuve 1 et 0 en cuve 2 ne déclenche donc **aucune fausse alerte** dans le code existant. Aucune alerte de cuve vide ni de cuve pleine n'existe sur `carburant_releves` (recherche `cuve1`, `cuve2`, `go_cuve`, `cuve_id`, `capacite`, `cuve vide`, `niveau bas`, `limite_remplissage` dans les `.js` et `.html` hors tests). Aucun CHECK en base ne lie `stock_reel_*` à une capacité (table `carburant_releves`, migrations 20260811015350 et 20260811015746).
+
+| Lecteur | Fichier, lignes | Ce qu'il lit | Avec tout le gazole en cuve 1 et 0 en cuve 2 |
+|---|---|---|---|
+| Total de gazole | `nexus-carburant-moteur.js` l. 77-80 | cuve 1 + cuve 2 (nul si l'une manque) | total juste |
+| Jour fermé | `nexus-carburant-jour-ferme.js` l. 66-67, 186 | cuve 1 + cuve 2 | total juste |
+| Versions du relevé du jour (commande, DIR-4) | `nexus-carburant-commande-donnees-core.js` l. 299-312 | cuve 1 et cuve 2 d'une même version, comparées à la version PRÉCÉDENTE du même jour pour dire si le gazole a changé | une correction qui ne fait que redistribuer entre cuves à total égal serait vue comme un changement : sans objet ici (le total change ou la ligne est refusée) |
+| Jauge du Pilotage | `NEXUS-Carburants-Pilotage-v1.html` l. 2019-2025 ; `nexus-carburant-moteur.js` l. 365-372 | stock total (somme) et capacité TOTALE (somme des cuves), pourcentage borné entre 0 et 1 | pourcentage juste, pas de dépassement par cuve |
+| Moteur de commande | `nexus-carburant-commande-donnees-core.js` l. 761-762 | somme des `limite_remplissage` des cuves de la configuration, jamais la cuve du relevé | sans effet |
+| Écran manager Carburants | `NEXUS-Carburants-v1.html` l. 441-442, 533-538, 884-885 | deux champs de saisie, total = somme ; aucune borne par cuve | champ cuve 2 affiché à 0 à l'ouverture du jour : **affichage seulement** |
+| Inventaire (récapitulatif) | `NEXUS-Inventaire-v1.html` l. 1970-1971 | affiche « GO cuve 1 : X L », « GO cuve 2 : 0 L » | **affichage trompeur**, pas une alerte : « cuve 2 : 0 L » se lit comme une cuve vide |
+| Relevés piste (jaugeage existant) | `NEXUS-Releves-Piste-v1.html` l. 324-325 | affiche le jaugeage déjà enregistré, par cuve | même affichage trompeur |
+| Relevés piste (lecture d'écran) | `NEXUS-Releves-Piste-v1.html` l. 302-304, 481 | rapproche la photo de la jauge de la cuve par sa capacité (20 ou 10 m3), pas le relevé enregistré | sans effet |
+| Réception (alerte de capacité) | `NEXUS-Carburant-Reception-v1.html` l. 940-955 | à la saisie d'une réception : capacité TOTALE du carburant (somme des cuves) moins le jaugeage avant saisi à l'écran | ne lit aucune mesure enregistrée : sans effet sur les jaugeages repris ni sur des mesures reconstituées |
+
+**Fausses alertes : aucune dans le code existant pour les jaugeages repris.** Deux **affichages trompeurs** (« cuve 2 : 0 L » dans l'Inventaire et les relevés piste) et un champ pré-rempli à 0 dans l'écran manager. **Parade proposée, sans toucher un module** : la mention « total gazole porté en cuve 1, répartition par cuve non connue » est dans le commentaire du relevé (visible dans l'écran manager, champ « Commentaire ») et dans la provenance. **Non retenue** : répartir le total au prorata de la capacité des cuves (elle inventerait une mesure par cuve). Si le gérant veut que l'Inventaire n'affiche plus « cuve 2 : 0 L » pour ces jours, c'est une modification de module : je ne la fais pas sans accord.
+Pour les mesures de réception reconstituées (point bloqué) : les lecteurs de marge, de signature et de doublon les somment par carburant ; aucun lecteur de capacité ne relit une mesure enregistrée. La convention « total gazole en cuve 1 » n'y crée donc pas de fausse alerte non plus, selon cette lecture.
 
 ### Effet sur les écarts déjà calculés (à ne pas arrondir)
 

@@ -7,8 +7,9 @@
 //   node outils/reprise-jaugeages-carburant.js --fichier <csv hors dépôt> --site <site_id> --motif <texte> --par <uuid employé> [options]
 //        --essai             le PLAN EN CLAIR puis le SQL sur la sortie standard. Rien n'est exécuté (comme le mode par défaut).
 //        (défaut)            le SQL seul sur la sortie standard, le plan sur la sortie d'erreur. Rediriger la sortie vers un fichier HORS dépôt.
-//        --go-sur-cuve1      OBLIGATOIRE avec le format à cinq colonnes (go_l = total) : pose le total en cuve 1 et 0 en cuve 2. Ce n'est PAS la répartition réelle ;
-//                            préférer le format à six colonnes (go_cuve1_l;go_cuve2_l).
+//        --go-sur-cuve1      OBLIGATOIRE avec le format à cinq colonnes (go_l = total), FORMAT RETENU pour cette reprise (le gérant n'a besoin que du total) : pose le total en cuve 1 et 0 en cuve 2.
+//                            Ce n'est PAS la répartition réelle : la mention « total gazole porté en cuve 1, répartition par cuve non connue » est écrite automatiquement dans la note du relevé
+//                            (ou le motif de la version) ET dans la provenance. Le format à six colonnes (go_cuve1_l;go_cuve2_l) reste disponible.
 //        --fuseau <nom>      fuseau de l'instant posé dans mesure_le (défaut America/Martinique, le repli du code).
 //        --heure <HH:MM>     heure locale de l'instant posé dans mesure_le (défaut 00:00 : jaugeage d'ouverture, convention du moteur pour une origine « manager »).
 //
@@ -35,6 +36,8 @@ const FUSEAU_FORME = /^[A-Za-z]+(\/[A-Za-z_+-]+){0,2}$/;
 const HEURE_FORME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const CARACTERES_REFUSES = /[\u0000-\u001f\u007f]/;
 const MARQUE_PROVENANCE = 'reprise-jaugeages-carburant';
+// Écrite AUTOMATIQUEMENT (note du relevé ou motif de la version, ET provenance) pour chaque jour portant du gazole quand --go-sur-cuve1 est utilisé ; absente sinon.
+const MENTION_GO_CUVE1 = 'total gazole porté en cuve 1, répartition par cuve non connue';
 
 class ErreurReprise extends Error { constructor(code, detail) { super(code + (detail ? ' : ' + detail : '')); this.code = code; } }
 
@@ -129,7 +132,9 @@ function lit(v, colonne) {
 const nombre = (v) => (v == null ? 'null' : String(v));
 const ensembleDates = (reprise) => reprise.map((r) => q(r.date) + '::date').join(', ');
 const bloc = (r) => r.date.replace(/-/g, '');
-function provenance(p) { return { reprise: MARQUE_PROVENANCE, motif: p.motif, par_nom: p.parNom || null }; }
+function mentionGo(p, valeurs) { return p.goSurCuve1 && valeurs.go_cuve1 != null ? MENTION_GO_CUVE1 : null; }
+function provenance(p, valeurs) { const o = { reprise: MARQUE_PROVENANCE, motif: p.motif, par_nom: p.parNom || null }; const m = valeurs && mentionGo(p, valeurs); if (m) o.repartition_gazole = m; return o; }
+const joindre = (...x) => x.filter(Boolean).join(' ; ');
 function mesureLe(date, p) { return { sql: '(' + q(date + ' ' + (p.heure || '00:00')) + '::timestamp at time zone ' + q(p.fuseau || FUSEAU_DEFAUT) + ')' }; }
 
 // ---------- ce que l'écran manager poserait : mêmes colonnes que NEXUS-Carburants-v1.html (enregistrerReleve) et nexus-carburant-moteur.js (prochaineVersionReleveCarburant) ----------
@@ -140,14 +145,14 @@ function construireReprise(jours, p) {
       const snap = {
         stock_reel_go_cuve1: j.valeurs.go_cuve1, stock_reel_go_cuve2: j.valeurs.go_cuve2, stock_reel_sp95: j.valeurs.sp95, stock_reel_gnr: null,
         livraison_go: 0, livraison_sp95: 0, livraison_gnr: 0, mouvement_go: 0, mouvement_sp95: 0, mouvement_gnr: 0,
-        motif_mouvement: null, commentaire: j.commentaire || null,
+        motif_mouvement: null, commentaire: joindre(j.commentaire, mentionGo(p, j.valeurs)) || null,
       };
       const ml = mesureLe(j.date, p);
       return { action: 'ajout', date: j.date, n: j.n,
-        version: Object.assign({}, base, { version_num: 1, type_version: 'saisie_initiale' }, snap, { motif_correction: null, diff_vs_precedent: { provenance: provenance(p) }, auteur: p.par, origine: 'manager', mesure_le: ml }),
+        version: Object.assign({}, base, { version_num: 1, type_version: 'saisie_initiale' }, snap, { motif_correction: null, diff_vs_precedent: { provenance: provenance(p, j.valeurs) }, auteur: p.par, origine: 'manager', mesure_le: ml }),
         releve: Object.assign({}, base, { version_num: 1 }, snap, { saisi_par: p.par, origine: 'manager', mesure_le: ml }) };
     }
-    return { action: 'correction', date: j.date, n: j.n, valeurs: j.valeurs, motifCorrection: p.motif + (j.commentaire ? ' : ' + j.commentaire : '') };
+    return { action: 'correction', date: j.date, n: j.n, valeurs: j.valeurs, motifCorrection: p.motif + (joindre(j.commentaire, mentionGo(p, j.valeurs)) ? ' : ' + joindre(j.commentaire, mentionGo(p, j.valeurs)) : ''), provenance: provenance(p, j.valeurs) };
   });
 }
 
@@ -176,7 +181,7 @@ function sqlCorrection(r, p, S, sql) {
     sql.push('  if n_' + cle + ' is distinct from p.' + col + ' then v_diff := v_diff || jsonb_build_object(\'' + col + '\', jsonb_build_object(\'avant\', p.' + col + ', \'apres\', n_' + cle + ')); end if;');
   });
   sql.push('  if v_diff = \'{}\'::jsonb then raise exception \'reprise_jaugeages : le relevé du ' + r.date + ' a déjà ces valeurs (aucune valeur modifiée, rien à enregistrer)\' using errcode = \'P0001\'; end if;');
-  sql.push('  v_diff := v_diff || jsonb_build_object(\'provenance\', ' + q(JSON.stringify(provenance(p))) + '::jsonb);');
+  sql.push('  v_diff := v_diff || jsonb_build_object(\'provenance\', ' + q(JSON.stringify(r.provenance)) + '::jsonb);');
   sql.push('  insert into public.carburant_releve_versions (site, date, version_num, type_version, stock_reel_go_cuve1, stock_reel_go_cuve2, stock_reel_sp95, stock_reel_gnr, livraison_go, livraison_sp95, livraison_gnr, mouvement_go, mouvement_sp95, mouvement_gnr, motif_mouvement, commentaire, motif_correction, diff_vs_precedent, auteur, origine, mesure_le)');
   sql.push('    values (' + S + ', ' + d + ', p.version_num + 1, \'correction_manager\', n_go_cuve1, n_go_cuve2, n_sp95, p.stock_reel_gnr, p.livraison_go, p.livraison_sp95, p.livraison_gnr, p.mouvement_go, p.mouvement_sp95, p.mouvement_gnr, p.motif_mouvement, p.commentaire, ' + q(r.motifCorrection) + ', v_diff, ' + q(p.par) + '::uuid, \'manager\', coalesce(p.mesure_le, ' + ml + '));');
   sql.push('  update public.carburant_releves set stock_reel_go_cuve1 = n_go_cuve1, stock_reel_go_cuve2 = n_go_cuve2, stock_reel_sp95 = n_sp95, version_num = p.version_num + 1, saisi_par = ' + q(p.par) + '::uuid, origine = \'manager\', mesure_le = coalesce(p.mesure_le, ' + ml + ') where site = ' + S + ' and date = ' + d + ';');
@@ -284,7 +289,7 @@ function main(argv, io) {
   const racine = path.resolve(path.join(__dirname, '..'));
   const chemin = path.resolve(a.fichier);
   if (chemin.startsWith(racine + path.sep) && !path.basename(chemin).startsWith('exemple-')) { sortie.err('le fichier CSV doit rester HORS du dépôt'); return 2; }
-  const params = { site: a.site, motif: a.motif, par: a.par, parNom: a.parNom, fuseau: a.fuseau, heure: a.heure };
+  const params = { site: a.site, motif: a.motif, par: a.par, parNom: a.parNom, fuseau: a.fuseau, heure: a.heure, goSurCuve1: a.goSurCuve1 };
   const erreursP = validerParametres(params);
   let texte; try { texte = fs.readFileSync(chemin, 'utf8'); } catch (e) { erreursP.push('fichier illisible'); }
   const lu = texte != null ? lireCsv(texte, { maintenant: io && io.maintenant, goSurCuve1: a.goSurCuve1 }) : { jours: [], erreurs: [] };
@@ -299,5 +304,5 @@ function main(argv, io) {
   return 0;
 }
 
-module.exports = { ENTETES_5, ENTETES_6, ErreurReprise, LITRES_MAX, MARQUE_PROVENANCE, empreinte, lireCsv, validerParametres, construireReprise, genererSql, planEnClair, controlesAvant, main };
+module.exports = { MENTION_GO_CUVE1, ENTETES_5, ENTETES_6, ErreurReprise, LITRES_MAX, MARQUE_PROVENANCE, empreinte, lireCsv, validerParametres, construireReprise, genererSql, planEnClair, controlesAvant, main };
 if (require.main === module) process.exit(main(process.argv.slice(2)));

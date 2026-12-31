@@ -65,6 +65,23 @@ function epreuves(o) {
     const l = lu(t, { goSurCuve1: true }); assert.deepStrictEqual(l.erreurs, []); assert.strictEqual(l.jours[0].valeurs.go_cuve1, 15000); assert.strictEqual(l.jours[0].valeurs.go_cuve2, 0);
   });
   ep('A4 un ajout de gazole sur une seule cuve est refusé (le total de gazole exige les deux cuves)', () => { refus(csv6(['2026-10-05;11000;;9000;ajout;']), /gazole incomplet/); });
+  ep('G1 --go-sur-cuve1 : la mention « total gazole porté en cuve 1, répartition par cuve non connue » est écrite dans la note du relevé, le motif de la version ET la provenance (ajout et correction) ; absente sans l\'option ou sans gazole ; l\'exemple fictif est lisible', () => {
+    const MEN = o.MENTION_GO_CUVE1; assert.strictEqual(MEN, 'total gazole porté en cuve 1, répartition par cuve non connue');
+    const t = [EN5, '2026-10-05;15000;9000;ajout;c1', '2026-10-12;;9500;correction;', '2026-10-20;17000;;correction;x'].join('\n') + '\n';
+    const l = lu(t, { goSurCuve1: true }); assert.deepStrictEqual(l.erreurs, []);
+    const r = o.construireReprise(l.jours, Object.assign(P(), { goSurCuve1: true }));
+    assert.strictEqual(r[0].releve.commentaire, 'c1 ; ' + MEN); assert.strictEqual(r[0].version.commentaire, 'c1 ; ' + MEN);
+    assert.strictEqual(r[0].version.diff_vs_precedent.provenance.repartition_gazole, MEN);
+    assert.strictEqual(r[1].motifCorrection, MOTIF, 'une correction sans gazole ne porte pas la mention'); assert.strictEqual(r[1].provenance.repartition_gazole, undefined);
+    assert.strictEqual(r[2].motifCorrection, MOTIF + ' : x ; ' + MEN);
+    const s = o.genererSql(r, Object.assign(P(), { goSurCuve1: true }), { empreinte: 'e', nbLignes: 3 });
+    assert.ok(s.indexOf('"repartition_gazole":"' + MEN + '"') > 0 && s.indexOf(MOTIF + ' : x ; ' + MEN) > 0);
+    const l6 = lu(csv6(['2026-10-05;11000;4000;9000;ajout;c1'])); const r6 = o.construireReprise(l6.jours, P());
+    assert.strictEqual(r6[0].releve.commentaire, 'c1'); assert.strictEqual(r6[0].version.diff_vs_precedent.provenance.repartition_gazole, undefined);
+    const sansOption = o.construireReprise(l.jours, P()); assert.strictEqual(sansOption[0].releve.commentaire, 'c1'); assert.ok(o.genererSql(sansOption, P(), { empreinte: 'e', nbLignes: 3 }).indexOf(MEN) < 0);
+    const ex = lu(lire('outils/exemple-reprise-jaugeages-fictif.csv'), { goSurCuve1: true }); assert.deepStrictEqual(ex.erreurs, []); assert.strictEqual(ex.format, 5);
+    const via = lancer(t, ARGS.concat(['--go-sur-cuve1'])); assert.strictEqual(via.code, 0); assert.ok(via.out.indexOf(MEN) > 0);
+  });
   ep('B1 SQL : une seule transaction, ordre garde, versions puis relevés, vérification, commit, contrôles après', () => {
     const s = sqlDe(CSV());
     assert.strictEqual((s.match(/^begin;/gm) || []).length, 1); assert.strictEqual((s.match(/^commit;/gm) || []).length, 1);
@@ -198,7 +215,12 @@ const MUTANTS = [
   ['version n au lieu de n+1', "p.version_num + 1, \\'correction_manager\\'", "p.version_num, \\'correction_manager\\'", 'B3'],
   ['contrôle de la version d\'origine omis', "if v_conserve <> 1 then", "if false then", 'B3'],
   ['valeur vide écrase', "coalesce(' + nombre(v[cle]) + '::numeric, p.' + col + ')", "' + nombre(v[cle]) + '::numeric", 'B3'],
-  ['motif sans commentaire', "p.motif + (j.commentaire ? ' : ' + j.commentaire : '')", "p.motif", 'B3'],
+  ['mention absente avec l\'option', "function mentionGo(p, valeurs) { return p.goSurCuve1 && valeurs.go_cuve1 != null ? MENTION_GO_CUVE1 : null; }", "function mentionGo(p, valeurs) { return null; }", 'G1'],
+  ['mention même sans l\'option', "return p.goSurCuve1 && valeurs.go_cuve1 != null ?", "return valeurs.go_cuve1 != null ?", 'G1'],
+  ['mention sur un jour sans gazole', "return p.goSurCuve1 && valeurs.go_cuve1 != null ?", "return p.goSurCuve1 ?", 'G1'],
+  ['provenance sans la mention', "if (m) o.repartition_gazole = m;", "", 'G1'],
+  ['option non transmise', "heure: a.heure, goSurCuve1: a.goSurCuve1 };", "heure: a.heure };", 'G1'],
+  ['motif sans commentaire', "motifCorrection: p.motif + (joindre(j.commentaire, mentionGo(p, j.valeurs))", "motifCorrection: p.motif + (joindre(null, mentionGo(p, j.valeurs))", 'B3'],
   ['apostrophes non doublées', "function q(s) { return '\\'' + String(s).replace(/'/g, '\\'\\'') + '\\''; }", "function q(s) { return '\\'' + String(s) + '\\''; }", 'B4'],
   ['litres négatifs acceptés', "if (/^-/.test(t)) {", "if (false) {", 'C1'],
   ['date future acceptée', "else if (r.date > aujourdhui)", "else if (false)", 'C1'],
