@@ -57,4 +57,20 @@ function entreesRecette(M, Q, surcharge) {
   return Object.assign({ aujourdhui: '2026-12-29', type: 'mois', quarts: quartsRecette(), quartsAttendus: ['1', '2'], livraisons: livraisonsRecette(), tarifs: tarifsRecette(), cles: ['go', 'sp95', 'gnr'], M, Q }, surcharge || {});
 }
 
-module.exports = { lire, SRC, chargerModule, chargerMoteurEtQualification, normaliser, quartsRecette, tarifsRecette, livraisonsRecette, entreesRecette, tarifVente, livraison, repartir };
+// Sérialisation en EUROS EXACTS (fractions réduites), indépendante de l'échelle du noyau (millièmes d'avant le LOT D, cent-millièmes depuis) :
+// c'est elle qui permet de comparer un résultat du noyau d'avant à un résultat du noyau d'après. `unite` = nombre d'unités du noyau par euro et par litre
+// (1000 avant, 100000 après). Les entiers à l'échelle du noyau (R et K des agrégats, prix retrouvés) et toutes les fractions sont convertis en euros.
+const pgcdB = (a, b) => { a = a < 0n ? -a : a; b = b < 0n ? -b : b; while (b) { [a, b] = [b, a % b]; } return a || 1n; };
+function euroExact(n, d, unite) { const den = d * BigInt(unite); const g = pgcdB(n, den); let nn = n / g, dd = den / g; if (dd < 0n) { nn = -nn; dd = -dd; } return '#e' + nn + '/' + dd; }
+function serEuros(r, unite) {
+  const c = JSON.stringify(r, function (k, v) {
+    if (typeof v === 'bigint') return (k === 'R' || k === 'K') ? euroExact(v, 1n, unite) : '#' + v.toString();
+    if (v && typeof v === 'object' && typeof v.n === 'bigint' && typeof v.d === 'bigint') return euroExact(v.n, v.d, unite);
+    return v;
+  });
+  const o = JSON.parse(c);
+  if (o && o.retrouves) Object.keys(o.retrouves).forEach((m) => ['go', 'sp95'].forEach((cle) => { if (o.retrouves[m][cle] != null) o.retrouves[m][cle] = euroExact(BigInt(o.retrouves[m][cle]), 1n, unite); }));
+  return o;
+}
+
+module.exports = { serEuros, euroExact, lire, SRC, chargerModule, chargerMoteurEtQualification, normaliser, quartsRecette, tarifsRecette, livraisonsRecette, entreesRecette, tarifVente, livraison, repartir };

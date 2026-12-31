@@ -35,9 +35,9 @@
 <script defer src="nexus-carburant-jour-ferme.js?v=20261231-statut1"></script>
 <!-- 30/12/2026, lot MARGE-STOCK-CARBURANT (#789) : la rubrique « Marge et stock carburant » (lecture seule). Noyau de calcul (copie de la référence de la fiche),
      lectures par plage de dates, rendu. Après le moteur carburant (CMP) et le module des formats (chargé plus haut). -->
-<script defer src="nexus-carburant-marge.js?v=20261231-marge6"></script>
-<script defer src="nexus-carburant-marge-donnees.js?v=20261231-marge7"></script>
-<script defer src="nexus-carburant-marge-affichage.js?v=20261231-marge6"></script>
+<script defer src="nexus-carburant-marge.js?v=20261231-lotd1"></script>
+<script defer src="nexus-carburant-marge-donnees.js?v=20261231-lotd1"></script>
+<script defer src="nexus-carburant-marge-affichage.js?v=20261231-lotd2"></script>
 <!-- Moteur Commande Carburant (24/08/2026) — après nexus-carburant-moteur.js/
      nexus-carburant-donnees.js (nexus-carburant-commande-donnees.js réutilise
      chargerCuvesConfig/chargerControleJour, Article 11), avant tout appel à
@@ -570,11 +570,15 @@
   .accordion-chevron{font-size:15px; color:var(--text-dim); flex-shrink:0;}
   /* MARGE-STOCK-CARBURANT (#789) : rubrique « Marge et stock carburant ». Jetons de la page uniquement (aucune couleur en dur). */
   .marge-rubrique{padding-bottom:6px; container-type:inline-size;}
-  .marge-rubrique .marge-periodes{display:flex; gap:8px; flex-wrap:wrap; padding:0 0 12px;}
+  /* 30/12, demande du gérant (22:07) : deux CARTES bien séparées. Jetons du référentiel (--t-*, rayon 12 px) ; la page n'avait pas --t-line : elle le définit ici, plus visible que --hairline (ligne fine, à peine visible en Nuit), Jour et Nuit. */
+  :root{--t-panel:var(--panel); --t-raised:var(--panel-raised); --t-line:color-mix(in srgb, var(--text-mid) 45%, var(--panel));}
+  .marge-rubrique .marge-barre{display:flex; flex-wrap:wrap; align-items:center; gap:0 12px; margin-bottom:10px;}
+  .marge-rubrique .marge-periodes{display:flex; gap:8px; flex-wrap:wrap; padding:0 0 12px; flex:1 1 auto; min-width:0;}
   .marge-rubrique .periode-btn{min-height:44px; border-radius:10px;}
-  .marge-dates{font-size:11px; color:var(--text-mid); margin:0 0 10px;}
-  .marge-cartes{display:grid; grid-template-columns:1fr; gap:12px;}
-  .marge-carte{border:1px solid var(--hairline); border-radius:14px; padding:14px; min-width:0;}
+  .marge-dates{font-size:12px; color:var(--text-mid); margin:0 0 12px; flex:0 0 auto;}
+  @container (min-width:640px){ .marge-dates{margin-left:auto;} }
+  .marge-cartes{display:grid; grid-template-columns:1fr; gap:16px;}
+  .marge-carte{border:1px solid var(--t-line); border-radius:12px; background:var(--t-raised); padding:14px; min-width:0;}
   .marge-carte-titre{font-size:11px; font-weight:600; letter-spacing:0.14em; text-transform:uppercase; color:var(--text-mid); margin:0 0 8px;}
   .marge-ligne-gros{display:flex; align-items:baseline; flex-wrap:wrap; column-gap:12px; row-gap:2px;}
   .marge-ct{font-size:14px; color:var(--text-mid); font-variant-numeric:tabular-nums; white-space:nowrap;}
@@ -621,7 +625,7 @@
     .marge-aide{gap:2px;}
   }
   @container (min-width:640px){
-    .marge-cartes{grid-template-columns:1fr 1fr; grid-template-rows:auto auto auto; column-gap:12px; row-gap:0;}
+    .marge-cartes{grid-template-columns:1fr 1fr; grid-template-rows:auto auto auto; column-gap:16px; row-gap:0;}
     .marge-carte{display:grid; grid-row:span 3; grid-template-rows:subgrid; align-content:start;}
     .marge-carte > .marge-tete{grid-row:1;} .marge-carte > .marge-table{grid-row:2; align-self:start;} .marge-carte > .marge-pied-carte{grid-row:3;}
   }
@@ -5777,7 +5781,7 @@ function htmlEtatCommande(cle, opts) {
       const d = await NexusCarburantMargeDonnees.chargerDonneesMarge(nexusClient, SITE_ID, fenetre);
       if (seq !== MARGE_SEQ) return;
       if (d.erreurs.length) { zone.innerHTML = R.rendre({ type, erreur: 'lecture impossible (' + d.erreurs.join(', ') + '), réessayez plus tard.' }); return; }
-      const resultat = NexusCarburantMarge.analyserMarge({ aujourdhui, type, quarts: d.quarts, quartsAttendus: d.quartsAttendus, livraisons: d.livraisons, tarifs: d.tarifs, cles, M: NexusCarburantMoteur, Q: NexusCarburantsQualification });
+      const resultat = NexusCarburantMarge.analyserMarge({ aujourdhui, type, quarts: d.quarts, quartsAttendus: d.quartsAttendus, livraisons: d.livraisons, tarifs: d.tarifs, stocksInitiaux: d.stocksInitiaux, cles, M: NexusCarburantMoteur, Q: NexusCarburantsQualification });
       zone.innerHTML = R.rendre({ type, resultat, avertissement: d.tronque ? 'Lecture tronquée : certaines lignes n\'ont pas pu être lues, la marge peut être incomplète.' : null });
     } catch (e) {
       console.error('Marge et stock carburant:', e);

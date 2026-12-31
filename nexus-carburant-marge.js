@@ -8,6 +8,10 @@
 // L'épreuve test_carburant_marge_identique_reference.js compare le TEXTE de chaque fonction et ses résultats à ceux de la référence.
 // ASSEMBLAGE (après le noyau) : transforme les lignes lues (quarts, livraisons, tarifs) en intervalles ; il ne contient aucune formule de marge.
 (function (global) {
+// ÉCHELLE DU COÛT ET DU PRIX (LOT D, décision 5 du gérant, 30/12) : le noyau compte en CENT-MILLIÈMES d'euro par litre (5 décimales), au lieu des millièmes de la référence.
+// C'est la SEULE constante d'échelle. Elle n'apparaît que dans trois lignes du noyau (euros(), arrondirEuros, analyser : 14 ct/L) ; l'épreuve
+// test_carburant_marge_identique_reference.js retrouve le texte de la référence APRÈS substitution de ces trois lignes et rejoue ses cas à cette échelle.
+const UNITE = 100000;
 // ---------- fractions exactes ----------
 const pgcd = (a, b) => { a = a < 0n ? -a : a; b = b < 0n ? -b : b; while (b) { [a, b] = [b, a % b]; } return a; };
 class Fr {
@@ -20,8 +24,8 @@ class Fr {
   moins(o) { return new Fr(this.n * o.d - o.n * this.d, this.d * o.d); }
   fois(o) { return new Fr(this.n * o.n, this.d * o.d); }
   egal(o) { return this.n === o.n && this.d === o.d; }
-  // valeur en euros (le calcul interne est en millièmes d'euro) ; pour l'AFFICHAGE seulement
-  euros() { return Number(this.n) / Number(this.d) / 1000; }
+  // valeur en euros (le calcul interne est en cent-millièmes d'euro) ; pour l'AFFICHAGE seulement
+  euros() { return Number(this.n) / Number(this.d) / UNITE; }
 }
 const E = (x) => new Fr(BigInt(x));
 const ZERO = E(0);
@@ -93,8 +97,8 @@ function variationCarburant(ref, per) {
 // ---------- 2 bis. Arrondi : UNE seule fois, à l'affichage (réponse du gérant à la question 6) ----------
 // Les valeurs restent des fractions exactes de bout en bout. L'affichage arrondit chaque nombre affiché UNE fois (euro entier, demi vers l'extérieur de zéro).
 // Le total affiché est l'arrondi du total EXACT, jamais la somme des lignes arrondies. L'écart éventuel est RENDU pour être écrit dans le détail.
-function arrondirEuros(f) { // f en millièmes d'euro (Fr) -> euros entiers (BigInt), demi vers l'extérieur de zéro
-  const num = f.n, den = f.d * 1000n, neg = num < 0n, a = neg ? -num : num;
+function arrondirEuros(f) { // f en cent-millièmes d'euro (Fr) -> euros entiers (BigInt), demi vers l'extérieur de zéro
+  const num = f.n, den = f.d * BigInt(UNITE), neg = num < 0n, a = neg ? -num : num;
   const q = (2n * a + den) / (2n * den);
   return neg ? -q : q;
 }
@@ -112,7 +116,7 @@ function libelleEcartArrondi(e) { // libellé PROPOSÉ pour le détail ; rien n'
 // ---------- 3. Tous les carburants ----------
 // donnees : { go: { ref: [intervalles], per: [intervalles] }, ... }. Pas de prix moyen qui mélange les carburants : tout est calculé carburant par carburant.
 function analyser(donnees, referenceCtParLitre) {
-  const ref14 = BigInt(referenceCtParLitre === undefined ? 14 : referenceCtParLitre) * 10n; // 14 ct/L = 140 millièmes d'euro par litre
+  const ref14 = BigInt(referenceCtParLitre === undefined ? 14 : referenceCtParLitre) * BigInt(UNITE / 100); // 14 ct/L = 14 000 cent-millièmes d'euro par litre
   const parCarburant = {};
   let margeRef = ZERO, margePer = ZERO, litresPer = 0n, litresRef = 0n, varTotale = ZERO, sommeEffets = ZERO, sommeAPart = ZERO;
   let estimeePer = false, estimeeRef = false, litresConfirmesPer = 0n, varEstimee = false;
@@ -231,7 +235,7 @@ function cmpAuxVentes(M, livraisons, ventes) {
 // ---------- 6 bis. Des quarts vers les intervalles de la marge : AUCUN quart n'est exclu parce qu'il vend du GNR ----------
 // Un quart qui vend du GNR n'est écarté QUE de deduirePrixDuMois (l'équation à deux prix ne tient plus). Pour la marge, ses litres de GO, de SP95 ET de GNR comptent,
 // chacun à son prix de vente et à son coût moyen. Seuls les litrages absents (null) sortent d'un carburant, jamais un zéro fabriqué.
-// quarts : [{ date, quart, go_l, sp95_l, gnr_l }] ; prix et cout : { go, sp95, gnr } en millièmes d'euro par litre (valeur unique pour le rejeu).
+// quarts : [{ date, quart, go_l, sp95_l, gnr_l }] ; prix et cout : { go, sp95, gnr } dans l'unité du noyau, le cent-millième d'euro par litre (valeur unique pour le rejeu).
 function intervallesDepuisQuarts(quarts, prix, cout) {
   const out = { go: [], sp95: [], gnr: [] }, champ = { go: 'go_l', sp95: 'sp95_l', gnr: 'gnr_l' };
   quarts.forEach(q => Object.keys(out).forEach(c => {
@@ -322,7 +326,7 @@ function ajusterRobuste(qs) {
 const CLES = ['go', 'sp95', 'gnr'];
 const CHAMP_LITRAGE = { go: 'litrage_gazole', sp95: 'litrage_sp95', gnr: 'litrage_gnr' };
 const NOM_CARBURANT = { go: 'GO', sp95: 'SP95', gnr: 'GNR' };
-const milliemes = (euros) => Math.round(Number(euros) * 1000);              // €/L -> millièmes d'euro par litre (entier, comme la référence)
+const enUnite = (euros) => Math.round(Number(euros) * UNITE);                // €/L -> cent-millièmes d'euro par litre (entier ; un coût à 5 décimales est conservé, LOT D)
 const litresEntiers = (l) => Math.round(Number(l));                          // le noyau exige des litres entiers (BigInt)
 
 function joursDe(debut, fin) { const out = []; for (let d = debut; d <= fin; d = (() => { const x = dt(d); x.setUTCDate(x.getUTCDate() + 1); return iso(x); })()) out.push(d); return out; }
@@ -344,21 +348,32 @@ function etatCoutLigne(ligne, tarifSource, dateVisite) {
 function prixVenteDuJour(M, tarifsCle, dateISO) {
   const avecPrix = (tarifsCle || []).filter(t => t && t.prix_vente_par_litre != null && String(t.date_effet).slice(0, 7) === dateISO.slice(0, 7));
   const t = M.resoudreTarifActifParmi(avecPrix, dateISO);
-  return t ? milliemes(t.prix_vente_par_litre) : null;
+  return t ? enUnite(t.prix_vente_par_litre) : null;
 }
 
-// Prix retrouvés des quarts, mois par mois (deduirePrixDuMois, pure : elle PROPOSE, n'écrit rien). Rend { 'AAAA-MM': { go, sp95 } } en millièmes, seulement pour les mois exploitables.
+// Prix retrouvés des quarts, mois par mois (deduirePrixDuMois, pure : elle PROPOSE, n'écrit rien). Rend { 'AAAA-MM': { go, sp95 } } dans l'unité du noyau (prix arrondis au millième avant conversion), seulement pour les mois exploitables.
 function prixRetrouvesParMois(quarts) {
   const parMois = {};
   (quarts || []).forEach(q => { const m = String(q.date).slice(0, 7); (parMois[m] = parMois[m] || []).push({ date: q.date, quart: q.quart, go_l: q.litrage_gazole, sp95_l: q.litrage_sp95, gnr_l: q.litrage_gnr, montant: q.vente_piste }); });
   const out = {};
-  Object.keys(parMois).forEach(m => { const r = deduirePrixDuMois(parMois[m]); if (r.statut === 'deduit' && r.exploitable && r.prix) out[m] = { go: milliemes(r.prix.go), sp95: milliemes(r.prix.sp95), qualite: r.qualite }; });
+  Object.keys(parMois).forEach(m => { const r = deduirePrixDuMois(parMois[m]); if (r.statut === 'deduit' && r.exploitable && r.prix) out[m] = { go: enUnite(r.prix.go), sp95: enUnite(r.prix.sp95), qualite: r.qualite }; });
   return out;
 }
 
 function fusionnerCas(base, cas) { return base.cas ? { ...base, cas2: cas } : { ...base, cas }; }
 
-// entrees : { aujourdhui, type, quarts, quartsAttendus, livraisons: {cle:[{date, stockAvantL, quantiteL, cout, override, sourceId}]}, tarifs: {cle:[{id, date_effet, source_type, prix_vente_par_litre}]}, cles, M, Q }
+// Valeur initiale d'un carburant, lue du point zéro : { cout (€/L), litresStock, dateRef }. Décision du gérant (30/12, 19:58) : le stock d'avant NEXUS est valorisé EN TOTALITÉ au coût de la dernière
+// facture, comme coût CONFIRMÉ : aucune part estimée. Refusée (null) si une donnée manque ou est incohérente : jamais un coût inventé.
+function stockInitialValide(x) {
+  if (!x || x.cout == null || x.litresStock == null || x.dateRef == null) return null;
+  const cout = Number(x.cout), litresStock = Number(x.litresStock);
+  if (!(cout >= 0) || !(litresStock > 0)) return null;
+  return { cout, litresStock: Math.round(litresStock), dateRef: String(x.dateRef) };
+}
+// entrees : { aujourdhui, type, quarts, quartsAttendus, livraisons: {cle:[{date, stockAvantL, quantiteL, cout, override, sourceId}]}, tarifs: {cle:[{id, date_effet, source_type, prix_vente_par_litre}]}, cles, M, Q,
+//             stocksInitiaux: { cle: { cout, litresStock, dateRef } } (optionnel : valeur initiale lue du point zéro ; un carburant sans entrée garde le comportement d'avant) }
+// STOCK INITIAL (LOT D) : un carburant qui a une valeur initiale démarre avec ce coût comme coût moyen, CONFIRMÉ (une livraison fictive datée « avant tout », stock avant nul : aucune seconde formule,
+// le coût moyen de la livraison suivante est pondéré par calculerCmpApresLivraison). Il ne passe plus par `aucun_cout` ni `stock_initial_sans_cout`. Aucun cas d'estimation n'est ajouté.
 function analyserMarge(entrees) {
   const { aujourdhui, type, M, Q } = entrees;
   const cles = (entrees.cles || CLES).filter(c => CLES.indexOf(c) >= 0);
@@ -378,7 +393,10 @@ function analyserMarge(entrees) {
     // 1. livraisons de ce carburant, avec l'état de leur coût
     const livs = (entrees.livraisons && entrees.livraisons[cle] || []).slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
     const livsNoyau = livs.map(l => ({ date: l.date, quartDuJour: premierQuart, stockAvantL: l.stockAvantL, quantiteL: l.quantiteL, cout: l.cout == null ? null : Number(l.cout), _etat: etatCoutLigne(l, sourceParId[l.sourceId] || null, l.date) }));
-    const premiereCoutee = livsNoyau.find(l => l.cout != null);
+    const si = stockInitialValide(entrees.stocksInitiaux && entrees.stocksInitiaux[cle]);
+    const graine = si ? { date: '0000-01-01', quartDuJour: null, stockAvantL: 0, quantiteL: si.litresStock, cout: si.cout } : null;
+    const premiereCoutee = graine || livsNoyau.find(l => l.cout != null);
+    if (si) info.stockInitial = { cout: si.cout, litresStock: si.litresStock, dateRef: si.dateRef };
     info.livraisonsSansCout = livsNoyau.filter(l => l.cout == null).length;
     // 2. ventes retenues (jours complets pour ce carburant), période et référence ; jours écartés comptés avec leur motif
     const ventes = [], marque = {};
@@ -405,7 +423,7 @@ function analyserMarge(entrees) {
     info.litresVendusPer = ventes.filter(v => v.cote === 'per').reduce((s, v) => s + BigInt(v.litres), 0n);   // MARGE-DETAIL : les litres des jours retenus, pour un carburant sans coût (aucune marge)
     if (!premiereCoutee) { info.disponible = false; info.motifIndisponible = 'aucun_cout'; parCle[cle] = info; return; }
     // 3. coût moyen à chaque vente : le calcul du noyau (cmpAuxVentes -> calculerCmpApresLivraison du moteur), jamais une seconde formule
-    const sorties = cmpAuxVentes(M, livsNoyau, ventes.map(v => ({ date: v.date, quart: v.quart, litres: v.litres })));
+    const sorties = cmpAuxVentes(M, graine ? [graine].concat(livsNoyau) : livsNoyau, ventes.map(v => ({ date: v.date, quart: v.quart, litres: v.litres })));
     const parVente = {}; sorties.forEach(s => { parVente[s.date + '|' + s.quart] = s; });
     const intervalles = { per: [], ref: [] };
     let sansPrix = 0;
@@ -416,8 +434,8 @@ function analyserMarge(entrees) {
       let base = { litres: v.litres, prixVente: null, cout: null };
       const cas = [];
       // coût
-      if (s.cmp == null) { base.cout = milliemes(premiereCoutee.cout); cas.push('stock_initial_sans_cout'); }
-      else base.cout = milliemes(s.cmp);
+      if (s.cmp == null) { base.cout = enUnite(premiereCoutee.cout); cas.push('stock_initial_sans_cout'); }
+      else base.cout = enUnite(s.cmp);
       if (s.estime && s.motif) cas.push(s.motif);
       else if (livsNoyau.some(l => l.date === v.date && l.quantiteL > 0)) cas.push('livraison_dans_le_quart');   // heure de livraison non rapprochée des quarts : tous les quarts du jour sont estimés
       const chaine = livsNoyau.find(l => l.cout != null && l.date <= v.date && l._etat.estime);
@@ -482,7 +500,7 @@ function analyserMarge(entrees) {
 
 
 const API = { intervallesDepuisQuarts, arrondirEuros, detailArrondi, libelleEcartArrondi, CAS_ESTIMATION, intervalleDepuisCas, deduirePrixDuMois, Fr, E, ZERO, agreger, variationCarburant, analyser, fenetres, libelleDates, qualifierPeriode, cmpAuxVentes,
-  CLES, NOM_CARBURANT, etatCoutLigne, prixVenteDuJour, prixRetrouvesParMois, analyserMarge, joursDe, milliemes };
+  CLES, NOM_CARBURANT, etatCoutLigne, prixVenteDuJour, prixRetrouvesParMois, analyserMarge, joursDe, enUnite, UNITE };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 global.NexusCarburantMarge = API;
 })(typeof window !== 'undefined' ? window : globalThis);

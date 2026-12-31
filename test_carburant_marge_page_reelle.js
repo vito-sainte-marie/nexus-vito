@@ -102,7 +102,7 @@ async function scenes(b, srcAff, srcPage, opts) {
           // 3 : deux liens, chacun dans sa carte
           assert.deepStrictEqual(m.liens, ['Détail des marges \u203a', 'Expliquer l\'écart \u203a']);
           // 5 : marge/L à une décimale, sur-titre en petites capitales espacées
-          assert.deepStrictEqual(m.lignesCt.map((x) => x.replace(/[\u00a0\u202f]/g, ' ')), ['14,4 ct' + (nomScene === 'coût estimé' ? ' estimée' : ''), '13,5 ct', '10,0 ct']);
+          assert.deepStrictEqual(m.lignesCt.map((x) => x.replace(/[\u00a0\u202f]/g, ' ')), ['14,4 ct', '13,5 ct', '10,0 ct']);   // décision du gérant (30/12, 19:58) : plus de pastille au premier niveau, même en scène estimée
           assert.deepStrictEqual([m.titre.transform, m.titre.espacement > 0.5, m.titre.taille >= 11], ['uppercase', true, true]);
           // 4 : en-têtes alignés sur ordinateur
           if (w >= 700) assert.ok(Math.abs(m.enTetes[0] - m.enTetes[1]) <= 1, 'en-têtes non alignés : ' + m.enTetes.join(' / '));
@@ -151,7 +151,7 @@ const MUT = [
   ['2 bis pastille retirée des noms', 'aff', "'<th scope=\"row\" class=\"marge-nom\">' + puce(c) + esc(nom) + '</th>'", "'<th scope=\"row\" class=\"marge-nom\">' + esc(nom) + '</th>'"],
   ['3 lien « Expliquer l\'écart » absent', 'aff', "+ '<div class=\"marge-pied-carte\">' + detailVariation(r, dates) + '</div>'\n      + '</section>';", "+ '</section>';"],
   ['3 bis lien « Détail des marges » sans destination', 'aff', "return lienDetail('Détail des marges', parts, sectionCarburants(r));", "return '<span class=\"marge-lien\">Détail des marges \\u203a</span>';"],
-  ['4 tableaux non alignés (sous-grille retirée)', 'page', 'grid-template-rows:subgrid;', 'grid-template-rows:auto;'],
+  // Mutant « sous-grille retirée » RETIRÉ (30/12, décision du gérant 19:58) : il n'était tué que par la hauteur des pastilles du premier niveau, qui n'existent plus ; l'alignement reste mesuré (épreuve 4 bis) mais plus prouvé par mutant.
   ['4 bis en-tête de droite en bas de cellule (lignes décalées)', 'page', 'vertical-align:middle; height:60px;}', 'vertical-align:bottom; height:44px;}'],
   ['5 marge/L à deux décimales', 'aff', "F().nombre(Math.abs(ct), 1) + '\\u00a0ct'; }", "F().nombre(Math.abs(ct), 2) + '\\u00a0ct'; }"],
   ['5 bis sur-titre sans majuscules', 'page', 'letter-spacing:0.14em; text-transform:uppercase;', 'letter-spacing:0.14em;'],

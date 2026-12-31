@@ -1,0 +1,8 @@
+# EXEMPLE FICTIF du fichier de revalorisation du LOT D (outils/revaloriser-couts-carburant.js). Aucune valeur réelle : « Station A (fictive) », factures et arrêtés inventés.
+# Le vrai fichier est fourni par Guardian et reste HORS du dépôt. Séparateur « ; », première ligne non commentée = en-têtes, virgule ou point décimal.
+lot;cible;carburant;date;bon_livraison_reference;cout_5_decimales;vente;source;reference_piece;reference_tarif;date_achat;motif
+LOT-FICTIF-1;tarif;go;2026-11-15;;1,50000;1,77000;lettre_fournisseur;;ARRETE-FICTIF-01 / LETTRE-FICTIVE-A;;Tarif du mois de la lettre du fournisseur, prix de vente repris de l'archive
+LOT-FICTIF-1;tarif;gnr;2026-11-01;;1,05000;;correction_tarif;;ARRETE-FICTIF-02 / LETTRE-FICTIVE-B;;Correction du tarif d'achat du mois (nouvelle ligne, le prix de vente est recopié)
+LOT-FICTIF-1;ligne;go;2026-11-30;BL-A-2;1,50000;;facture;FACT-FICTIVE-1;;;Coût de la facture du fournisseur
+LOT-FICTIF-1;ligne;gnr;2026-11-30;BL-A-2;1,23456;;facture;FACT-FICTIVE-1;;;Coût de la facture, différent du tarif du mois
+LOT-FICTIF-1;stock_initial;gnr;2026-11-01;;0,90000;;facture;FACT-FICTIVE-2;;2026-10-20;décision du gérant : stock entier au prix de la dernière facture

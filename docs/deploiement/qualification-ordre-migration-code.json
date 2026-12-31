@@ -3556,6 +3556,46 @@
         "blob_migration": "b12ec2e81e08bbffe374aab3fa2c3f014512676b",
         "blob_provenance": "git hash-object supabase/migrations/20261228170000_carburant_reception_decisions.sql"
       }
+    },
+    "20261230200000": {
+      "etat": "atomique_ou_procedure_speciale",
+      "justification": "LOT D, revalorisation des couts d achat carburant (fiche docs/conception/lot-d-revalorisation-fiche.md, GO code 8237662992) : une table NEUVE, carburant_cout_revalorisations (trace immuable, ajout seul), trois colonnes NULLES neuves sur carburant_stock_reference_lignes (cout_initial_par_litre, cout_initial_date, cout_initial_reference_piece), des declencheurs de non-contournement sur des tables existantes (un apres update du cout sur carburant_reception_visite_lignes, deux sur carburant_stock_reference_lignes, un apres insert sur carburant_tarifs_achat limite aux tarifs poses par un lot) et trois fonctions d operateur SECURITY INVOKER sans EXECUTE pour les roles de l application. Le code lit les colonnes neuves avec repli silencieux si elles n existent pas ; la garde impose neanmoins migration puis code, puisque le code nomme les objets. POURQUOI « atomique_ou_procedure_speciale » ET NON « additive_compatible_avant_code » : la garde detecte le mot truncate dans le declencheur anti-TRUNCATE de la table de trace (create trigger ... before truncate), qui REFUSE le truncate : ce n est pas un DDL destructif, mais la garde le range parmi les destructifs et REFUSE alors l etat additif (ADDITIVE_IMPOSSIBLE_DDL_DESTRUCTIF). Meme cas, meme qualification que les journaux immuables 20261130100000 et 20261130110000 (procedure lue sur disque, ici le retour arriere de la migration). Aucun objet existant n est supprime. L ORDRE reste : migration avant code, sur GO ecrit du gerant ; le code lit les colonnes neuves avec repli silencieux. LA RLS N EST PAS FORCEE sur la table de trace : ce n est pas un oubli. Les trois fonctions de declencheur SECURITY DEFINER ecrivent la trace en proprietaire, sans politique INSERT, et aucun role de l application n a de droit d ecriture ni d EXECUTE sur elle. Seul privilege pose : SELECT pour authenticated, derriere la politique lecture_manager_gerant_meme_site.",
+      "objets_crees": [
+        "table carburant_cout_revalorisations",
+        "colonnes cout_initial_par_litre, cout_initial_date, cout_initial_reference_piece sur carburant_stock_reference_lignes",
+        "6 declencheurs : carburant_cout_revalorisation_ligne, carburant_cout_revalorisation_stock_ins, carburant_cout_revalorisation_stock_maj, carburant_cout_revalorisation_tarif, carburant_cout_revalorisations_pas_de_modification, carburant_cout_revalorisations_pas_de_truncate",
+        "fonctions de declencheur carburant_cout_revalorisation_ligne, carburant_cout_revalorisation_stock, carburant_cout_revalorisation_tarif (SECURITY DEFINER) et carburant_cout_revalorisations_immuable",
+        "fonction carburant_revaloriser_ligne(text, uuid, numeric, uuid, text, text, text, text, text, text)",
+        "fonction carburant_poser_tarif_lot(text, text, date, numeric, numeric, text, text, text, text, text, text)",
+        "fonction carburant_poser_stock_initial(text, uuid, numeric, date, text, text, text, text, text)"
+      ],
+      "objets_constates": [
+        "table public.carburant_cout_revalorisations, 0 ligne, RLS activee et NON forcee",
+        "politique lecture_manager_gerant_meme_site (SELECT)",
+        "droits : authenticated SELECT seul, rien pour anon ni service_role",
+        "6 declencheurs (ligne, stock_ins, stock_maj, tarif, pas_de_modification, pas_de_truncate)",
+        "3 fonctions de declencheur SECURITY DEFINER, la fonction immuable, et 3 fonctions d operateur SECURITY INVOKER",
+        "aucun EXECUTE pour authenticated, anon ni service_role (has_function_privilege)",
+        "les 3 colonnes cout_initial_* presentes sur carburant_stock_reference_lignes"
+      ],
+      "procedure": "supabase/retours/20261230200000_retour_carburant_cout_revalorisations.sql",
+      "valide_par": "Guardian, Test, 31/12/2026",
+      "valide_le": "2026-12-31",
+      "trace": "LOT D, migration, retour arriere et epreuves. Mesure de Guardian sur Test (commentaire 8240658938 sur l issue 409), reportee telle qu il l a ecrite. Le texte applique est le fichier au blob e091d94ab171f5ed88af33798056845218baa58d, SANS les lignes de commentaire ni begin/commit (l outil applique dans sa propre transaction) ; diff verifie par Guardian : identique hors commentaires. Le registre de Test inscrit la version 20261231012903.",
+      "prochaine_action": "Production : GO ecrit du gerant, migration avant code.",
+      "mesure": {
+        "source": "catalogue",
+        "le": "2026-12-31T01:30:30Z",
+        "cible": "udljdqxerrbbbajxubfn",
+        "par": "Guardian",
+        "outil": "application de la migration sur Test le 31/12/2026 vers 01 h 29 UTC, sur GO Test du gerant (30/12, 21:22, relance a 21:27) ; controle du catalogue ; tests fonctionnels dans deux blocs DO annules",
+        "identite_constatee": "catalogue sur Test : table carburant_cout_revalorisations, 0 ligne, RLS activee non forcee ; une politique lecture_manager_gerant_meme_site (SELECT) ; droits authenticated SELECT seul, rien pour anon ni service_role ; 6 declencheurs ; 3 fonctions de declencheur SECURITY DEFINER, la fonction immuable et 3 fonctions d operateur SECURITY INVOKER ; aucun EXECUTE pour authenticated, anon ni service_role ; 3 colonnes cout_initial_* presentes ; migration appliquee identique au blob e091d94ab171f5ed88af33798056845218baa58d hors commentaires, begin et commit",
+        "lecture_seule": false,
+        "verdict": "Mesures de Guardian (commentaire 8240658938), dans ses termes. Test fonctionnel conforme, dans deux blocs DO annules : rien n est reste en base. Test a 3 sites, dont 2 fictifs (A et B). Tarif pose par un lot : applique, trace ; tarif ordinaire sans lot : non trace. Revalorisation de ligne : applique, rejeu deja_fait. Ligne du site B demandee pour A : ligne_introuvable_pour_ce_site ; visite annulee_doublon : visite_non_retenue. Stock initial : applique ; point zero d un autre site : refuse. Modification directe (role proprietaire) : tracee non_precise. Chemin de l application : un manager A en role authenticated (claims JWT) modifie un cout, l ecriture passe (1 ligne) et elle est tracee avec auteur_id renseigne, le snapshot existant ne casse pas. Le manager ne peut ni inserer dans la trace ni executer une fonction d operateur (42501). UPDATE et DELETE de la trace refuses (23001). Isolation multisite en lecture : le gerant A voit 1 ligne et 0 de B, le gerant B voit 1 ligne et 0 de A, un caissier A voit 0 ligne.",
+        "moteur": "PostgreSQL (Test, commentaire 8240658938)",
+        "blob_migration": "e091d94ab171f5ed88af33798056845218baa58d",
+        "blob_provenance": "git hash-object supabase/migrations/20261230200000_carburant_cout_revalorisations.sql"
+      }
     }
   },
   "prochaine_action": "Axe SS4 migration -> code : LEVE pour 20260919103000 (13/13 objets constates sur le catalogue le 01/10/2026) et pour 20261001160000 (ACL constatee fermee le 03/10/2026). Ces qualifications restent acquises tant que leur fichier de migration ne change pas : la garde compare mesure.blob_migration a l'empreinte du candidat, et une migration retouchee fait tomber sa qualification. Il n'y a plus d'echeance horaire (l'ancienne fraicheur de 72 h aurait fait retomber l'axe le 04/10/2026 sans que rien ne bouge). CE QUE LA GARDE NE VOIT PAS : une base modifiee sans que le depot bouge - c'est exactement ce que la relecture du 03/10 a trouve pour 20261001160000. Toute procedure d'application relit donc la base avant d'ecrire. CE QUE CELA N'AUTORISE PAS : aucune fusion ni aucun deploiement ; chacun reste un GO distinct de Frederic. RESTE A FAIRE, separement : (1) les 11 migrations du rail toujours non qualifiees ; (2) le cablage de garde-ordre-migration-code.js dans deploiement-production.yml. Lecture du verdict et table de decision : SS18.4 ; recit de la mesure : SS20. MISE A JOUR DU 04/10/2026 : les 13 migrations du candidat rebuild/fdj-62-20260922 sont qualifiees (12 atomiques en serie avant le code, 20261004120000 code d abord) ; ordre et gestes dans docs/deploiement/procedure-fdj-62-production.md."
