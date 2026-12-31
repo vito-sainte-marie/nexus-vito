@@ -15,7 +15,9 @@ Légende : **VÉRIFIÉ** = lu dans le dépôt (fichier et ligne, au `afe1a542` d
 3. **Aucune migration prévue.** Aucune colonne créée. Une seule lecture nouvelle : le relevé du 1er de chaque mois (`carburant_releves`, déjà lu par d'autres écrans).
 4. **Aucune mesure à la livraison n'est nécessaire** pour GO et SP95 (décision du gérant). Pour le GNR, la quantité en stock au moment d'une livraison vient de la chaîne de stock du calcul, partie du relevé du 1er (section 3.5).
 5. **Deux changements de comportement à connaître :** le repli actuel « stock avant livraison absent, le coût moyen devient le coût de la livraison seule » disparaît (section 2.4) ; le cas d'estimation « livraison reçue pendant le quart de la vente » n'a plus lieu d'être pour GO et SP95 (section 3.7).
-6. **Neuf questions fermées** pour le gérant en section 8.5.
+6. **Mois de démarrage** : le point zéro tombe en cours de mois ; la graine du lot D, datée du point zéro, tient lieu de « stock du 1er » ce mois-là, aucun relevé du 1er n'est exigé (3.9).
+7. **Relevé du 1er pris après l'ouverture** : les ventes déjà faites avant la mesure seraient comptées deux fois ; la fiche ramène le niveau mesuré à l'ouverture en lui ajoutant les ventes des quarts clos avant `mesure_le`, et dit « estimé » si la granularité manque (3.10).
+8. **Dix questions fermées** pour le gérant en section 8.5 : les neuf d'origine, inchangées, plus une dixième imposée par le 3.10.
 
 ## 1. Objet et décision du gérant
 
@@ -81,6 +83,7 @@ Aucune donnée de base (consigne). Le détail de `simulations/scenarios-carburan
 
 Pour un carburant et un mois civil :
 - **Stock du 1er** : le relevé du **1er au matin** (convention du dépôt : un relevé du jour D est le stock à l'ouverture de D, VÉRIFIÉ dans la fiche `carburant-jaugeage-jour-ferme-fiche.md` section 1 et dans `nexus-carburant-donnees.js` l.318 à 330). Source dans l'ordre : (1) le relevé du 1er (`stock_reel_*` ; **GO : les deux cuves obligatoires**, comme `stockReelGoTotal`, moteur l.77 à 80, jamais une somme partielle) ; (2) sinon, si le 1er est un jour non travaillé, la valeur **dérivée du relevé du lendemain** par `NexusCarburantJourFerme.deriverJours` (état `derive`, `nexus-carburant-jour-ferme.js` l.76 à 102) ; (3) sinon **« non calculable »**. **Aucun repli sur un stock théorique ou sur un autre jour.**
+- **Instant de la mesure** : `mesure_le` du relevé (à défaut `created_at`, comme `instantReleve`, `nexus-carburant-jour-ferme.js` l.71), pour ne pas compter deux fois les ventes déjà faites au moment de la mesure (3.10).
 - **Couches du stock** : sa composition en litres et en coûts, venue du mois précédent (section 3.4) ; pour le premier mois, la graine du lot D.
 - **Livraisons du mois** : litres (`quantite_mesuree_l`) et coût de chaque ligne (`cout_achat_par_litre`, déjà au tarif du mois de réception, par le lot D) avec son état (`etatCoutLigne`).
 - **Ventes du mois** : litres retenus par quart, dans l'ordre (déjà qualifiés par `qualifierJourVentes`, inchangé).
@@ -98,9 +101,9 @@ L'état du carburant est **une seule couche** (litres, coût moyen). À chaque l
 
 La fonction rend les couches restantes en fin de mois ; ce sont les couches théoriques du mois suivant. **Le coût du stock du 1er du mois suivant est donc connu par construction**, sans lecture supplémentaire : il vient du mois précédent, jusqu'à la graine du lot D. Le relevé du 1er du mois suivant fixe les **litres** ; la composition en coûts vient des couches.
 
-Ajustement au relevé (PROPOSÉ, question 4) : si le relevé du 1er (litres mesurés `L`) diffère des couches théoriques (`T`) :
-- `L < T` : l'écart sort des couches **les plus anciennes** (premier sorti : ces litres sont supposés déjà partis) ;
-- `L > T` : les litres en plus sont valorisés au coût de la couche **la plus récente** ;
+Ajustement au relevé (PROPOSÉ, question 4) : si le niveau du 1er **ramené à l'ouverture** `L0` (3.10 ; égal au litre mesuré `L` quand le relevé précède les premières ventes) diffère des couches théoriques (`T`) :
+- `L0 < T` : l'écart sort des couches **les plus anciennes** (premier sorti : ces litres sont supposés déjà partis) ;
+- `L0 > T` : les litres en plus sont valorisés au coût de la couche **la plus récente** ;
 - l'écart est écrit dans le détail ; au-delà de `SEUIL_ECART_PCT_CORRIGER` (3 %, moteur l.72, déjà en vigueur pour le contrôle de stock), la part concernée est **estimée**.
 
 **Cas du GNR sur plusieurs mois** (prix moyen pondéré) : une seule couche, qui traverse les mois sans changer tant qu'il n'y a pas de livraison. Au 1er du mois M+1, son coût est celui de fin de mois M. Après la première livraison, la couche unique devient le mélange ; le coût de la « couche ancienne » n'existe plus séparément. Pour GO et SP95, la couche ancienne reste séparée tant qu'elle n'est pas vendue : une liste de couches (litres, coût, mois d'entrée) ; deux couches de même coût se fusionnent.
@@ -130,7 +133,10 @@ coutDesVentesDuMois({
   carburant,                 // 'go' | 'sp95' | 'gnr'
   methode,                   // lue de METHODES_COUT_CARBURANT par l'appelant ; absente ou inconnue : refus
   couchesTheoriques,         // [{ litres, cout, etat }] fin du mois précédent, ou la graine du lot D
-  stockDu1erL,               // niveau mesuré (ou dérivé) du 1er matin ; null si absent
+  stockDu1erL,               // niveau mesuré (ou dérivé) du 1er ; null si absent
+  mesureLe,                  // instant de la mesure (mesure_le, sinon created_at) ; null si inconnu
+  quartsClosAvantMesure,     // [{ id, litres }] ventes des quarts clos avant mesureLe (3.10) ; null si la granularité manque
+  grainePointZero,           // { date, litres, cout } pour le premier mois seulement (3.9) ; sinon null
   livraisons,                // [{ date, litres, cout|null, etat }], reçues dans le mois
   ventes                     // [{ id, litres }] dans l'ordre date, quart ; litres connus uniquement
 }) -> {
@@ -138,7 +144,7 @@ coutDesVentesDuMois({
   motif,                     // 'methode_non_definie' | 'stock_du_1er_absent' | 'stock_avant_livraison_inconnu' | 'ventes_superieures_au_stock'
   ventes: [{ id, coutParLitre, parts: [{ litres, cout, etat }], cas: [...] }],   // 'cas' = les cas d'estimation EXISTANTS
   couchesFin: [{ litres, cout, etat }],       // une seule couche pour 'prix_moyen'
-  ecartJaugeL                // L - T, écrit dans le détail
+  ecartJaugeL                // L0 - T, écrit dans le détail ; estime = true si 3.10 (granularité absente ou quart en cours)
 }
 ```
 
@@ -153,6 +159,7 @@ La liste `CAS_ESTIMATION` ne change pas. Conséquences, dites sans les arrondir 
 - `livraison_sans_cout` : libellé actuel « le coût moyen d'avant est repris » ; en couches, c'est « le coût de la couche précédente ». Le libellé reste tel quel (mentions inchangées) ; **un mot est légèrement faux pour GO et SP95** : question 9.
 - `cout_non_revalorise`, `cout_repli_reference_fournisseur` : portés par la couche ; une vente qui sort d'une couche estimée porte le cas, comme aujourd'hui (`etatCoutLigne`, l.338).
 - `stock_initial_sans_cout` : reste pour un carburant **sans stock initial** (section 5, cas 6).
+- **Un ajout est demandé par le 3.10 (question 10)** : un cas d'estimation « niveau du 1er pris après l'ouverture, ventes d'avant la mesure non séparées ». Il vient s'ajouter à celui de la question 7 si le gérant l'accepte ; sinon l'état reste dans le détail seulement.
 - Un seul ajout est demandé en question 4 : le libellé de l'**écart de jauge au-delà de 3 %**. Il n'est pas un cas d'estimation nouveau si le gérant préfère l'afficher seulement dans le détail.
 
 ### 3.8 Exemple chiffré (valeurs INVENTÉES, Station A fictive)
@@ -169,6 +176,34 @@ La liste `CAS_ESTIMATION` ne change pas. Conséquences, dites sans les arrondir 
 Lecture : sur novembre la marge actuelle est **sous-estimée de 142,11 €** (le tarif de novembre était déjà mélangé au stock d'octobre dès le 5 novembre) ; sur décembre, de 34,54 €. La règle proposée donne le même résultat quelle que soit l'heure des livraisons du mois, et le stock de fin de mois garde son coût réel.
 
 **Carburant GNR (prix moyen pondéré).** Stock initial valorisé à la dernière facture (lot D) : 3 000 L à 0,95000 €/L (valeurs fictives). Novembre : aucune livraison, 400 L vendus à **0,95000 €/L** (couche unique reportée : le coût ne bouge pas). Décembre : relevé du 1er = 2 600 L ; 100 L vendus avant la livraison ; livraison de 5 000 L le 10 à 1,15000 (tarif de décembre) ; stock avant livraison, par la chaîne : 2 600 − 100 = 2 500 L. Nouveau coût : (2 500 × 0,95000 + 5 000 × 1,15000) / 7 500 = **1,08333 €/L**. Les 300 L vendus ensuite sortent à 1,08333. Coût de décembre : 100 × 0,95000 + 300 × 1,08333 = **420,00 €** ; le premier entré, premier sorti aurait donné 400 × 0,95000 = 380,00 €. Stock de fin de décembre : 7 200 L à 1,08333 €/L ; en janvier, sans nouvelle livraison, le GNR se vend à 1,08333.
+
+### 3.9 Mois de démarrage : la graine tient lieu de « stock du 1er »
+
+**VÉRIFIÉ** : la graine du lot D est lue du point zéro (`carburant_stock_reference_lignes`, joint à `carburant_stock_references.date`, `nexus-carburant-marge-donnees.js` l.88 à 102). `stocksInitiaux[carburant]` porte `{ cout, litresStock, dateRef }`, où **`dateRef` est la date du point zéro** (l.98 à 101 ; `stockInitialValide`, `nexus-carburant-marge.js` l.367 à 371). Mais `analyserMarge` pose la graine à la date **`'0000-01-01'`** (l.397) et ne garde `dateRef` que dans `info.stockInitial` (l.399) : **aujourd'hui le calcul ne regarde pas la date du point zéro**, et toute vente de la fenêtre, même antérieure au point zéro, sort de la graine.
+
+Règle proposée :
+- le point zéro n'est pas un 1er du mois : il tombe en cours de mois. Pour ce **premier mois**, la graine, datée de `dateRef`, **tient lieu de « stock du 1er »** ; **aucun relevé du 1er n'est exigé ce mois-là** ;
+- seules les ventes **postérieures** au point zéro sortent des couches ; les ventes antérieures sont **hors calcul de coût** (motif écrit : « avant le point zéro du JJ/MM ») ; pour les ventes **de la date du point zéro elle-même**, même règle que 3.10 (instant de la mesure du point zéro : NON LU, la table n'a pas été lue) ;
+- la ligne de méthode affiche la **date du point zéro** (7.2) ;
+- à partir du mois suivant, la règle générale s'applique : relevé du 1er, couches de fin de mois.
+
+### 3.10 Relevé du 1er pris après l'ouverture : ne pas compter deux fois
+
+**Le problème.** Le relevé du 1er est le stock « à l'ouverture » (convention du 3.1), mais `mesure_le` montre qu'il est parfois pris après les premières ventes. Le niveau mesuré `L` est alors **déjà diminué** des ventes faites avant la mesure. Ces ventes sont aussi dans les ventes du mois. Avec l'ajustement du 3.4 (`L < T` : l'écart sort de la couche la plus ancienne), elles sortent **deux fois** de la couche ancienne.
+
+**Ce que le code permet (VÉRIFIÉ)** : les ventes viennent d'`audits_caisse`, **une ligne par date et par quart** (`chargerQuartsPlage`, `nexus-carburant-marge-donnees.js` l.36 à 40, fonction `chargerQuartsPlage`), sans heure. L'instant de la mesure existe : `mesure_le` (`nexus-carburant-jour-ferme.js` l.186 et 71). Les quarts attendus viennent de `station_config.horaires` (clés `quart1`, `quart2`, ...), mais le code de la marge n'en lit que les **noms** (`nexus-carburants-p0-fixes.js` l.56 à 63) : **NON LU** : si l'heure de fin de chaque quart figure dans cette valeur.
+
+**Choix : la piste (a).** Ramener le niveau à l'ouverture : `L0 = L + ventes des quarts clos avant mesure_le` (litres déjà retenus par la marge, quart par quart). L'ajustement du 3.4 se calcule ensuite sur `L0`. Les ventes du mois restent **entières** dans la liste des ventes : elles sortent une seule fois, des couches. Raison du choix, contre la piste (b) (exclure ces quarts de l'ajustement) : (b) donne le même résultat chiffré, mais demande de marquer des quarts « exclus » dans deux endroits ; (a) tient en une ligne de la fonction, reste lisible (« le niveau d'ouverture reconstitué est de X L ») et **n'invente aucune mesure** : elle ajoute des ventes **déjà enregistrées** à une mesure réelle.
+
+**Exemple chiffré (valeurs INVENTÉES, Station A fictive, GO)** : couches théoriques de fin de mois : T = 8 000 L à 1,10000 ; livraisons du mois : 15 000 L à 1,20000 ; ventes du mois : 17 000 L, dont 600 L au quart 1 du 1er (heures fictives : quart 1 de 05 h 00 à 09 h 30). Le relevé est pris à 10 h 00 : L = 7 400 L. Le niveau d'ouverture réel était 8 000 L.
+
+| | Sans la correction | Avec la correction (a) |
+| --- | --- | --- |
+| Niveau utilisé pour l'ajustement | L = 7 400 L, écart −600 L : la couche ancienne tombe à 7 400 L | L0 = 7 400 + 600 = 8 000 L, écart 0 : la couche ancienne reste à 8 000 L |
+| Coût des 17 000 L vendus | 7 400 × 1,10000 + 9 600 × 1,20000 = **19 660,00 €** | 8 000 × 1,10000 + 9 000 × 1,20000 = **19 600,00 €** |
+| Effet | 600 L sortent **deux fois** de la couche ancienne (écart de jauge puis ventes) : +60,00 € de coût, marge sous-estimée de 60,00 € | le calcul retrouve l'exemple de 3.8 |
+
+**Si la granularité manque** (aucun quart clos identifiable : heure de fin de quart non disponible, ou `mesure_le` et `created_at` absents) **ou si la mesure tombe pendant un quart** (la part déjà vendue de ce quart est inconnue) : **pas de repli silencieux, pas de « non calculable » général**. Le calcul retient seulement les quarts clos identifiables, et l'**écart de jauge est dit estimé** (cas d'estimation de la question 10), avec le texte de 7.2 ; la marge n'est pas bloquée. Si l'écart d'ajustement (`L0 − T`) est plus petit que les litres du quart en cours ou non identifiés, aucun ajustement n'est appliqué à la composition des couches et le détail écrit pourquoi.
 
 ## 4. Effet sur la revalorisation du lot D et sur l'outil de reprise
 
@@ -194,13 +229,14 @@ DÉCLARÉ (consigne) : les visites reprises n'ont pas de mesure à la livraison.
 | 4 | **Livraison reçue le dernier jour du mois, relevé du 1er matin** | Le relevé du 1er contient déjà ces litres : ils sont dans la couche de fin de mois, **au tarif du mois de réception** | Rien : la couche garde son tarif (la ligne du lot D porte le tarif du mois de la visite) |
 | 5 | **Deux cuves de GO** | Total des deux cuves, comme `stockReelGoTotal` ; une cuve non relevée : **pas de somme partielle**, `non_calculable` | Même texte que le cas 1, avec « GO : cuve 2 non relevée » |
 | 6 | **Carburant sans stock initial** (ni graine du lot D, ni couche) | Comportement actuel conservé : le coût de la première livraison coûtée est repris pour les ventes d'avant, **cas existant** `stock_initial_sans_cout` | « estimé : stock d'avant la première livraison coûtée » (libellé existant) |
-| 7 | **Mois de démarrage** (aucun mois précédent) | La graine du lot D tient lieu de couches ; le point zéro, s'il tombe le 1er, est une mesure certifiée du 1er (PROPOSÉ ; l'état `point_zero` existe, `nexus-carburant-jour-ferme.js` l.93) | Aucune mention nouvelle ; sans graine ni livraison coûtée : « aucun coût d'achat » (motif existant `aucun_cout`) |
+| 7 | **Mois de démarrage** (aucun mois précédent) | La graine du lot D, **datée du point zéro** (`dateRef`), tient lieu de « stock du 1er » ; **aucun relevé du 1er exigé ce mois-là** ; seules les ventes postérieures au point zéro sortent des couches (3.9) | La ligne de méthode donne la date du point zéro ; ventes avant : « hors calcul de coût : avant le point zéro du JJ/MM » ; sans graine ni livraison coûtée : « aucun coût d'achat » (motif existant `aucun_cout`) |
 | 8 | **Correction rétroactive d'un jaugeage du 1er** | Le calcul rejoue à la lecture suivante : le coût du mois **et des mois suivants** change (les couches changent) | Aucune archive n'existe (2.1) : la marge affichée change sans trace. Le détail écrit le niveau et la date du relevé utilisé (3.9), de sorte qu'une lecture avant et après se compare par la valeur écrite |
 | 9 | **Écart entre relevé du 1er et couches théoriques** | Ajustement 3.4 | « Écart de jauge : −120 L par rapport au stock attendu, retirés de la couche la plus ancienne. » Estimé si plus de 3 % |
 | 10 | **Jour écarté dans le mois** (quart manquant, litrage non renseigné) | Premier entré, premier sorti dépend du nombre de litres déjà vendus : les litres d'un jour écarté décalent la position des ventes suivantes. Le jour écarté reste hors de la marge (règle actuelle) | Motif existant du jour écarté. **Risque** : une vente après un jour écarté peut sortir d'une autre couche. PROPOSÉ (question 7) : les ventes **postérieures au premier jour écarté** et qui franchissent un changement de couche sont dites estimées |
 | 11 | **GNR : stock inconnu au moment d'une livraison** | `stock_avant_livraison_inconnu`, GNR non calculable pour le mois (3.5) | « Coût non calculable : le stock de GNR avant la livraison du 10 décembre n'est pas connu. Saisissez le relevé du 1er décembre ou complétez les ventes de GNR du 1er au 10. » |
 | 12 | **GNR : livraison après une longue période sans livraison** | Prix moyen pondéré : la couche reportée (litres de la chaîne, coût du stock initial du lot D) est mélangée à la livraison, au prorata | Aucune mention nouvelle ; la ligne de méthode du GNR donne le coût avant et après |
 | 13 | **GNR : stock initial valorisé à la dernière facture (lot D)** | C'est la couche de départ, **confirmée** (décision du 30/12, 19:58) | Aucune mention d'estimation |
+| 15 | **Relevé du 1er pris après les premières ventes** | `L0 = L + ventes des quarts clos avant mesure_le` (3.10) ; granularité absente ou quart en cours : écart de jauge **estimé** | « Niveau d'ouverture reconstitué : 8 000 L (7 400 L mesurés à 10 h 00, plus 600 L vendus avant la mesure). » ou, estimé : voir 7.2 |
 | 14 | **Méthode d'un carburant non définie** | `non_calculable` / `methode_non_definie`, aucun défaut | « Coût non calculable : aucune méthode de coût n'est définie pour le GNR. » (3.6) |
 
 ## 6. Lien avec la rubrique Marge, fiche « effet du stock »
@@ -221,6 +257,9 @@ Ce que la fonction rend gratuitement, **sans que la présente fiche l'impose** :
 
 - GO et SP95 : **« Méthode de coût : premier entré, premier sorti. Le stock du 1er décembre (8 000 L, relevé du 01/12) est vendu en premier, à son coût ; ensuite les livraisons du mois, au tarif du mois. »**
 - GNR : **« Méthode de coût : prix moyen pondéré. À chaque livraison, le stock restant et la livraison sont mélangés au prorata des litres. »**
+- Mois de démarrage : **« Méthode de coût : premier entré, premier sorti. Point de départ : stock du point zéro du 18/11 (8 000 L à 1,10000 €/L). Les ventes d'avant le point zéro ne sont pas comptées. »** (date fictive)
+- Relevé pris après l'ouverture : **« Niveau d'ouverture du 1er décembre reconstitué : 8 000 L (7 400 L mesurés à 10 h 00, plus 600 L vendus avant la mesure). »**
+- Relevé pris après l'ouverture, ventes d'avant la mesure non séparées, **estimé** : **« Écart de jauge au 1er décembre estimé : le relevé a été pris à 10 h 00 et les ventes d'avant la mesure ne sont pas toutes connues. »**
 - Écart de jauge : **« Écart de jauge au 1er décembre : −120 L par rapport au stock attendu. »**
 - Non calculable, relevé du 1er absent : **« Coût non calculable : le niveau des cuves du 1er décembre n'est pas relevé. Saisissez le relevé du 1er pour obtenir le coût. »**
 - Non calculable, méthode absente : **« Coût non calculable : aucune méthode de coût n'est définie pour le GNR. »**
@@ -255,6 +294,8 @@ Ce que la fonction rend gratuitement, **sans que la présente fiche l'impose** :
 | Livraison sans coût | cas existant `livraison_sans_cout`, coût de la couche précédente | cas absent |
 | Chaînage des mois | `couchesFin` du mois M = `couchesTheoriques` du mois M+1 ; couche ancienne GNR traverse trois mois | couches perdues d'un mois à l'autre |
 | Écart de jauge | retrait par les couches anciennes ; seuil de 3 % ; écart écrit | écart silencieux |
+| Mois de démarrage | la graine datée du point zéro tient lieu de stock du 1er ; aucun relevé du 1er exigé ; ventes antérieures au point zéro hors calcul ; la ligne de méthode affiche la date | graine datée `'0000-01-01'` (comportement actuel) ; relevé du 1er exigé ce mois-là |
+| Relevé pris après l'ouverture | `L0 = L + ventes des quarts clos avant mesure_le` ; l'exemple de 3.10 donne 19 600,00 € et non 19 660,00 € ; granularité absente : écart de jauge estimé, pas de repli silencieux | **sans la correction, le double compte réapparaît** (écart calculé sur `L` au lieu de `L0`) ; quarts après `mesure_le` ajoutés à tort ; granularité absente traitée comme zéro |
 | Pureté | aucune lecture, aucune horloge | appel réseau ajouté |
 | Une seule voix | aucun calcul de coût dans `analyserMarge`, la page, le Brief, le Rapport ; `calculerCmpApresLivraison` n'est plus appelé hors de la fonction | formule locale |
 | Motifs et mentions | liste `CAS_ESTIMATION` inchangée (épreuve de texte) ; aucun motif sans libellé | libellé supprimé |
@@ -280,7 +321,8 @@ Ce que la fonction rend gratuitement, **sans que la présente fiche l'impose** :
 3. **Deux voix pendant l'incrément 2** : la rubrique Marge à la nouvelle règle, Économie à l'ancienne, tant que l'incrément 3 n'est pas livré.
 4. **Référence figée** : `test_carburant_marge_identique_reference.js` compare du texte ; toute modification de `cmpAuxVentes` exige la mise à jour de la référence, sinon l'épreuve rougit.
 5. **Jour écarté** (cas 10) : le rang des ventes suivantes dans les couches devient incertain.
-6. **Aucune archive** des marges affichées : une correction de jaugeage du 1er change les mois suivants sans trace (cas 8).
+6. **Heure de fin des quarts** (NON LU) : si `horaires` ne la porte pas, la correction du 3.10 est souvent « estimée ». À vérifier au code, avant l'incrément 2.
+7. **Aucune archive** des marges affichées : une correction de jaugeage du 1er change les mois suivants sans trace (cas 8).
 
 ### 8.5 Ce qui reste à arbitrer par le gérant (questions fermées)
 
@@ -293,6 +335,9 @@ Ce que la fonction rend gratuitement, **sans que la présente fiche l'impose** :
 7. **Après un jour écarté, les ventes qui franchissent un changement de couche sont-elles dites estimées ?** Recommandation : **oui**, par un cas d'estimation d'une phrase ajouté à la liste (seul ajout possible à `CAS_ESTIMATION`), sinon la fiche ne pourrait pas rester muette.
 8. **Le bloc Économie, le Brief et le Rapport passent-ils sur la même fonction (incrément 3) ?** Recommandation : **oui** (une seule voix, référentiel 12.4).
 9. **Le libellé du cas `livraison_sans_cout` (« le coût moyen d'avant est repris ») est-il conservé tel quel, ou remplacé par « le coût de la couche précédente est repris » pour GO et SP95 ?** Recommandation : **remplacé**, un mot ; sinon il reste légèrement faux pour GO et SP95 (3.7).
+10. **Question ajoutée par le 3.10 : un cas d'estimation d'une phrase est-il ajouté à la liste (« niveau du 1er pris après l'ouverture, ventes d'avant la mesure non séparées ») ?** Recommandation : **oui** ; sinon l'état serait seulement dans le détail et la marge ne porterait pas la mention « estimée » sur ces mois.
+
+Les questions 1 à 9 sont inchangées.
 
 ## Annexe : fiche courte (gabarit de la section 7 du référentiel)
 
