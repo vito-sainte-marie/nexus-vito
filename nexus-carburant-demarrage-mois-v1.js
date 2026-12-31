@@ -11,10 +11,12 @@
 // artificiellement de la place en cuve.
 (function(){
   'use strict';
-  if((location.pathname.split('/').pop()||'')!=='NEXUS-Carburants-Pilotage-v1.html') return;
-
   const PAS=1000;
   const NOM={sp95:'SP95',go:'GO',gnr:'GNR'};
+  // Point d'accès des épreuves : exposé avant la garde de page, sans effet à l'écran.
+  if(typeof window!=='undefined') window.NexusDemarrageMoisCarte={construireSuggestion:(...a)=>construireSuggestion(...a)};
+  if((location.pathname.split('/').pop()||'')!=='NEXUS-Carburants-Pilotage-v1.html') return;
+
   let employee=null,site=null,done=false;
   const fmt=v=>Math.round(Number(v)||0).toLocaleString('fr-FR')+' L';
   const dateFr=iso=>{
@@ -46,6 +48,22 @@
     return out;
   }
 
+  // Volume que le moteur principal accepterait pour ce carburant seul : sa
+  // phase de complétion (capacité disponible ET plafond de surstock). Le stock
+  // à la livraison est ici le stock CONSERVATEUR (jaugeage + engagé, aucune
+  // vente), donc jamais plus généreux que le moteur. Ni formule ni seuil
+  // recopiés : on appelle `optimiserCommandeMultiCarburant`, minimum à 0.
+  function volumeAccepteParMoteur(M,c,ev,stockConservateur,placeArrondie,maximum){
+    if(typeof M.optimiserCommandeMultiCarburant!=='function') return 0;
+    const r=M.optimiserCommandeMultiCarburant({
+      parCarburant:{[c]:{etat:'moment_ideal',besoinMinimumSecuriteL:0,joursAvantBesoin:0,
+        consommationMoyenneJour:Number(ev.consommationMoyenneJour),stockPrevuLivraisonL:stockConservateur}},
+      minimumCamionL:0,maximumCamionL:maximum,capacitesDisponiblesL:{[c]:placeArrondie},viserCamionComplet:true
+    });
+    const v=r&&r.decision==='commander'&&r.volumesRetenus?Number(r.volumesRetenus[c]):0;
+    return Number.isFinite(v)&&v>0?v:0;
+  }
+
   function construireSuggestion(ctx,engages,joursFeriesISO){
     const M=window.NexusCarburantCommandeMoteur;
     if(!ctx||ctx.ok===false||!ctx.config||!M) return null;
@@ -64,15 +82,20 @@
     const candidats=[];
 
     for(const [c,ev] of Object.entries(ctx.parCarburant||{})){
-      // Un carburant sans rotation exploitable ne doit pas servir à remplir
-      // artificiellement le camion (cas GNR sans prévision fiable).
+      // Éligibilité, consommation et plafond de surstock : ceux du moteur
+      // principal, appelés et jamais recopiés (un seul calcul, une seule voix).
+      // Un carburant que le moteur juge non calculable n'est jamais proposé.
+      if(!ev || ev.etat==='non_calculable') continue;
       if(!(Number(ev.consommationMoyenneJour)>0)) continue;
       if(ev.jaugeageOuvertureL==null || ev.limiteRemplissageL==null) continue;
       const stockConservateur=Number(ev.jaugeageOuvertureL)+(deja[c]||0);
       const place=Math.max(0,Number(ev.limiteRemplissageL)-stockConservateur);
       const placeArrondie=Math.floor(place/PAS)*PAS;
       if(placeArrondie<PAS) continue;
-      candidats.push({c,ev,stockConservateur,place:placeArrondie});
+      const accepte=volumeAccepteParMoteur(M,c,ev,stockConservateur,placeArrondie,maximum);
+      const volume=Math.floor(Math.min(placeArrondie,accepte)/PAS)*PAS;
+      if(volume<PAS) continue;
+      candidats.push({c,ev,stockConservateur,place:volume});
     }
     if(!candidats.length) return null;
 
