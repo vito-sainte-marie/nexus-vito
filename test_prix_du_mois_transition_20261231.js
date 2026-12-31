@@ -106,7 +106,7 @@ function epreuves(srcPage, srcModule, srcCarte, srcParam) {
   });
   t('5 : en-tête « Prix du mois » ; « Rappel du 1ᵉʳ du mois » seulement le 1er du mois de la station', async () => {
     const autre = await jouer(srcPage, srcModule, srcCarte, { jour: J, tarifs: [], config: null });
-    avec(autre.html.banniere, '>Prix du mois</div>'); sansTexte(autre.html.banniere, 'Rappel du 1');
+    avec(autre.html.banniere, '>Prix du mois</div>'); avec(autre.html.banniere, 'class="conseiller-avatar" src="assets/avatar/nexus-avatar-96.png" srcset='); sansTexte(autre.html.banniere, 'Rappel du 1');
     const premier = await jouer(srcPage, srcModule, srcCarte, { jour: '2026-12-01', tarifs: [], config: null });
     avec(premier.html.banniere, 'Prix du mois \u00b7 Rappel du 1\u1d49\u02b3 du mois');
     const infoPremier = await jouer(srcPage, srcModule, srcCarte, { jour: '2026-12-01', tarifs: [], config: CONFIG_OK('2026-12') });
@@ -188,6 +188,7 @@ const MUT = [
   ['M11 le texte « 0 € » disparaît de la demande de saisie', 'carte', "<b>la remise en cuve reste à 0 €</b> dans Nexus Verify", "<b>la remise en cuve est suspendue</b> dans Nexus Verify"],
   ['M12 le mois n\'est pas transmis au rappel', 'page', "afficherRappelConseillerCarburants(actifs, jour);", "afficherRappelConseillerCarburants(actifs, null);"],
   ['M13 l\'historique rempli ne vide plus la carte (le flux continue vers station_config)', 'page', "            localStorage.removeItem(cleRappel);\n            return;\n          }\n          // PRIX-DU-MOIS-TRANSITION", "            localStorage.removeItem(cleRappel);\n          }\n          // PRIX-DU-MOIS-TRANSITION"],
+  ['M14 l\'avatar du Conseiller n\'est plus rendu', 'carte', "(v.avatarHtml || '')", "('')"],
 ];
 
 (async () => {

@@ -84,7 +84,7 @@
       + '</form>';
   }
 
-  // PRIX-DU-MOIS-TRANSITION : la carte de rappel du Conseiller (Pulse). vue : { mois: 'AAAA-MM', premier: bool, avantHistorique: bool }.
+  // PRIX-DU-MOIS-TRANSITION : la carte de rappel du Conseiller (Pulse). vue : { mois: 'AAAA-MM', premier: bool, avantHistorique: bool, avatarHtml: markup de l'avatar fourni par la page }.
   // En-tête « Prix du mois » ; « Rappel du 1er du mois » seulement le 1er. Prix déjà dans station_config (avant l'historique) : une ligne
   // discrète, aucune demande de saisie, rien sur la remise en cuve. Aucune des deux sources : demande de saisie, avec le texte « 0 € ».
   function rendreRappel(vue) {
@@ -96,7 +96,7 @@
       : '<div class="conseiller-text">Les prix carburants ne sont pas encore enregistrés pour ce mois. Indiquez le prix de vente et le prix d\'achat de chaque carburant : sans le prix du mois, <b>la remise en cuve reste à 0 €</b> dans Nexus Verify.</div>'
         + '<div id="rappelPrixFormulaire"></div>';
     return '<div class="conseiller-card"><div class="conseiller-head">'
-      + '<img class="conseiller-avatar" src="assets/avatar/nexus-avatar-96.png" srcset="assets/avatar/nexus-avatar-64.png 64w, assets/avatar/nexus-avatar-96.png 96w, assets/avatar/nexus-avatar-128.png 128w" sizes="52px" alt="Conseiller NEXUS">'
+      + (v.avatarHtml || '')   // le markup de l'avatar reste dans la page (épreuve des vignettes : deux occurrences dans NEXUS-App-v1.html)
       + '<div><div class="conseiller-name">CONSEILLER NEXUS</div><div class="conseiller-sub" data-pdm="entete">' + sous + '</div></div></div>'
       + corps + '</div>';
   }

@@ -4464,6 +4464,7 @@
       const siteId = employee.site_id;
       const cleRappel = 'nexus_rappel_prix_carburants_' + siteId;
       const uneHeure = 60 * 60 * 1000;
+      const avatarRappel = '<img class="conseiller-avatar" src="assets/avatar/nexus-avatar-96.png" srcset="assets/avatar/nexus-avatar-64.png 64w, assets/avatar/nexus-avatar-96.png 96w, assets/avatar/nexus-avatar-128.png 128w" sizes="52px" alt="Conseiller NEXUS">';
 
       // PRIX-DU-MOIS-HISTORISES (lot A, #788) : la saisie écrit une ligne par carburant dans l'historique des tarifs
       // ET, pendant la transition, station_config.prix_carburants, par l'écrivain partagé nexus-prix-du-mois.js
@@ -4480,7 +4481,7 @@
         if (!conteneur) return;
         NexusPrixDuMoisCarte.injecterStyle(document);
         // PRIX-DU-MOIS-TRANSITION : l'en-tête, le texte « 0 € » et la demande de saisie viennent de la carte partagée.
-        conteneur.innerHTML = NexusPrixDuMoisCarte.rendreRappel({ mois: jour ? jour.slice(0, 7) : '', premier: NexusPrixDuMois.estPremierDuMois(jour), avantHistorique: false });
+        conteneur.innerHTML = NexusPrixDuMoisCarte.rendreRappel({ mois: jour ? jour.slice(0, 7) : '', premier: NexusPrixDuMois.estPremierDuMois(jour), avantHistorique: false, avatarHtml: avatarRappel });
         const hote = document.getElementById('rappelPrixFormulaire');
         hote.innerHTML = NexusPrixDuMoisCarte.rendre({ actifs, transition: NexusPrixDuMois.TRANSITION.venteSeule, moisSaisie: jour ? jour.slice(0, 7) : '' });
         NexusPrixDuMoisCarte.brancher(hote, {
@@ -4513,7 +4514,7 @@
             catch (e) { console.error('Lecture des prix de la configuration:', e); }
             if (NexusPrixDuMois.prixEnregistresAvantHistorique(configPrix, jour)) {
               NexusPrixDuMoisCarte.injecterStyle(document);
-              if (conteneur) conteneur.innerHTML = NexusPrixDuMoisCarte.rendreRappel({ mois: jour.slice(0, 7), premier: NexusPrixDuMois.estPremierDuMois(jour), avantHistorique: true });
+              if (conteneur) conteneur.innerHTML = NexusPrixDuMoisCarte.rendreRappel({ mois: jour.slice(0, 7), premier: NexusPrixDuMois.estPremierDuMois(jour), avantHistorique: true, avatarHtml: avatarRappel });
               localStorage.removeItem(cleRappel);
               return;
             }
