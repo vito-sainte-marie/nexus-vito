@@ -87,7 +87,7 @@
   // (jamais un coût inventé), et la page n'est pas cassée par un ordre de déploiement migration/code.
   async function chargerStocksInitiaux(client, siteId) {
     const l = await lirePages(() => client.from('carburant_stock_reference_lignes')
-      .select('id,reference_id,carburant,stock_reel,cout_initial_par_litre,cout_initial_litres_confirmes,cout_initial_date,cout_initial_reference_piece')
+      .select('id,reference_id,carburant,stock_reel,cout_initial_par_litre,cout_initial_date,cout_initial_reference_piece')
       .eq('site', siteId).not('cout_initial_par_litre', 'is', null).order('id', { ascending: true }));
     if (l.erreur || l.tronque) return { stocksInitiaux: {}, indisponible: true, erreur: l.erreur || null };
     const refs = await lireParLots(Array.from(new Set(l.data.map(x => x.reference_id))), (lot) => client.from('carburant_stock_references').select('id,date').in('id', lot));
@@ -96,9 +96,9 @@
     const out = {};
     l.data.forEach(x => {
       const dateRef = dateParRef[x.reference_id];
-      if (!dateRef || x.cout_initial_litres_confirmes == null) return;
+      if (!dateRef) return;
       if (out[x.carburant] && out[x.carburant].dateRef >= dateRef) return;
-      out[x.carburant] = { cout: Number(x.cout_initial_par_litre), litresStock: Number(x.stock_reel), litresConfirmes: Number(x.cout_initial_litres_confirmes), dateRef, dateAchat: x.cout_initial_date || null, referencePiece: x.cout_initial_reference_piece || null };
+      out[x.carburant] = { cout: Number(x.cout_initial_par_litre), litresStock: Number(x.stock_reel), dateRef, dateAchat: x.cout_initial_date || null, referencePiece: x.cout_initial_reference_piece || null };
     });
     return { stocksInitiaux: out, indisponible: false, erreur: null };
   }
@@ -111,11 +111,9 @@
 
   // Une seule fonction publique : charge tout ce que `analyserMarge` demande. Une erreur ou une lecture tronquée est RENDUE, jamais masquée.
   async function chargerDonneesMarge(client, siteId, fenetre) {
-    // Les quarts sont lus depuis la date du point zéro la plus ancienne quand une valeur initiale existe : la part estimée du stock est consommée par les litres vendus depuis cette date.
     const initiaux = await chargerStocksInitiaux(client, siteId);
-    const dates = Object.keys(initiaux.stocksInitiaux).map(c => initiaux.stocksInitiaux[c].dateRef).concat([fenetre.refDebut]).sort();
     const [quarts, livraisons, tarifs, attendus] = await Promise.all([
-      chargerQuartsPlage(client, siteId, dates[0], fenetre.fin),
+      chargerQuartsPlage(client, siteId, fenetre.refDebut, fenetre.fin),
       chargerLivraisonsJusquA(client, siteId, fenetre.fin),
       chargerTarifs(client, siteId),
       chargerQuartsAttendus(client, siteId),

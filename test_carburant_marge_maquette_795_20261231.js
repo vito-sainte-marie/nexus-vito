@@ -71,17 +71,11 @@ function ecarts(attendu, reel, m) {
   // 2. Rendu réel, recette complète et confirmée : identique à la maquette.
   const confirmee = await mesurer(page, rendu(N, A));
   assert.deepStrictEqual(ecarts(attendu, confirmee), [], 'recette confirmée');
-  // 3. Même scène AVEC un stock initial du GNR entièrement confirmé par la facture (point zéro posé) : toujours identique, aucune mention, aucun montant changé.
-  const graine = { gnr: { cout: 1.06, litresStock: 3500, litresConfirmes: 3500, dateRef: '2026-11-01' } };
+  // 3. Même scène AVEC un stock initial du GNR valorisé au coût de la dernière facture (confirmé) par la facture (point zéro posé) : toujours identique, aucune mention, aucun montant changé.
+  const graine = { gnr: { cout: 1.06, litresStock: 3500, dateRef: '2026-11-01' } };
   const initialConfirme = await mesurer(page, rendu(N, A, { stocksInitiaux: graine }));
-  assert.deepStrictEqual(ecarts(attendu, initialConfirme), [], 'stock initial du GNR entièrement confirmé');
+  assert.deepStrictEqual(ecarts(attendu, initialConfirme), [], 'stock initial du GNR valorisé au coût de la dernière facture (confirmé)');
   assert.strictEqual(norm(initialConfirme.texte).join('|'), norm(confirmee.texte).join('|'), 'le point zéro confirmé ne change aucun texte ni aucun montant du premier écran');
-  // 4. Information (mesurée, non jugée) : la même scène avec une PART ESTIMÉE du stock initial du GNR. Le premier niveau garde le comportement de la maquette « avec une part estimée » ; le nombre de mentions est affiché pour décision.
-  const estimee = await mesurer(page, rendu(N, A, { stocksInitiaux: { gnr: Object.assign({}, graine.gnr, { litresConfirmes: 1000 }) } }));
-  console.log('INFO part estimée du GNR : ' + estimee.mentions + ' mention(s) « estimé(e) » au premier niveau, ' + estimee.aideEstimee + ' note d\'aide, listes ' + estimee.listes);
-  assert.ok(estimee.mentions >= 1, 'une part estimée est signalée au premier niveau (règle 3.1 : un coût estimé n\'est jamais une marge confirmée)');
-  assert.ok(!estimee.motif && !estimee.listes, 'ni ligne de motif ni liste de dates au premier niveau, même avec une part estimée');
-  assert.ok(!norm(estimee.texte).join(' ').match(/\d{2}\/\d{2}|jour(s)? (valorisé|incomplet)/i), 'aucune date ni jour valorisé au premier niveau');
   console.log('OK : première écran confirmé identique à la maquette #795 (' + attendu.length + ' lignes comparées), avec et sans point zéro confirmé');
 
   // 5. Capture comparative, hors dépôt, sur demande.
@@ -105,13 +99,12 @@ function ecarts(attendu, reel, m) {
     ['ligne de motif au premier écran', 'N', 'A', "html += '<div class=\"marge-note\">' + esc(AIDE_BASE) + '</div>';", "html += '<p class=\"marge-motif-ligne\" data-etat=\"motif\">coût du stock inconnu.</p><div class=\"marge-note\">' + esc(AIDE_BASE) + '</div>';"],
     ['note « estimée » au premier écran', 'N', 'A', "if (r.analyse.etats.totalEstime || r.analyse.etats.variationEstimee) html +=", "if (true) html +="],
     ['lien « Détail des marges » renommé', 'N', 'A', "return lienDetail('Détail des marges', parts, sectionCarburants(r));", "return lienDetail('Voir le détail', parts, sectionCarburants(r));"],
-    ['stock initial confirmé traité comme estimé', 'N', 'A', null, null],
   ];
   const surv = [];
-  for (const [nom, , , a, bb] of MUT) {
+  for (const [nom, cible, , a, bb] of MUT) {
     let n = N, af = A;
-    if (a) { const c = (A.split(a).length - 1); assert.strictEqual(c, 1, 'mutant « ' + nom + ' » : motif trouvé ' + c + ' fois'); af = A.replace(a, bb); }
-    else { const x = 'const estimes = si.litresStock - si.litresConfirmes;'; assert.strictEqual(N.split(x).length - 1, 1); n = N.replace(x, 'const estimes = si.litresStock;'); }
+    const base = cible === 'noyau' ? N : A, c = base.split(a).length - 1; assert.strictEqual(c, 1, 'mutant « ' + nom + ' » : motif trouvé ' + c + ' fois');
+    if (cible === 'noyau') n = N.replace(a, bb); else af = A.replace(a, bb);
     const m = await mesurer(page, rendu(n, af, { stocksInitiaux: graine }));
     if (!ecarts(attendu, m).length) surv.push(nom);
   }
