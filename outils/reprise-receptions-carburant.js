@@ -25,7 +25,13 @@ const crypto = require('crypto');
 
 const NOTE_MAX = 500;   // limite de l'OUTIL (la colonne est un text sans longueur maximale) : une note plus longue est refusée, jamais tronquée
 // Note libre par bon : colonne « commentaire » du CSV, ajoutée au motif du bon (colonne regularisation_motif, affichée dans « Relevé de réception » de Pilotage). Vide = motif seul.
-function motifDuBon(motif, note) { const m = String(motif).trim(), n = String(note == null ? '' : note).trim(); return n ? m + ' : ' + n : m; }
+// Avec --quantite-mesuree egale-bl, la mention ci-dessous est ajoutée AUTOMATIQUEMENT à la note de chaque visite : la quantité mesurée posée est celle du bon, personne ne l'a mesurée.
+const MENTION_BON_NON_MESURE = 'quantité du bon, non mesurée à la livraison';
+function motifDuBon(motif, note, egaleBl) {
+  const m = String(motif).trim(), n = String(note == null ? '' : note).trim();
+  const note2 = [n, egaleBl ? MENTION_BON_NON_MESURE : ''].filter(Boolean).join(' ; ');
+  return note2 ? m + ' : ' + note2 : m;
+}
 const COLONNES = ['date', 'bl', 'facture', 'go_l', 'sp95_l', 'commentaire'];
 const CARBURANTS = [['go', 'go_l'], ['sp95', 'sp95_l']];
 const LITRES_MAX = 100000;
@@ -86,7 +92,8 @@ function lireCsv(texte, options) {
     const e0 = erreurs.length;
     if (!dateValide(r.date)) erreurs.push('ligne ' + n + ' : date invalide « ' + r.date + ' » (AAAA-MM-JJ, jour du calendrier)');
     else if (r.date > aujourdhui) erreurs.push('ligne ' + n + ' : date dans le futur');
-    if (r.commentaire && r.commentaire.length > NOTE_MAX) erreurs.push('ligne ' + n + ' : la note (commentaire) dépasse ' + NOTE_MAX + ' caractères (refusée, jamais tronquée)');
+    const noteMax = NOTE_MAX - (options && options.egaleBl ? MENTION_BON_NON_MESURE.length + 3 : 0);
+    if (r.commentaire && r.commentaire.length > noteMax) erreurs.push('ligne ' + n + ' : la note (commentaire) dépasse ' + noteMax + ' caractères (refusée, jamais tronquée' + (options && options.egaleBl ? ' ; la mention automatique « ' + MENTION_BON_NON_MESURE + ' » est comprise dans les ' + NOTE_MAX : '') + ')');
     if (!r.bl) erreurs.push('ligne ' + n + ' : référence du bon (bl) obligatoire');
     const lit = {};
     CARBURANTS.forEach(([cle, colonne]) => { lit[cle] = litres(r[colonne], colonne, n, erreurs); });
@@ -143,7 +150,7 @@ function construireReprise(bons, p) {
       statut: 'terminee',
       idempotency_key: cle,
       mode_saisie: 'regularisation',
-      regularisation_motif: motifDuBon(p.motif, b.commentaire),
+      regularisation_motif: motifDuBon(p.motif, b.commentaire, p.quantiteMesuree === 'egale-bl'),
       regularisation_par: String(p.par).toLowerCase(),
       regularisation_par_nom: String(p.parNom).trim(),
       regularisation_le: SQL_MAINTENANT,
@@ -362,7 +369,7 @@ function main(argv, io) {
   const params = { site: a.site, motif: a.motif, par: a.par, parNom: a.parNom, quantiteMesuree: a.quantiteMesuree, serie: a.serie, retour: a.retour, identiteService: a.identiteService };
   const erreursP = validerParametres(params);
   let texte; try { texte = fs.readFileSync(chemin, 'utf8'); } catch (e) { erreursP.push('fichier illisible'); }
-  const lu = texte != null ? lireCsv(texte, { maintenant: io && io.maintenant }) : { bons: [], erreurs: [] };
+  const lu = texte != null ? lireCsv(texte, { maintenant: io && io.maintenant, egaleBl: a.quantiteMesuree === 'egale-bl' }) : { bons: [], erreurs: [] };
   const erreurs = erreursP.concat(lu.erreurs);
   if (erreurs.length) { erreurs.forEach((e) => sortie.err('REFUS : ' + e)); sortie.err('Rien n\'est généré.'); return 1; }
   const reprise = construireReprise(lu.bons, params), meta = { empreinte: lu.empreinte, nbLignes: lu.nbLignes };
@@ -374,5 +381,5 @@ function main(argv, io) {
   return 0;
 }
 
-module.exports = { COLONNES, ESPACE_CLE, LITRES_MAX, ErreurReprise, normaliserBl, uuidV5, cleIdempotence, empreinte, lireCsv, validerParametres, construireReprise, genererSql, genererRetour, planEnClair, controlesAvant, main };
+module.exports = { MENTION_BON_NON_MESURE, COLONNES, ESPACE_CLE, LITRES_MAX, ErreurReprise, normaliserBl, uuidV5, cleIdempotence, empreinte, lireCsv, validerParametres, construireReprise, genererSql, genererRetour, planEnClair, controlesAvant, main };
 if (require.main === module) process.exit(main(process.argv.slice(2)));

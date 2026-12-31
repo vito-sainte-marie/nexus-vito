@@ -43,7 +43,7 @@ Une visite par bon, `mode_saisie = 'regularisation'`, `statut = 'terminee'` (pos
 ### Ambiguïtés à trancher avant Production
 
 1. `quantite_mesuree_l` : NULL par défaut. La marge (`calculerCmpApresLivraison`) **ignore** alors la livraison dans le coût moyen. `--quantite-mesuree egale-bl` la compte, mais déclare une quantité mesurée que personne n'a mesurée.
-2. Stock avant livraison absent : le CMP devient le coût de la livraison seule.
+2. Stock avant livraison absent : le CMP devient le coût de la livraison seule. **Bloquant, voir la section « Stock avant livraison » : migration et décision du gérant.**
 3. Heures absentes : pour le lecteur de commande, l'ordre réception/jaugeage est « inconnu » dès que le bon est daté du jour d'un jaugeage ancre.
 4. Un compartiment par carburant et `employe_id` = l'auteur : conventions de l'outil, le bon ne donne pas le détail du camion.
 5. Les commandes ne sont pas rapprochées (l'écran appelle `rapprocherReceptionCommandes`, pas l'outil) : elles restent ouvertes.
@@ -63,6 +63,25 @@ Une visite par bon, `mode_saisie = 'regularisation'`, `statut = 'terminee'` (pos
 | Performance, sonde | `delta_ratio`, statut `a_rapprocher` | `a_completer` et delta NULL : exclu, aucun effet de bord |
 | `outils/revaloriser-couts-carburant.js` | `(date_visite, bon_livraison_reference, carburant)` | le bon doit porter sa référence |
 | Verify | aucun accès direct à ces tables | sans objet |
+
+### Stock avant livraison : BLOQUÉ, décision du gérant requise (migration)
+
+**Le problème.** La marge (`chargerLivraisonsJusquA`, `nexus-carburant-marge-donnees.js` l. 53 à 83) lit `stockAvantL` UNIQUEMENT dans `carburant_reception_mesures.jaugeage_avant_l`, sommé par visite et par carburant (donc, pour le gazole sur deux cuves, **le total des cuves**, une ligne par cuve). Elle lit `quantite_mesuree_l` comme litres livrés. Le noyau (`calculerCmpApresLivraison`) ignore une livraison sans litres ; sans stock avant, le coût moyen devient le coût de la livraison seule. Le premier bon d'un mois, cuve encore pleine du mois précédent, est donc faux de tout l'écart de tarif. La source de la mesure (`source`) n'est lue par aucun de ces lecteurs.
+
+**La piste de Guardian** (mesures reconstituées : `jaugeage_avant_l` = jaugeage du matin du même jour, `jaugeage_apres_l` = avant + litres) rend bien la marge, **mais la provenance ne peut pas être dite sans migration**. La colonne `source` a un CHECK à deux valeurs (migration `20260919103000`) : `saisie_nexus` (jaugeage saisi dans NEXUS pendant le dépotage) et `releve_manuscrit` (relevé papier recopié). Une mesure reconstituée n'est ni l'un ni l'autre : écrire `saisie_nexus` ou `releve_manuscrit` serait **mentir** sur la mesure. Une troisième valeur (par exemple `reconstitution`) exige de modifier le CHECK : **une migration, donc la décision du gérant. Rien n'a été fait.** Aucun code de reconstitution n'est écrit dans ce lot.
+
+**Ce qu'il faudrait poser, établi dans le code** (si le gérant décide) :
+- une ligne de mesure par cuve (`cuve_id` est NOT NULL, `jaugeage_avant_l` et `jaugeage_avant_le` NOT NULL) : le total gazole demande les deux cuves, donc **le jaugeage du matin par cuve** (le point 3 de Guardian, en attente du gérant, est un préalable : un total seul ne peut pas être réparti sans l'inventer) ;
+- `jaugeage_avant_le` = `mesure_le` du jaugeage repris ; `jaugeage_apres_l` et `jaugeage_apres_le` : voir ci-dessous.
+
+**Limites de la reconstitution, à dire au gérant.**
+1. Le jaugeage du matin est le stock à l'ouverture, pas le stock juste avant le camion : les ventes entre l'ouverture et la livraison ne sont pas déduites (heure de livraison inconnue). Le stock avant est donc **majoré**, le coût moyen légèrement tiré vers l'ancien tarif. L'erreur est bien plus petite que l'oubli du stock, mais elle n'est pas nulle.
+2. Une mesure avec `jaugeage_apres_l` non nul n'est une **ancre de réception** que si la visite a aussi `heure_fin` (`chargerDernieresAncresReception`, `nexus-carburant-donnees.js` l. 243 à 267). Les visites reprises gardent `heure_fin` NULL : elles ne deviennent donc pas ancres. Poser `jaugeage_apres_l` n'est pas nécessaire à la marge : le laisser NULL est le plus prudent.
+3. Les mesures alimentent aussi l'empreinte de doublon du lecteur documentaire (`carburant:cuve:avant:apres`, `nexus-carburants-p0-fixes.js` l. 37) et les lecteurs de signature de livraison (`nexus-carburant-donnees.js` l. 1263 à 1344) : un stock avant reconstitué y est lu comme un stock mesuré à la livraison.
+
+**Ordre d'exécution qui en découlerait** : jaugeages d'abord (ajouts du jour concerné), puis réceptions. **Si le jaugeage du matin du jour d'un bon manque, l'outil de réceptions devrait REFUSER ce bon** (jamais de repli silencieux sur « stock avant absent »). Le contrôle se ferait par une garde SQL (relevé du jour présent, `mesure_le` non nul, cuves renseignées).
+
+**Ce qui est décidé et fait dans ce lot** : `--quantite-mesuree egale-bl` écrit automatiquement dans la note de chaque visite la mention « quantité du bon, non mesurée à la livraison » (comprise dans les 500 caractères de la note). Le défaut de l'outil reste NULL. Sans stock avant, avec ou sans cette option, **le coût moyen des bons qui suivent un changement de tarif reste faux** : c'est le point bloqué ci-dessus.
 
 ### Coût d'achat
 

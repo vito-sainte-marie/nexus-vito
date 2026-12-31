@@ -375,6 +375,19 @@ function epreuves(outil) {
     assert.ok(lu && JSON.stringify(lu).indexOf('Écart notifié fictif') >= 0);
     assert.ok(/regularisation_motif\)/.test(lire('NEXUS-Carburants-Pilotage-v1.html')) && lire('NEXUS-Carburants-Pilotage-v1.html').indexOf('echapperTexte(visite.regularisation_motif)') >= 0);
   });
+  ep('F3 --quantite-mesuree egale-bl : la mention « quantité du bon, non mesurée à la livraison » est écrite dans la note de chaque visite ; absente sans l\'option ; comprise dans les 500 caractères', () => {
+    const MEN = outil.MENTION_BON_NON_MESURE; assert.strictEqual(MEN, 'quantité du bon, non mesurée à la livraison');
+    const avec = construire({ quantiteMesuree: 'egale-bl' }); const sans = construire({});
+    avec.forEach((r) => assert.ok(r.visite.regularisation_motif.indexOf(MEN) > 0));
+    assert.strictEqual(avec[0].visite.regularisation_motif, MOTIF + ' : c1 ; ' + MEN);
+    sans.forEach((r) => assert.ok(r.visite.regularisation_motif.indexOf(MEN) < 0));
+    const seul = outil.lireCsv(csv(['2026-09-10;BL-F-9;FA;100;;']), { maintenant: MAINTENANT, egaleBl: true });
+    assert.strictEqual(outil.construireReprise(seul.bons, Object.assign(PARAMS(), { quantiteMesuree: 'egale-bl' }))[0].visite.regularisation_motif, MOTIF + ' : ' + MEN);
+    const max = 500 - MEN.length - 3;
+    assert.deepStrictEqual(outil.lireCsv(csv(['2026-09-10;BL-F-9;FA;100;;' + 'a'.repeat(max)]), { maintenant: MAINTENANT, egaleBl: true }).erreurs, []);
+    assert.ok(outil.lireCsv(csv(['2026-09-10;BL-F-9;FA;100;;' + 'a'.repeat(max + 1)]), { maintenant: MAINTENANT, egaleBl: true }).erreurs.length === 1);
+    assert.deepStrictEqual(outil.lireCsv(csv(['2026-09-10;BL-F-9;FA;100;;' + 'a'.repeat(500)]), { maintenant: MAINTENANT }).erreurs, []);
+  });
   ep('B6 SQL : le plan et le SQL ne contiennent aucun tiret long ni de valeur du dépôt réel', () => {
     const t = sqlDe() + lancer(CSV3(), ARGS.concat(['--essai'])).out;
     assert.ok(!/[\u2014\u2013]/.test(t));
@@ -623,10 +636,13 @@ const MUTANTS = [
   ['heure_fin inventée', "heure_fin: null,", "heure_fin: '2026-01-01T12:00:00Z',", 'A5'],
   ['mode_saisie temps_reel', "mode_saisie: 'regularisation',", "mode_saisie: 'temps_reel',", 'A3'],
   ['statut final en_cours', "statut: 'terminee',\n      idempotency_key", "statut: 'en_cours',\n      idempotency_key", 'A3'],
-  ['note ignorée', "return n ? m + ' : ' + n : m;", "return m;", 'F1'],
-  ['note vide écrite', "return n ? m + ' : ' + n : m;", "return m + ' : ' + n;", 'F1'],
-  ['note longue acceptée', "r.commentaire.length > NOTE_MAX", "r.commentaire.length > 100000", 'F1'],
-  ['motif en dur', "regularisation_motif: motifDuBon(p.motif, b.commentaire),", "regularisation_motif: 'motif en dur',", 'A3'],
+  ['mention absente avec l\'option', "const note2 = [n, egaleBl ? MENTION_BON_NON_MESURE : '']", "const note2 = [n, '']", 'F3'],
+  ['mention toujours écrite', "const note2 = [n, egaleBl ? MENTION_BON_NON_MESURE : '']", "const note2 = [n, MENTION_BON_NON_MESURE]", 'F3'],
+  ['mention hors des 500 caractères', "const noteMax = NOTE_MAX - (options && options.egaleBl ? MENTION_BON_NON_MESURE.length + 3 : 0);", "const noteMax = NOTE_MAX;", 'F3'],
+  ['note ignorée', "return note2 ? m + ' : ' + note2 : m;", "return m;", 'F1'],
+  ['note vide écrite', "return note2 ? m + ' : ' + note2 : m;", "return m + ' : ' + note2;", 'F1'],
+  ['note longue acceptée', "r.commentaire.length > noteMax", "r.commentaire.length > 100000", 'F1'],
+  ['motif en dur', "regularisation_motif: motifDuBon(p.motif, b.commentaire, p.quantiteMesuree === 'egale-bl'),", "regularisation_motif: 'motif en dur',", 'A3'],
   ['auteur en dur', "regularisation_par_nom: String(p.parNom).trim(),", "regularisation_par_nom: 'Nom en dur',", 'A3'],
   ['référence du bon non posée', "bon_livraison_reference: b.bl,", "bon_livraison_reference: null,", 'A4'],
   ['ligne coherente', "      statut: 'a_completer',\n    }));", "      statut: 'coherente',\n    }));", 'A6'],
