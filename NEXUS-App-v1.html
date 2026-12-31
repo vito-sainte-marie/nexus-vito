@@ -1951,8 +1951,8 @@
 <script defer src="nexus-inventaire-mission-rules-donnees.js?v=20261124-1200"></script>
 <script defer src="nexus-carburant-moteur.js?v=20261230-pdm1"></script>
 <script defer src="nexus-carburant-donnees.js?v=20261214p5"></script>
-<script defer src="nexus-prix-du-mois.js?v=20261231-statut1"></script>
-<script defer src="nexus-prix-du-mois-carte.js?v=20261230-pdm2"></script>
+<script defer src="nexus-prix-du-mois.js?v=20261231-trans1"></script>
+<script defer src="nexus-prix-du-mois-carte.js?v=20261231-trans1"></script>
 <script defer src="nexus-releves-piste.js?v=20261220-gnr7"></script>
 <script defer src="nexus-conseiller.js?v=20261217-retrait"></script>
 <script defer src="nexus-etats-conseiller.js"></script>
@@ -4475,24 +4475,14 @@
         return NexusPrixDuMois.jourDeLaStation(new Date(), fuseau, nexusJourDansFuseau);
       }
 
-      function afficherRappelConseillerCarburants(actifs) {
+      function afficherRappelConseillerCarburants(actifs, jour) {
         const conteneur = document.getElementById('banniereCarburants');
         if (!conteneur) return;
         NexusPrixDuMoisCarte.injecterStyle(document);
-        conteneur.innerHTML = `
-          <div class="conseiller-card">
-            <div class="conseiller-head">
-              <img class="conseiller-avatar" src="assets/avatar/nexus-avatar-96.png" srcset="assets/avatar/nexus-avatar-64.png 64w, assets/avatar/nexus-avatar-96.png 96w, assets/avatar/nexus-avatar-128.png 128w" sizes="52px" alt="Conseiller NEXUS">
-              <div>
-                <div class="conseiller-name">CONSEILLER NEXUS</div>
-                <div class="conseiller-sub">Rappel du 1ᵉʳ du mois</div>
-              </div>
-            </div>
-            <div class="conseiller-text">Les prix carburants ne sont pas encore enregistrés pour ce mois. Indiquez le prix de vente et le prix d'achat de chaque carburant : sans le prix du mois, <b>la remise en cuve reste à 0 €</b> dans Nexus Verify.</div>
-            <div id="rappelPrixFormulaire"></div>
-          </div>`;
+        // PRIX-DU-MOIS-TRANSITION : l'en-tête, le texte « 0 € » et la demande de saisie viennent de la carte partagée.
+        conteneur.innerHTML = NexusPrixDuMoisCarte.rendreRappel({ mois: jour ? jour.slice(0, 7) : '', premier: NexusPrixDuMois.estPremierDuMois(jour), avantHistorique: false });
         const hote = document.getElementById('rappelPrixFormulaire');
-        hote.innerHTML = NexusPrixDuMoisCarte.rendre({ actifs, transition: NexusPrixDuMois.TRANSITION.venteSeule });
+        hote.innerHTML = NexusPrixDuMoisCarte.rendre({ actifs, transition: NexusPrixDuMois.TRANSITION.venteSeule, moisSaisie: jour ? jour.slice(0, 7) : '' });
         NexusPrixDuMoisCarte.brancher(hote, {
           module: NexusPrixDuMois, client: nexusClient, siteId, employeId: employee.id,
           obtenirFuseau: () => nexusFuseauSite(siteId), jourDansFuseau: nexusJourDansFuseau,
@@ -4516,10 +4506,22 @@
             localStorage.removeItem(cleRappel);
             return;
           }
+          // PRIX-DU-MOIS-TRANSITION : prix saisis avant l'historique, encore dans station_config pour le mois de la station : pas de demande de saisie.
+          if (NexusPrixDuMois.TRANSITION.ecrireStationConfig && window.NexusStationConfig) {
+            let configPrix = null;
+            try { NexusStationConfig.invalider(siteId); const r = await NexusStationConfig.colonne(nexusClient, siteId, 'prix_carburants'); configPrix = r && r.data ? r.data.prix_carburants : null; }
+            catch (e) { console.error('Lecture des prix de la configuration:', e); }
+            if (NexusPrixDuMois.prixEnregistresAvantHistorique(configPrix, jour)) {
+              NexusPrixDuMoisCarte.injecterStyle(document);
+              if (conteneur) conteneur.innerHTML = NexusPrixDuMoisCarte.rendreRappel({ mois: jour.slice(0, 7), premier: NexusPrixDuMois.estPremierDuMois(jour), avantHistorique: true });
+              localStorage.removeItem(cleRappel);
+              return;
+            }
+          }
         }
         const dernierRappel = parseInt(localStorage.getItem(cleRappel) || '0', 10);
         if (Date.now() - dernierRappel >= uneHeure) {
-          afficherRappelConseillerCarburants(actifs);
+          afficherRappelConseillerCarburants(actifs, jour);
           localStorage.setItem(cleRappel, Date.now().toString());
         }
       }
