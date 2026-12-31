@@ -1,8 +1,9 @@
 'use strict';
 // MARGE-STOCK-CARBURANT (lot 2, code) : rendu HTML de la rubrique « Marge et stock carburant » (chaînes de caractères, aucun accès à la base).
 // Entrée : le résultat de NexusCarburantMarge.analyserMarge. Le module ne calcule aucune marge : il arrondit UNE fois à l'affichage
-// (arrondirEuros du noyau), écrit le signe, et écrit la mention « estimée » (chiffre féminin) ou « estimé » (chiffre masculin) À CÔTÉ de chaque chiffre estimé.
-// Règles de la fiche : section 2.2 (signe écrit, zéro sans signe, aucun mot interdit par la fiche, 14 ct/L = référence) et 3.1 (un coût estimé n'est jamais une marge confirmée).
+// (arrondirEuros du noyau), écrit le signe, et écrit l'état « estimée » / « confirmée » (chiffre féminin) ou « estimé » / « confirmé » (masculin) à côté de chaque chiffre DANS LE DÉTAIL.
+// Règles de la fiche : section 2.2 (signe écrit, zéro sans signe, aucun mot interdit par la fiche, 14 ct/L = référence) et 3.1 (un coût estimé n'est jamais une marge confirmée),
+// avec l'exception décidée par le gérant le 30/12/2026 à 19 h 58, limitée à cette carte : au premier niveau UNE seule note d'aide, les états par chiffre dans le détail.
 (function (global) {
   const MOINS = '\u2212';
   const F = () => global.NexusFormats;
@@ -23,11 +24,8 @@
   const cellNom = (c, nom) => '<th scope="row" class="marge-nom">' + puce(c) + esc(nom) + '</th>';
   function classeSigne(n) { return n > 0 ? 'marge-pos' : (n < 0 ? 'marge-neg' : 'marge-nul'); }
 
-  // La mention d'état. `genre` : 'f' (estimée) ou 'm' (estimé). Écrite en toutes lettres : le contour ambre n'est que décoratif.
-  function mention(estime, genre) {
-    if (!estime) return '';
-    return ' <span class="marge-mention" data-etat="estime">' + (genre === 'm' ? 'estimé' : 'estimée') + '</span>';
-  }
+  // Décision du gérant (30/12, 19:58, exception à la règle 3.1 limitée à cette carte) : AUCUNE pastille « estimé(e) » au premier niveau ; l'état de chaque chiffre est écrit dans « Détail des marges »
+  // et « Expliquer l'écart » (etatMontant). Le premier niveau ne porte, quand une part est estimée, que UNE note d'aide (TXT_ESTIMEE).
 
   const BULLES = {
     vente: 'Effet du prix de vente sur la marge, en euros',
@@ -39,7 +37,7 @@
       + '<span class="marge-aide-i" aria-hidden="true">i</span></button><span role="tooltip" id="marge-bulle-' + cle + '" class="marge-bulle" hidden>' + esc(BULLES[cle]) + '</span></th>';
   }
 
-  const TXT_ESTIMEE = 'Estimée : une partie du coût d\'achat n\'est pas encore connue avec certitude (livraison pendant le quart, livraison sans coût ou coût non revalorisé).';
+  const TXT_ESTIMEE = 'Une part est estimée (coût d\'achat ou prix de vente pas encore connu avec certitude) : l\'état de chaque chiffre est indiqué dans « Détail des marges » et « Expliquer l\'écart ».';
   const LIBELLES_CAS = {
     livraison_dans_le_quart: 'livraison reçue pendant le quart de la vente (ordre inconnu)',
     livraison_sans_cout: 'livraison sans coût : coût moyen d\'avant repris',
@@ -75,17 +73,16 @@
       const p = A.parCarburant[c], V = Number(p.per.V);
       const ct = V > 0 ? p.per.marge.euros() * 100 / V : null;
       return '<tr>' + cellNom(c, M.NOM_CARBURANT[c]) + '<td class="marge-col-num">' + (V > 0 ? litresTexte(V) : '0\u00a0L')
-        + '</td><td class="marge-col-num">' + (ct == null ? 'sans vente' : ctCourt(ct) + mention(p.per.estimee, 'f')) + '</td><td class="marge-col-num">'
-        + (V > 0 ? eurosTexte(p.per.marge) + mention(p.per.estimee, 'f') : '0\u00a0\u20ac') + '</td></tr>';
+        + '</td><td class="marge-col-num">' + (ct == null ? 'sans vente' : ctCourt(ct)) + '</td><td class="marge-col-num">'
+        + (V > 0 ? eurosTexte(p.per.marge) : '0\u00a0\u20ac') + '</td></tr>';
     }).join('');
     const ecartRef = eurosEntiers(A.ecartReference);
     const couv = E.litresTotal > 0n ? 'Part confirmée : ' + litresTexte(E.litresConfirmes) + ' sur ' + litresTexte(E.litresTotal) + ' (' + F().nombre(Number(E.litresConfirmes) / Number(E.litresTotal) * 100, 1) + '\u00a0%)' : '';
     return '<section class="marge-carte" aria-labelledby="marge-t-marge"><div class="marge-tete"><h3 id="marge-t-marge" class="marge-carte-titre">Marge brute sur les ventes</h3>'
-      + '<div class="marge-ligne-gros"><div class="marge-gros ' + classeSigne(marge) + '">' + eurosTexte(A.margePer) + mention(E.totalEstime, 'f') + '</div>'
-      + (A.litresPer > 0n ? '<div class="marge-ct">' + ctTexte(A.ctParLitre) + mention(E.ctEstime, 'f') + '</div>' : '') + '</div>'
+      + '<div class="marge-ligne-gros"><div class="marge-gros ' + classeSigne(marge) + '">' + eurosTexte(A.margePer) + '</div>'
+      + (A.litresPer > 0n ? '<div class="marge-ct">' + ctTexte(A.ctParLitre) + '</div>' : '') + '</div>'
       + '<div class="marge-ligne-bas"><div class="marge-ligne">' + litresTexte(A.litresPer) + ' vendus</div>'
-      + (A.litresPer > 0n ? '<div class="marge-ligne marge-ecart ' + (ecartRef === 0 ? 'marge-nul' : 'marge-ambre') + '">' + eurosSignes(A.ecartReference) + ' par rapport à 14\u00a0ct/L' + mention(E.ecartReferenceEstime, 'm') + '</div>' : '') + '</div>'
-      + (E.totalEstime ? '<div class="marge-ligne marge-couverture">' + esc(couv) + '</div>' : '')
+      + (A.litresPer > 0n ? '<div class="marge-ligne marge-ecart ' + (ecartRef === 0 ? 'marge-nul' : 'marge-ambre') + '">' + eurosSignes(A.ecartReference) + ' par rapport à 14\u00a0ct/L' + '</div>' : '') + '</div>'
       + '</div>'
       + '<table class="marge-table"><thead><tr><th scope="col">Carburant</th><th scope="col" class="marge-col-num">Ventes</th><th scope="col" class="marge-col-num">Marge/L</th><th scope="col" class="marge-col-num">Marge</th></tr></thead><tbody>' + lignes + '</tbody></table>'
       + '<div class="marge-pied-carte">' + detailMarge(r, couv) + '</div>'
@@ -106,14 +103,14 @@
       const p = A.parCarburant[c];
       if (!p.effets) {
         const txt = p.statut === 'sans_vente' ? 'sans vente' : (p.statut === 'sans_vente_reference' ? 'sans vente en référence : variation ' + eurosSignes(p.variation) : 'sans vente sur la période : variation ' + eurosSignes(p.variation));
-        return '<tr>' + cellNom(c, M.NOM_CARBURANT[c]) + '<td class="marge-col-num marge-sans-comparaison" colspan="3">' + esc(txt) + mention(p.variationEstimee, 'm') + '</td></tr>';
+        return '<tr>' + cellNom(c, M.NOM_CARBURANT[c]) + '<td class="marge-col-num marge-sans-comparaison" colspan="3">' + esc(txt) + '</td></tr>';
       }
-      const cel = (k) => '<td class="marge-col-num ' + classeSigne(eurosEntiers(p.effets[k])) + '">' + eurosSignes(p.effets[k]) + mention(p.effetsEstimes[k], 'm') + '</td>';
+      const cel = (k) => '<td class="marge-col-num ' + classeSigne(eurosEntiers(p.effets[k])) + '">' + eurosSignes(p.effets[k]) + '</td>';
       return '<tr>' + cellNom(c, M.NOM_CARBURANT[c]) + cel('vente') + cel('achat') + cel('volume') + '</tr>';
     }).join('');
     return '<section class="marge-carte" aria-labelledby="marge-t-var"><div class="marge-tete"><h3 id="marge-t-var" class="marge-carte-titre">Variation de la marge</h3>'
-      + '<div class="marge-ligne-gros"><div class="marge-gros ' + classeSigne(v) + '">' + eurosSignes(A.variation) + mention(E.variationEstimee, 'm') + '</div></div>'
-      + '<div class="marge-ligne-bas"><div class="marge-ligne">' + esc(dates.reference) + ' : ' + eurosTexte(A.margeRef) + mention(E.referenceEstimee, 'f') + '</div></div></div>'
+      + '<div class="marge-ligne-gros"><div class="marge-gros ' + classeSigne(v) + '">' + eurosSignes(A.variation) + '</div></div>'
+      + '<div class="marge-ligne-bas"><div class="marge-ligne">' + esc(dates.reference) + ' : ' + eurosTexte(A.margeRef) + '</div></div></div>'
       + '<table class="marge-table"><thead><tr><th scope="col">Carburant</th>' + enteteAide('vente', 'Vente') + enteteAide('achat', 'Achat') + enteteAide('volume', 'Volume') + '</tr></thead><tbody>' + lignes + '</tbody></table>'
       + '<div class="marge-pied-carte">' + detailVariation(r, dates) + '</div>'
       + '</section>';
@@ -128,6 +125,9 @@
     parts.push(METHODE_MARGE);
     const lignesM = {}; r.dansTotal.forEach(c => { lignesM[c] = A.parCarburant[c].per.marge; });
     const dM = M.detailArrondi(lignesM, A.margePer), eM = M.libelleEcartArrondi(dM.ecartArrondi);
+    const E = A.etats;
+    // ÉTAT DE CHAQUE CHIFFRE (décision du gérant, 30/12 19:58) : les mentions estimé / confirmé ne sont plus au premier niveau, elles vivent ICI.
+    parts.push('<li>Marge brute : ' + eurosTexte(A.margePer) + etatMontant(E.totalEstime, 'f') + (A.litresPer > 0n ? ' \u00b7 ' + ctTexte(A.ctParLitre) + etatMontant(E.ctEstime, 'f') + ' \u00b7 ' + eurosSignes(A.ecartReference) + ' par rapport à 14\u00a0ct/L' + etatMontant(E.ecartReferenceEstime, 'm') : '') + '</li>');
     if (eM) parts.push('<li>' + esc('Marge : ' + eM) + '</li>');
     if (couv) parts.push('<li>' + esc('Couverture : ' + couv.replace(/^Part confirmée : /, '') + ' avec un coût confirmé') + '</li>');
     r.dansTotal.concat(r.ecartes.map(e => e.cle).filter(c => r.parCarburant[c] && r.parCarburant[c].disponible)).forEach(c => {
@@ -149,6 +149,13 @@
       const lignesV = {}; r.dansTotal.forEach(c => { const p = A.parCarburant[c]; if (p.effets) { lignesV[c + '_v'] = p.effets.vente; lignesV[c + '_a'] = p.effets.achat; lignesV[c + '_o'] = p.effets.volume; } else lignesV[c] = p.variation; });
       const dV = M.detailArrondi(lignesV, A.variation), eV = M.libelleEcartArrondi(dV.ecartArrondi);
       if (eV) parts.push('<li>' + esc('Variation : ' + eV) + '</li>');
+      const E = A.etats;
+      parts.push('<li>Variation : ' + eurosSignes(A.variation) + etatMontant(E.variationEstimee, 'm') + ' \u00b7 ' + esc(dates.reference) + ' : ' + eurosTexte(A.margeRef) + etatMontant(E.referenceEstimee, 'f') + '</li>');
+      r.dansTotal.forEach(c => {
+        const p = A.parCarburant[c];
+        if (p.effets) parts.push('<li>' + esc(M.NOM_CARBURANT[c]) + ' : Vente ' + eurosSignes(p.effets.vente) + etatMontant(p.effetsEstimes.vente, 'm') + ', Achat ' + eurosSignes(p.effets.achat) + etatMontant(p.effetsEstimes.achat, 'm') + ', Volume ' + eurosSignes(p.effets.volume) + etatMontant(p.effetsEstimes.volume, 'm') + '</li>');
+        else parts.push('<li>' + esc(M.NOM_CARBURANT[c]) + ' : variation ' + eurosSignes(p.variation) + etatMontant(p.variationEstimee, 'm') + '</li>');
+      });
       parts.push('<li>' + esc(A.etats.referenceEstimee ? 'Couverture : la période de référence repose en partie sur un coût estimé.' : 'Couverture : la période de référence repose sur des coûts confirmés.') + '</li>');
     } else {
       parts.push('<li>' + esc('Couverture : la période de référence n\'a pas toutes ses données, la comparaison n\'est pas calculée.') + '</li>');
@@ -241,7 +248,8 @@
         + '<p class="marge-motif-ligne" data-etat="motif">' + esc(ligneMotifs(r)) + '.</p>'
         + '<div class="marge-pied-carte">' + lienDetail('Détail des marges', [METHODE_MARGE], sectionCarburants(r)) + '</div>';
     }    html += '<div class="marge-cartes">' + carteMarge(r) + carteVariation(r, dates) + '</div>';
-    if (r.analyse.etats.totalEstime || r.analyse.etats.variationEstimee) html += '<div class="marge-note" data-etat="aide-estimee">' + esc(TXT_ESTIMEE) + '</div>';
+    const EE = r.analyse.etats;
+    if (EE.totalEstime || EE.variationEstimee || EE.referenceEstimee || EE.ctEstime || EE.ecartReferenceEstime) html += '<div class="marge-note" data-etat="aide-estimee">' + esc(TXT_ESTIMEE) + '</div>';
     html += '<div class="marge-note">' + esc(AIDE_BASE) + '</div>';
     if (etat.avertissement) html += '<div class="marge-note marge-avertissement">' + esc(etat.avertissement) + '</div>';
     return html;
@@ -260,7 +268,7 @@
     racine.addEventListener('keydown', (e) => { if (e.key === 'Escape') { fermerTout(); racine.querySelectorAll('[data-marge-aide]').forEach(x => x.removeAttribute('data-ancre')); } });
   }
 
-  const API = { rendre, brancher, mention, eurosTexte, eurosSignes, litresTexte, ctTexte, ctCourt, barrePeriodes, TXT_ESTIMEE, AIDE_BASE, BULLES, TYPES };
+  const API = { rendre, brancher, eurosTexte, eurosSignes, litresTexte, ctTexte, ctCourt, barrePeriodes, TXT_ESTIMEE, AIDE_BASE, BULLES, TYPES };
   global.NexusCarburantMargeAffichage = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

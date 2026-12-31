@@ -43,8 +43,14 @@ async function mesurer(page, corps) {
     const z = document.getElementById('margeZone');
     const vus = (sel) => [...z.querySelectorAll(sel)].filter((e) => { const r = e.getBoundingClientRect(), d = e.closest('details'); return (!d || d.open) && r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; }).length;   // seuls les éléments VISIBLES comptent : le contenu replié de « Détail des marges » est dans le DOM mais pas à l'écran
     const cartes = [...z.querySelectorAll('.marge-carte, .marge-cartes > *')];
-    return { texte: z.innerText, mentions: vus('.marge-mention'), estimes: vus('[data-etat="estime"]'), motif: vus('.marge-motif-ligne, [data-etat="motif"]'),
-      listes: vus('.marge-liste'), aideEstimee: vus('[data-etat="aide-estimee"]'), nbCartes: cartes.length, debord: document.documentElement.scrollWidth > window.innerWidth };
+    const premier = { texte: z.innerText, mentions: vus('.marge-mention'), estimes: vus('[data-etat="estime"]'), motif: vus('.marge-motif-ligne, [data-etat="motif"]'),
+      listes: vus('.marge-liste'), aideEstimee: vus('[data-etat="aide-estimee"]'), nbCartes: cartes.length, debord: document.documentElement.scrollWidth > window.innerWidth,
+      motsEstim: (z.innerText.match(/estim/gi) || []).length, motsConfirm: (z.innerText.match(/confirm/gi) || []).length };
+    // « Détail des marges » et « Expliquer l'écart » ouverts : c'est là que vivent les états par chiffre
+    z.querySelectorAll('details').forEach((d) => { d.open = true; });
+    premier.texteDetail = z.innerText;
+    premier.detail = { estimes: vus('.marge-mention[data-etat="estime"]'), confirmes: vus('.marge-mention[data-etat="confirme"]') };
+    return premier;
   });
 }
 function ecarts(attendu, reel, m) {
@@ -76,6 +82,21 @@ function ecarts(attendu, reel, m) {
   const initialConfirme = await mesurer(page, rendu(N, A, { stocksInitiaux: graine }));
   assert.deepStrictEqual(ecarts(attendu, initialConfirme), [], 'stock initial du GNR valorisé au coût de la dernière facture (confirmé)');
   assert.strictEqual(norm(initialConfirme.texte).join('|'), norm(confirmee.texte).join('|'), 'le point zéro confirmé ne change aucun texte ni aucun montant du premier écran');
+  // 4. Part estimée À L'AVENIR (décision du gérant du 30/12, 19:58, exception à la règle 3.1 limitée à cette carte) : UNE SEULE mention au premier niveau (la note d'aide), les pastilles par chiffre dans le détail.
+  //    Scènes construites SANS le stock initial : une livraison reçue pendant le quart (coût estimé) et une livraison sans coût (réception sans facture). Valeurs fictives.
+  const l1 = O.livraisonsRecette(); l1.go.push(O.livraison('2026-12-10', 1.61));
+  const l2 = O.livraisonsRecette(); l2.go.push(O.livraison('2026-12-10', null, { override: false }));
+  const attendEstime = (m, nom) => {
+    const f = ecarts(attendu, m).filter((x) => !/^texte de la maquette absent/.test(x) && !/pastille|mot estimé|note « estimée »/.test(x));
+    assert.deepStrictEqual(f, [], nom);
+    assert.strictEqual(m.mentions, 0, nom + ' : aucune pastille au premier niveau'); assert.strictEqual(m.estimes, 0, nom);
+    assert.strictEqual(m.aideEstimee, 1, nom + ' : UNE note d\'aide'); assert.strictEqual(m.motsEstim, 1, nom + ' : UNE seule occurrence du mot estimé au premier niveau'); assert.strictEqual(m.motsConfirm, 0, nom + ' : aucune ligne de couverture « confirmée » au premier niveau');
+    assert.ok(/Marge brute : [^\n]*estimée/.test(m.texteDetail) && /Variation : [^\n]*estimé/.test(m.texteDetail), nom + ' : états de la marge brute et de la variation dans le détail');
+    assert.ok(m.detail.estimes >= 1 && m.detail.confirmes >= 1, nom + ' : les états par chiffre sont dans le détail (' + JSON.stringify(m.detail) + ')');
+  };
+  const e1 = await mesurer(page, rendu(N, A, { livraisons: l1 })); attendEstime(e1, 'livraison reçue pendant le quart');
+  const e2 = await mesurer(page, rendu(N, A, { livraisons: l2 })); attendEstime(e2, 'livraison sans coût');
+  assert.strictEqual(confirmee.detail.estimes, 0, 'scène confirmée : aucune pastille « estimé » même dans le détail'); assert.ok(confirmee.detail.confirmes >= 1 && /Marge brute : [^\n]*confirmée/.test(confirmee.texteDetail), 'scène confirmée : les états « confirmé » sont dans le détail');
   console.log('OK : première écran confirmé identique à la maquette #795 (' + attendu.length + ' lignes comparées), avec et sans point zéro confirmé');
 
   // 5. Capture comparative, hors dépôt, sur demande.
@@ -95,18 +116,24 @@ function ecarts(attendu, reel, m) {
 
   // 6. Mutants (règle 12.10) : un écart au premier écran DOIT être vu.
   const MUT = [
-    ['pastille « estimé » sur un chiffre confirmé', 'N', 'A', "if (!estime) return '';", "if (false) return '';"],
-    ['ligne de motif au premier écran', 'N', 'A', "html += '<div class=\"marge-note\">' + esc(AIDE_BASE) + '</div>';", "html += '<p class=\"marge-motif-ligne\" data-etat=\"motif\">coût du stock inconnu.</p><div class=\"marge-note\">' + esc(AIDE_BASE) + '</div>';"],
-    ['note « estimée » au premier écran', 'N', 'A', "if (r.analyse.etats.totalEstime || r.analyse.etats.variationEstimee) html +=", "if (true) html +="],
-    ['lien « Détail des marges » renommé', 'N', 'A', "return lienDetail('Détail des marges', parts, sectionCarburants(r));", "return lienDetail('Voir le détail', parts, sectionCarburants(r));"],
+    ['ligne de motif au premier écran', 'aff', "html += '<div class=\"marge-note\">' + esc(AIDE_BASE) + '</div>';", "html += '<p class=\"marge-motif-ligne\" data-etat=\"motif\">coût du stock inconnu.</p><div class=\"marge-note\">' + esc(AIDE_BASE) + '</div>';"],
+    ['note « estimée » au premier écran d\'une scène confirmée', 'aff', "if (EE.totalEstime || EE.variationEstimee", "if (true || EE.totalEstime || EE.variationEstimee"],
+    ['lien « Détail des marges » renommé', 'aff', "return lienDetail('Détail des marges', parts, sectionCarburants(r));", "return lienDetail('Voir le détail', parts, sectionCarburants(r));"],
+    ['pastille rendue au premier niveau sur la marge', 'aff', "eurosTexte(A.margePer) + '</div>'\n      + (A.litresPer > 0n", "eurosTexte(A.margePer) + etatMontant(E.totalEstime, 'f') + '</div>'\n      + (A.litresPer > 0n"],
+    ['la note d\'aide disparaît d\'un cas estimé', 'aff', "if (EE.totalEstime || EE.variationEstimee", "if (false && (EE.totalEstime || EE.variationEstimee"],
+    ['la ligne de couverture revient au premier niveau', 'aff', "      + '<table class=\"marge-table\"><thead><tr><th scope=\"col\">Carburant</th><th scope=\"col\" class=\"marge-col-num\">Ventes</th>", "      + (E.totalEstime ? '<div class=\"marge-ligne marge-couverture\">' + esc(couv) + '</div>' : '')\n      + '<table class=\"marge-table\"><thead><tr><th scope=\"col\">Carburant</th><th scope=\"col\" class=\"marge-col-num\">Ventes</th>"],
+    ['les états par chiffre disparaissent du détail', 'aff', "    parts.push('<li>Marge brute : '", "    if (false) parts.push('<li>Marge brute : '"],
   ];
   const surv = [];
-  for (const [nom, cible, , a, bb] of MUT) {
-    let n = N, af = A;
-    const base = cible === 'noyau' ? N : A, c = base.split(a).length - 1; assert.strictEqual(c, 1, 'mutant « ' + nom + ' » : motif trouvé ' + c + ' fois');
-    if (cible === 'noyau') n = N.replace(a, bb); else af = A.replace(a, bb);
-    const m = await mesurer(page, rendu(n, af, { stocksInitiaux: graine }));
-    if (!ecarts(attendu, m).length) surv.push(nom);
+  for (const [nom, , a, bb] of MUT) {
+    const c = A.split(a).length - 1; assert.strictEqual(c, 1, 'mutant « ' + nom + ' » : motif trouvé ' + c + ' fois');
+    let a2 = a, b2 = bb; if (nom.indexOf('note d\'aide disparaît') >= 0) b2 = bb.replace("(EE.totalEstime || EE.variationEstimee", "(EE.totalEstime || EE.variationEstimee");
+    const af = A.replace(a2, b2).replace(nom.indexOf('disparaît') >= 0 ? "|| EE.ecartReferenceEstime) html +=" : '§§', nom.indexOf('disparaît') >= 0 ? "|| EE.ecartReferenceEstime)) html +=" : '§§');
+    const scenes = [rendu(N, af, { stocksInitiaux: graine }), rendu(N, af, { livraisons: l1 })];
+    const ms = [await mesurer(page, scenes[0]), await mesurer(page, scenes[1])];
+    let tue = ecarts(attendu, ms[0]).length > 0 || ms[0].detail.estimes > 0 || ms[0].detail.confirmes < 1;
+    try { attendEstime(ms[1], 'm'); } catch (e) { tue = true; }
+    if (!tue) surv.push(nom);
   }
   assert.deepStrictEqual(surv, [], 'mutants survivants : ' + surv.join(' | '));
   console.log('OK : ' + MUT.length + ' mutants tués');

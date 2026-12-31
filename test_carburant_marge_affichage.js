@@ -45,25 +45,38 @@ function cas(srcAffichage, srcNoyau) {
   // ---- estimé : la mention est écrite à côté de chaque chiffre estimé, cartes ET tableaux ----
   const l = O.livraisonsRecette(); l.go.push(O.livraison('2026-12-10', 1.61));
   const est = run({ livraisons: l }), hEst = A.rendre({ type: 'mois', resultat: est }), tEst = sansNbsp(texte(hEst));
-  t('coût estimé : « estimée » à côté du total, du ct/L et de la marge du GO, « estimé » à côté de l\'écart et de la variation ; le carburant confirmé reste sans mention', () => {
-    const carte = hEst.split('marge-carte')[1];
-    assert.ok(/22 160 €\s*<span class="marge-mention" data-etat="estime">estimée<\/span>/.test(sansNbsp(hEst)), 'total estimée');
-    assert.ok(/13,85 ct\/L\s*<span class="marge-mention" data-etat="estime">estimée/.test(sansNbsp(hEst)), 'ct/L estimée');
-    assert.ok(/par rapport à 14 ct\/L\s*<span class="marge-mention" data-etat="estime">estimé</.test(sansNbsp(hEst)), 'écart estimé');
-    assert.ok(/\+400 €\s*<span class="marge-mention" data-etat="estime">estimé</.test(sansNbsp(hEst)), 'variation estimée');
-    const ligne = (nom) => sansNbsp(hEst).split('</span>' + nom + '</th>')[1].split('</tr>')[0];
-    assert.ok(ligne('GO').includes('estimée'), 'ligne GO du tableau de marge'); assert.ok(!ligne('SP95').includes('estimée'), 'ligne SP95 confirmée');
-    assert.ok(carte.length > 0);
+  // Décision du gérant (30/12, 19:58, exception à la règle 3.1 limitée à cette carte) : AUCUNE pastille au premier niveau, UNE note d'aide, les états par chiffre dans le détail.
+  const sansDetails = (h) => h.replace(/<details[\s\S]*?<\/details>/g, ''), details = (h) => (h.match(/<details[\s\S]*?<\/details>/g) || []).join('');
+  const premier = sansNbsp(sansDetails(hEst)), detail = sansNbsp(details(hEst));
+  t('coût estimé : AUCUNE pastille au premier niveau (cartes et tableaux), UNE seule note d\'aide', () => {
+    assert.ok(!/marge-mention|data-etat="(estime|confirme)"/.test(premier), 'pastille au premier niveau');
+    assert.strictEqual((premier.match(/data-etat="aide-estimee"/g) || []).length, 1, 'une note d\'aide');
+    assert.strictEqual((texte(sansDetails(hEst)).match(/estim/gi) || []).length, 1, 'un seul mot « estim… » au premier niveau');
+    assert.ok(!/confirm/i.test(texte(sansDetails(hEst))), 'aucune ligne de couverture au premier niveau');
+    ['22 160 €', '13,85 ct/L', '+400 €', '14,4 ct'].forEach(x => assert.ok(sansNbsp(texte(sansDetails(hEst))).includes(x), x));
   });
-  t('coût estimé : la part confirmée est écrite avec ses litres et son pourcentage', () => {
+  t('coût estimé : les états par chiffre sont dans le détail : « estimée » au total, au ct/L et à la marge du GO, « estimé » à l\'écart et à la variation ; le SP95 confirmé le dit', () => {
+    assert.ok(/Marge brute : 22 160 € <span class="marge-mention" data-etat="estime">estimée<\/span>/.test(detail), 'total estimée');
+    assert.ok(/13,85 ct\/L <span class="marge-mention" data-etat="estime">estimée/.test(detail), 'ct/L estimée');
+    assert.ok(/par rapport à 14 ct\/L <span class="marge-mention" data-etat="estime">estimé</.test(detail), 'écart estimé');
+    assert.ok(/Variation : \+400 € <span class="marge-mention" data-etat="estime">estimé</.test(detail), 'variation estimée');
+    assert.ok(/GO[^<]*<[^>]*>[^<]*<[^>]*>estimée|Marge sur les ventes valorisées : <strong>10 080 €<\/strong> <span class="marge-mention" data-etat="estime">estimée/.test(detail), 'marge du GO estimée dans le détail');
+    assert.ok(/Marge sur les ventes valorisées : <strong>11 880 €<\/strong> <span class="marge-mention marge-confirme" data-etat="confirme">confirmée/.test(detail), 'SP95 confirmé');
+  });
+  t('coût estimé : la part confirmée est écrite dans le détail, avec ses litres et son pourcentage', () => {
     const A1 = est.analyse.etats, pc = (Number(A1.litresConfirmes) / Number(A1.litresTotal) * 100).toFixed(1).replace('.', ',');
-    assert.ok(tEst.includes('Part confirmée : ' + new Intl.NumberFormat('fr-FR').format(Number(A1.litresConfirmes)).replace(/[\u202f\u00a0]/g, ' ') + ' L sur 160 000 L (' + pc + ' %)'), tEst.slice(tEst.indexOf('Part confirmée'), tEst.indexOf('Part confirmée') + 80));
+    const td = sansNbsp(texte(details(hEst)));
+    assert.ok(td.includes('Couverture : ' + new Intl.NumberFormat('fr-FR').format(Number(A1.litresConfirmes)).replace(/[\u202f\u00a0]/g, ' ') + ' L sur 160 000 L (' + pc + ' %) avec un coût confirmé'), td.slice(td.indexOf('Couverture'), td.indexOf('Couverture') + 100));
   });
-  t('coût estimé : l\'aide « Estimée : une partie du coût d\'achat… » est écrite', () => { assert.ok(tEst.includes('Estimée : une partie du coût d\'achat n\'est pas encore connue avec certitude (livraison pendant le quart, livraison sans coût ou coût non revalorisé).')); });
-  t('effets estimés : la mention « estimé » suit chaque effet concerné dans le tableau', () => {
+  t('coût estimé : la note d\'aide unique renvoie au détail', () => { assert.ok(tEst.includes('Une part est estimée (coût d\'achat ou prix de vente pas encore connu avec certitude) : l\'état de chaque chiffre est indiqué dans « Détail des marges » et « Expliquer l\'écart ».')); });
+  t('effets estimés : l\'état « estimé » suit chaque effet concerné, dans le détail de la variation', () => {
     const t0 = O.tarifsRecette(); const r = run({ tarifs: t0, livraisons: (() => { const x = O.livraisonsRecette(); x.go = x.go.map(y => ({ ...y, override: false, sourceId: 'zz' })); return x; })() });
-    const h = sansNbsp(A.rendre({ type: 'mois', resultat: r })); const ligneGo = h.split('</span>GO</th>')[2].split('</tr>')[0];
-    assert.ok((ligneGo.match(/>estimé</g) || []).length >= 1, 'au moins l\'effet Achat du GO est estimé');
+    const h = sansNbsp(A.rendre({ type: 'mois', resultat: r })), d = sansNbsp(details(A.rendre({ type: 'mois', resultat: r })));
+    assert.ok(!/marge-mention/.test(sansNbsp(sansDetails(A.rendre({ type: 'mois', resultat: r })))), 'aucune pastille au premier niveau');
+    assert.ok(/GO : Vente [^<]*<span[^>]*>(estimé|confirmé)<\/span>, Achat [^<]*<span class="marge-mention" data-etat="estime">estimé</.test(d), 'au moins l\'effet Achat du GO est estimé, dans le détail');
+  });
+  t('scène confirmée : aucune pastille « estimé » nulle part, les états « confirmé » sont dans le détail', () => {
+    assert.ok(!/data-etat="estime"/.test(hRec) && !/data-etat="aide-estimee"/.test(hRec)); assert.ok(/Marge brute : 22 160 € <span class="marge-mention marge-confirme" data-etat="confirme">confirmée/.test(sansNbsp(hRec)));
   });
 
   // ---- arrondi : une seule fois ; total = arrondi du total exact ; écart libellé avec son signe ----
@@ -115,22 +128,24 @@ assert.deepStrictEqual(e0, [], e0.join('\n'));
 cas().forEach(([nom]) => console.log('OK ' + nom));
 
 const MUT_AFF = [
-  ['mention « estimée » retirée', "return ' <span class=\"marge-mention\" data-etat=\"estime\">' + (genre === 'm' ? 'estimé' : 'estimée') + '</span>';", "return '';"],
-  ['« estimé » pour un chiffre féminin', "(genre === 'm' ? 'estimé' : 'estimée')", "'estimé'"],
+  ['état estimé retiré du détail', "(estimee ? ['estimée', 'estimé'] : ['confirmée', 'confirmé'])[genre === 'm' ? 1 : 0]", "(['confirmée', 'confirmé'])[genre === 'm' ? 1 : 0]"],
+  ['« estimé » pour un chiffre féminin', "(estimee ? ['estimée', 'estimé'] : ['confirmée', 'confirmé'])[genre === 'm' ? 1 : 0]", "(estimee ? ['estimé', 'estimé'] : ['confirmé', 'confirmé'])[0]"],
   ['signe + supprimé', "return (n < 0 ? MOINS : '+') + F().nombre", "return (n < 0 ? MOINS : '') + F().nombre"],
   ['zéro écrit avec un signe', "if (n === 0) return '0\\u00a0\\u20ac'; return (n < 0", "return (n < 0 ? MOINS : '+') + F().nombre(Math.abs(n), 0) + '\\u00a0\\u20ac'; return (n < 0"],
   ['aria-describedby retiré de l\'aide', ' aria-describedby="marge-bulle-\' + cle + \'">\' + libelle', '>\' + libelle'],
   ['rôle tooltip retiré', 'role="tooltip" id="marge-bulle-', 'id="marge-bulle-'],
-  ['part confirmée non écrite', "(E.totalEstime ? '<div class=\"marge-ligne marge-couverture\">' + esc(couv) + '</div>' : '')", "''"],
+  ['part confirmée non écrite', "if (couv) parts.push(", "if (false) parts.push("],
   ['écart d\'arrondi non écrit', "if (eM) parts.push('<li>' + esc('Marge : ' + eM) + '</li>');", ""],
-  ['total = somme des lignes arrondies', "'\">' + eurosTexte(A.margePer) + mention(E.totalEstime, 'f') + '</div>'", "'\">' + F().nombre(r.dansTotal.reduce((somme, c) => somme + eurosEntiers(A.parCarburant[c].per.marge), 0), 0) + '\\u00a0\\u20ac' + mention(E.totalEstime, 'f') + '</div>'"],
+  ['total = somme des lignes arrondies', "'\">' + eurosTexte(A.margePer) + '</div>'", "'\">' + F().nombre(r.dansTotal.reduce((somme, c) => somme + eurosEntiers(A.parCarburant[c].per.marge), 0), 0) + '\\u00a0\\u20ac' + '</div>'"],
   ['comparaison indisponible masquée', "'<div class=\"marge-gros marge-nul\" data-etat=\"indisponible\">Comparaison indisponible</div>'", "''"],
   ['marge indisponible remplacée par un zéro', "return html + '<div class=\"controle-vide marge-etat\" data-etat=\"indisponible\">Marge indisponible</div>", "return html + '<div class=\"marge-gros\">0 €</div>"],
   ['mot interdit réintroduit', ">Marge brute sur les ventes</h3>", ">Bénéfice brut sur les ventes</h3>"],
-  ['écart à 14 ct/L présenté comme un seuil', "' par rapport à 14\\u00a0ct/L'", "' sous le seuil de rentabilité de 14\\u00a0ct/L'"],
+  ['écart à 14 ct/L présenté comme un seuil', "' par rapport à 14\\u00a0ct/L' + '</div>'", "' sous le seuil de rentabilité de 14\\u00a0ct/L' + '</div>'"],
   ['prix retrouvé non proposé', "mois.forEach(m => { const p = r.retrouves[m];", "[].forEach(m => { const p = r.retrouves[m];"],
   ['référence plafonnée non dite', "if (f.plafonnee) html +=", "if (false) html +="],
-  ['phrase de l\'aide estimée retirée', "if (r.analyse.etats.totalEstime || r.analyse.etats.variationEstimee) html +=", "if (false) html +="],
+  ['phrase de l\'aide estimée retirée', "if (EE.totalEstime || EE.variationEstimee || EE.referenceEstimee || EE.ctEstime || EE.ecartReferenceEstime) html +=", "if (false) html +="],
+  ['pastille au premier niveau (marge)', "eurosTexte(A.margePer) + '</div>'\n      + (A.litresPer > 0n", "eurosTexte(A.margePer) + etatMontant(E.totalEstime, 'f') + '</div>'\n      + (A.litresPer > 0n"],
+  ['états du détail retirés', "    parts.push('<li>Marge brute : '", "    if (false) parts.push('<li>Marge brute : '"],
 ];
 const surv = [];
 MUT_AFF.forEach(([nom, avant, apres]) => {
