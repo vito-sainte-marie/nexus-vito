@@ -1,0 +1,6 @@
+# Exemple FICTIF (Station A fictive). Aucune valeur réelle. Format à cinq colonnes RETENU : à utiliser avec --go-sur-cuve1 (go_l = total gazole).
+date;go_l;sp95_l;action;commentaire
+2026-10-05;15000;9000;ajout;jour sans jaugeage (fictif)
+2026-10-06;14400,5;8500;ajout;
+2026-10-12;;9500;correction;SP corrigé (fictif)
+2026-10-20;17000;;correction;faute de frappe (fictif)
