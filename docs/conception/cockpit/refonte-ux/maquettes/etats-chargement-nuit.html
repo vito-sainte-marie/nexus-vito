@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Maquette : quatre états de chargement (DONNÉES DE TEST)</title><link rel="stylesheet" href="maquette.css"></head>
+<body class="bureau"><div class="cadre"><div class="test">DONNÉES DE TEST : maquette statique des quatre états du bloc Urgences</div>
+<div class="contenu">
+<h2 class="titre-section">Bloc Urgences : quatre états distincts</h2>
+<div class="etats">
+<section class="etat-bloc"><h3>1. En cours</h3><div class="urgences" style="grid-template-columns:1fr 1fr"><div class="sq-carte" aria-hidden="true"><span class="sq court"></span><span class="sq"></span><span class="sq nb"></span><span class="sq court"></span></div><div class="sq-carte" aria-hidden="true"><span class="sq court"></span><span class="sq"></span><span class="sq nb"></span><span class="sq court"></span></div></div><p class="msg" style="margin-top:8px">Aucun texte technique. Les cases ont la hauteur exacte d’une carte d’urgence ; leur nombre vient du dernier chargement.</p></section>
+<section class="etat-bloc"><h3>2. Aucune urgence</h3><p class="msg">Aucune urgence qualifiée pour le moment. La section garde une ligne de la hauteur d’un message, jamais un trou.</p></section>
+<section class="etat-bloc"><h3>3. Indisponible</h3><p class="msg">Les urgences ne peuvent pas être établies : une des lectures nécessaires est indisponible. Les autres blocs restent lisibles.</p></section>
+<section class="etat-bloc"><h3>4. Erreur</h3><p class="msg">Lecture impossible pour le moment.</p><p class="msg" style="margin-top:8px"><a class="btn-menu" href="#" style="color:var(--t-cyan)">Réessayer</a></p></section>
+</div>
+<p class="legende">Les textes des états 3 et 4 sont ceux déjà utilisés par la page (« Lecture impossible pour le moment. »). Le texte de l’état 3 est proposé et à valider.</p>
+</div></div></body></html>
