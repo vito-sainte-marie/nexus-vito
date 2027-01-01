@@ -11,6 +11,7 @@
 //        --quantite-mesuree absente|egale-bl   voir la procédure : « absente » (défaut) est ce que l'écran pose sans jaugeage ; « egale-bl » pose les litres du bon,
 //                                              ce qui fait entrer la livraison dans le coût moyen de la marge, MAIS déclare une quantité mesurée que personne n'a mesurée.
 //        --identite-service  déclare le rôle service_role pour la transaction (set_config), seule façon de passer la garde de régularisation en connexion directe. Jamais par défaut.
+//        --rattacher-reference --visite <uuid>   MODE À PART : pose la référence d'un bon sur UNE visite existante sans référence (UN SEUL UPDATE, gardes, contrôles avant et après, --retour pour l'annuler). Voir la procédure.
 //        --serie <texte>     facultatif : change la clé d'idempotence pour refaire volontairement une reprise annulée (jamais par défaut).
 //
 // FORMAT DU CSV (séparateur « ; », première ligne = en-têtes, lignes « # » ignorées, virgule ou point décimal, date AAAA-MM-JJ) :
@@ -346,13 +347,128 @@ function planEnClair(reprise, p, meta) {
   return L.join('\n');
 }
 
+
+// ---------- MODE --rattacher-reference : poser la référence d'un bon sur une visite EXISTANTE qui n'en a pas ----------
+// Sert à ce que la revalorisation du lot D (clé : date_visite, bon_livraison_reference, carburant) retrouve la ligne. UN SEUL UPDATE, sur UNE visite désignée par son IDENTIFIANT.
+// CSV : mêmes en-têtes, UNE seule ligne ; date = date ATTENDUE de la visite ; bl = la référence, écrite TELLE QUELLE (espaces des extrémités retirés, casse conservée) ;
+// go_l et sp95_l doivent rester vides (ce mode n'écrit aucun litre). facture et commentaire : plan et commentaires du SQL seulement.
+// Aucune colonne ne trace qui, quand ni pourquoi : la trace est le SQL généré (empreinte, auteur, motif) et ses contrôles avant et après.
+function lireCsvRattachement(texte, options) {
+  const maintenant = (options && options.maintenant) || new Date(), aujourdhui = maintenant.toISOString().slice(0, 10);
+  const erreurs = [];
+  const brutes = String(texte).replace(/^\uFEFF/, '').split(/\r?\n/).map((l, i) => ({ l, n: i + 1 })).filter((x) => x.l.trim() !== '' && !x.l.trim().startsWith('#'));
+  const sortie = { ligne: null, erreurs, empreinte: empreinte(String(texte)), nbLignes: Math.max(0, brutes.length - 1) };
+  if (!brutes.length) { erreurs.push('fichier vide'); return sortie; }
+  const entetes = brutes[0].l.split(';').map((c) => c.trim());
+  if (entetes.join(';') !== COLONNES.join(';')) { erreurs.push('en-têtes attendus : ' + COLONNES.join(';') + ' (reçus : ' + entetes.join(';') + ')'); return sortie; }
+  if (brutes.length === 1) { erreurs.push('aucune ligne de données'); return sortie; }
+  if (brutes.length > 2) { erreurs.push('une seule ligne de données attendue (une visite, une référence), ' + (brutes.length - 1) + ' reçues'); return sortie; }
+  const { l, n } = brutes[1];
+  if (CARACTERES_REFUSES.test(l)) { erreurs.push('ligne ' + n + ' : caractère de contrôle refusé'); return sortie; }
+  const c = l.split(';').map((x) => x.trim());
+  if (c.length !== COLONNES.length) { erreurs.push('ligne ' + n + ' : ' + c.length + ' colonnes au lieu de ' + COLONNES.length + ' (CSV mal formé)'); return sortie; }
+  const r = {}; entetes.forEach((e, i) => { r[e] = c[i]; });
+  const dateOk = dateValide(r.date);
+  if (!dateOk) erreurs.push('ligne ' + n + ' : date invalide « ' + r.date + ' » (AAAA-MM-JJ, jour du calendrier)');
+  else if (r.date > aujourdhui) erreurs.push('ligne ' + n + ' : date dans le futur');
+  if (!r.bl) erreurs.push('ligne ' + n + ' : référence du bon (bl) obligatoire');
+  if (r.go_l || r.sp95_l) erreurs.push('ligne ' + n + ' : go_l et sp95_l doivent rester vides (ce mode ne pose aucun litre)');
+  if (!erreurs.length) sortie.ligne = { n, date: r.date, reference: r.bl, facture: r.facture, commentaire: r.commentaire };
+  return sortie;
+}
+function validerRattachement(p) {
+  const erreurs = validerParametres(p);
+  if (!p.visite) erreurs.push('identifiant de la visite obligatoire (--visite, uuid)');
+  else if (!UUID_FORME.test(String(p.visite).toLowerCase())) erreurs.push('--visite n\'est pas un uuid');
+  if (p.quantiteMesuree) erreurs.push('--quantite-mesuree n\'a aucun sens avec --rattacher-reference');
+  if (p.serie != null) erreurs.push('--serie n\'a aucun sens avec --rattacher-reference');
+  return erreurs;
+}
+const CONDITION_REF_VIDE = '(bon_livraison_reference is null or btrim(bon_livraison_reference) = \'\')';
+function controlesRattachement(ligne, p, apres, retour) {
+  const S = q(p.site), V = q(String(p.visite).toLowerCase()) + '::uuid', REF = q(ligne.reference), D = q(ligne.date) + '::date';
+  const L = [];
+  L.push('-- CONTRÔLES ' + (apres ? 'APRÈS' : 'AVANT') + ' (lecture seule).');
+  L.push('-- 1 : la visite désignée. ' + (apres ? (retour ? 'Attendu : la référence est VIDE, tout le reste identique à l\'avant.' : 'Attendu : la référence est posée, tout le reste identique à l\'avant.') : (retour ? 'Attendu : UNE ligne, de ce site, à cette date, portant exactement la référence à retirer.' : 'Attendu : UNE ligne, de ce site, à cette date, référence VIDE, statut terminee ou terminee_avec_derogation.')));
+  L.push('select id, site, date_visite, statut, mode_saisie, bon_livraison_reference, idempotency_key from public.carburant_reception_visites where id = ' + V + ';');
+  L.push('-- 2 : visites du site portant cette référence (comparaison upper(btrim()), hors annulee_doublon comme l\'outil de reprise). ' + ((apres !== !!retour) ? 'Attendu : UNE ligne, la visite désignée.' : 'Attendu : AUCUNE ligne.'));
+  L.push('select id, date_visite, statut, mode_saisie, bon_livraison_reference from public.carburant_reception_visites where site = ' + S + ' and statut <> \'annulee_doublon\' and upper(btrim(bon_livraison_reference)) = upper(btrim(' + REF + '));');
+  L.push('-- 3 : résolution de la clé du lot D (date_visite, bon_livraison_reference, carburant), égalité STRICTE comme outils/revaloriser-couts-carburant.js. ' + ((apres !== !!retour) ? 'Attendu : lignes_retenues = 1 pour chaque carburant de la visite.' : 'Attendu : AUCUNE ligne.'));
+  L.push('select v.date_visite, l.carburant, count(*) as lignes_retenues from public.carburant_reception_visites v join public.carburant_reception_visite_lignes l on l.visite_id = v.id where v.site = ' + S + ' and v.date_visite = ' + D + ' and v.bon_livraison_reference = ' + REF + ' and v.statut not in (\'en_cours\', \'annulee_doublon\') group by v.date_visite, l.carburant order by l.carburant;');
+  L.push('-- 4 : les lignes de la visite (elles ne doivent pas changer).');
+  L.push('select l.id, l.carburant, l.quantite_bl_l, l.quantite_mesuree_l, l.statut, l.cout_achat_par_litre from public.carburant_reception_visite_lignes l where l.visite_id = ' + V + ' order by l.carburant;');
+  return L;
+}
+function genererRattachement(ligne, p, meta) {
+  const S = q(p.site), V = q(String(p.visite).toLowerCase()) + '::uuid', REF = q(ligne.reference), D = q(ligne.date) + '::date', retour = !!p.retour, opt = !!p.identiteService;
+  const sql = [];
+  sql.push('-- REPRISE-RECEPTIONS-CARBURANT, MODE ' + (retour ? 'RETOUR de --rattacher-reference' : '--rattacher-reference') + ' : SQL GÉNÉRÉ. Rien n\'a été exécuté par l\'outil.');
+  sql.push('-- site : ' + p.site + ' ; visite : ' + String(p.visite).toLowerCase() + ' ; date attendue : ' + ligne.date + ' ; empreinte sha256 du CSV : ' + meta.empreinte);
+  sql.push('-- auteur (uuid) : ' + p.par + ' ; nom affiché : ' + String(p.parNom).replace(/[\r\n]/g, ' ') + ' ; motif : ' + String(p.motif).replace(/[\r\n]/g, ' '));
+  sql.push('-- TRACE : aucune colonne de carburant_reception_visites ne garde qui, quand ni pourquoi. La trace est ce fichier, son empreinte et les contrôles avant et après.');
+  sql.push('-- Référence écrite TELLE QUELLE (espaces des extrémités retirés, casse conservée) : le CSV du lot D doit porter exactement la même chaîne.');
+  sql.push('-- Identité de service : ' + (opt ? 'DÉCLARÉE (--identite-service) ; le SQL REFUSE si la visite n\'est PAS en mode regularisation (droit inutile, jamais élargi en silence).' : 'non déclarée ; le SQL REFUSE si la visite est en mode regularisation (la garde trg_garde_regularisation_reception exigerait alors --identite-service).'));
+  sql.push('');
+  controlesRattachement(ligne, p, false, retour).forEach((x) => sql.push(x));
+  sql.push('');
+  sql.push('begin;');
+  sql.push('set local lock_timeout = \'3s\';');
+  if (opt) sql.push('select set_config(\'request.jwt.claims\', \'{"role":"service_role"}\', true);');
+  sql.push('do $rattacher$');
+  sql.push('declare v public.carburant_reception_visites%rowtype; v_n int; v_lignes int; v_lignes_apres int;');
+  sql.push('begin');
+  sql.push('  if not exists (select 1 from public.sites where site_id = ' + S + ') then raise exception \'rattacher_reference : site inconnu\' using errcode = \'P0001\'; end if;');
+  sql.push('  select * into v from public.carburant_reception_visites where id = ' + V + ' and site = ' + S + ' for update;');
+  sql.push('  if not found then raise exception \'rattacher_reference : visite inconnue pour ce site\' using errcode = \'P0001\'; end if;');
+  sql.push('  if v.date_visite <> ' + D + ' then raise exception \'rattacher_reference : la visite est datée du %, pas du ' + ligne.date + '\', v.date_visite using errcode = \'P0001\'; end if;');
+  sql.push('  if v.statut in (\'en_cours\', \'annulee_doublon\') then raise exception \'rattacher_reference : visite non retenue (statut %)\', v.statut using errcode = \'P0001\'; end if;');
+  sql.push('  if v.mode_saisie = \'regularisation\' and not ' + (opt ? 'true' : 'false') + ' then raise exception \'rattacher_reference : visite en mode regularisation : regénérer avec --identite-service (la garde de régularisation l\'\'exige en connexion directe)\' using errcode = \'P0001\'; end if;');
+  sql.push('  if v.mode_saisie <> \'regularisation\' and ' + (opt ? 'true' : 'false') + ' then raise exception \'rattacher_reference : visite en mode % : --identite-service est inutile et ne doit pas être passé (regénérer sans)\', v.mode_saisie using errcode = \'P0001\'; end if;');
+  if (retour) {
+    sql.push('  if v.bon_livraison_reference is distinct from ' + REF + ' then raise exception \'rattacher_reference retour : la référence actuelle (%) n\'\'est pas celle à retirer\', v.bon_livraison_reference using errcode = \'P0001\'; end if;');
+  } else {
+    sql.push('  if not ' + CONDITION_REF_VIDE.replace(/bon_livraison_reference/g, 'v.bon_livraison_reference') + ' then raise exception \'rattacher_reference : la visite porte déjà la référence % : jamais de remplacement\', v.bon_livraison_reference using errcode = \'P0001\'; end if;');
+    sql.push('  select count(*) into v_n from public.carburant_reception_visites where site = ' + S + ' and id <> ' + V + ' and statut <> \'annulee_doublon\' and upper(btrim(bon_livraison_reference)) = upper(btrim(' + REF + '));');
+    sql.push('  if v_n <> 0 then raise exception \'rattacher_reference : % autre(s) visite(s) du site portent déjà cette référence\', v_n using errcode = \'P0001\'; end if;');
+  }
+  sql.push('  select count(*) into v_lignes from public.carburant_reception_visite_lignes where visite_id = ' + V + ';');
+  sql.push('  if v_lignes = 0 then raise exception \'rattacher_reference : la visite n\'\'a aucune ligne\' using errcode = \'P0001\'; end if;');
+  if (retour) sql.push('  update public.carburant_reception_visites set bon_livraison_reference = null where id = ' + V + ' and site = ' + S + ' and bon_livraison_reference = ' + REF + ';');
+  else sql.push('  update public.carburant_reception_visites set bon_livraison_reference = ' + REF + ' where id = ' + V + ' and site = ' + S + ' and ' + CONDITION_REF_VIDE + ';');
+  sql.push('  get diagnostics v_n = row_count;');
+  sql.push('  if v_n <> 1 then raise exception \'rattacher_reference : % visite(s) modifiée(s) au lieu d\'\'UNE seule : rien n\'\'est validé\', v_n using errcode = \'P0001\'; end if;');
+  sql.push('  select count(*) into v_lignes_apres from public.carburant_reception_visite_lignes where visite_id = ' + V + ';');
+  sql.push('  if v_lignes_apres <> v_lignes then raise exception \'rattacher_reference : le nombre de lignes a changé\' using errcode = \'P0001\'; end if;');
+  if (retour) sql.push('  if exists (select 1 from public.carburant_reception_visites where id = ' + V + ' and bon_livraison_reference is not null) then raise exception \'rattacher_reference retour : la référence est encore là\' using errcode = \'P0001\'; end if;');
+  else {
+    sql.push('  select count(*) into v_n from public.carburant_reception_visites where site = ' + S + ' and statut <> \'annulee_doublon\' and upper(btrim(bon_livraison_reference)) = upper(btrim(' + REF + '));');
+    sql.push('  if v_n <> 1 or not exists (select 1 from public.carburant_reception_visites where id = ' + V + ' and bon_livraison_reference = ' + REF + ') then raise exception \'rattacher_reference : la référence n\'\'est pas posée exactement une fois\' using errcode = \'P0001\'; end if;');
+  }
+  sql.push('end $rattacher$;');
+  sql.push('commit;');
+  sql.push('');
+  controlesRattachement(ligne, p, true, retour).forEach((x) => sql.push(x));
+  return sql.join('\n') + '\n';
+}
+function planRattachement(ligne, p, meta) {
+  const L = [];
+  L.push('PLAN ' + (p.retour ? 'DE RETOUR ' : '') + 'RATTACHER-REFERENCE (rien n\'est exécuté ; l\'outil n\'a aucune connexion)');
+  L.push('site : ' + p.site + ' ; visite : ' + String(p.visite).toLowerCase() + ' ; date attendue : ' + ligne.date + ' ; auteur : ' + p.parNom + ' ; motif : ' + p.motif);
+  L.push('CSV : empreinte sha256 ' + meta.empreinte + (ligne.facture ? ' ; facture ' + commentaire(ligne.facture) : '') + (ligne.commentaire ? ' ; commentaire ' + commentaire(ligne.commentaire) : ''));
+  L.push((p.retour ? 'retire' : 'pose') + ' la référence « ' + ligne.reference + ' » (telle quelle, casse conservée) sur UNE visite, par UN SEUL UPDATE qui doit toucher EXACTEMENT UNE ligne.');
+  L.push('refus : visite inconnue ou d\'un autre site, date différente, statut en_cours ou annulee_doublon, référence déjà posée (jamais de remplacement), référence déjà portée par une autre visite du site, visite sans ligne.');
+  L.push('identité de service : ' + (p.identiteService ? 'déclarée (refus si la visite n\'est pas en mode regularisation)' : 'non déclarée (refus si la visite est en mode regularisation)') + '. Aucun litre, aucune ligne, aucune idempotency_key n\'est touchée.');
+  L.push('trace : aucune colonne de la visite ; le SQL généré et ses contrôles avant et après.');
+  return L.join('\n');
+}
+
 // ---------- ligne de commande ----------
-const OPTIONS = { '--fichier': 'fichier', '--site': 'site', '--motif': 'motif', '--par': 'par', '--par-nom': 'parNom', '--quantite-mesuree': 'quantiteMesuree', '--serie': 'serie' };
+const OPTIONS = { '--fichier': 'fichier', '--site': 'site', '--motif': 'motif', '--par': 'par', '--par-nom': 'parNom', '--quantite-mesuree': 'quantiteMesuree', '--serie': 'serie', '--visite': 'visite' };
 function lireArgs(argv) {
-  const a = { essai: false, retour: false, identiteService: false };
+  const a = { essai: false, retour: false, identiteService: false, rattacherReference: false };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i];
-    if (k === '--essai') a.essai = true; else if (k === '--retour') a.retour = true; else if (k === '--identite-service') a.identiteService = true;
+    if (k === '--essai') a.essai = true; else if (k === '--retour') a.retour = true; else if (k === '--identite-service') a.identiteService = true; else if (k === '--rattacher-reference') a.rattacherReference = true;
     else if (OPTIONS[k]) { if (i + 1 >= argv.length) throw new ErreurReprise('argument', k + ' attend une valeur'); a[OPTIONS[k]] = argv[++i]; }
     else throw new ErreurReprise('argument', 'option inconnue ' + k);
   }
@@ -363,10 +479,21 @@ function main(argv, io) {
   const sortie = io || { out: (s) => process.stdout.write(s + '\n'), err: (s) => process.stderr.write(s + '\n') };
   let a; try { a = lireArgs(argv); } catch (e) { sortie.err(e.message); return 2; }
   if (!a.fichier) { sortie.err('usage : --fichier <csv hors dépôt> --site <id> --motif <texte> --par <uuid> --par-nom <nom> [--essai] [--retour] [--quantite-mesuree absente|egale-bl] [--identite-service] [--serie <texte>]'); return 2; }
+  if (a.visite && !a.rattacherReference) { sortie.err('--visite n\'a de sens qu\'avec --rattacher-reference'); return 2; }
   const racine = path.resolve(path.join(__dirname, '..'));
   const chemin = path.resolve(a.fichier);
   if (chemin.startsWith(racine + path.sep) && !path.basename(chemin).startsWith('exemple-')) { sortie.err('le fichier CSV doit rester HORS du dépôt'); return 2; }
   const params = { site: a.site, motif: a.motif, par: a.par, parNom: a.parNom, quantiteMesuree: a.quantiteMesuree, serie: a.serie, retour: a.retour, identiteService: a.identiteService };
+  if (a.rattacherReference) {
+    const pr = Object.assign({}, params, { visite: a.visite });
+    const erreursR = validerRattachement(pr); let t; try { t = fs.readFileSync(chemin, 'utf8'); } catch (e) { erreursR.push('fichier illisible'); }
+    const luR = t != null ? lireCsvRattachement(t, { maintenant: io && io.maintenant }) : { ligne: null, erreurs: [] };
+    const toutes = erreursR.concat(luR.erreurs);
+    if (toutes.length) { toutes.forEach((e) => sortie.err('REFUS : ' + e)); sortie.err('Rien n\'est généré.'); return 1; }
+    const metaR = { empreinte: luR.empreinte, nbLignes: luR.nbLignes }, planR = planRattachement(luR.ligne, pr, metaR), sqlR = genererRattachement(luR.ligne, pr, metaR);
+    if (a.essai) { sortie.out(planR); sortie.out(''); sortie.out('-- ESSAI : rien n\'a été exécuté. SQL qui serait remis à Guardian :'); sortie.out(sqlR); } else { sortie.err(planR); sortie.out(sqlR); }
+    return 0;
+  }
   const erreursP = validerParametres(params);
   let texte; try { texte = fs.readFileSync(chemin, 'utf8'); } catch (e) { erreursP.push('fichier illisible'); }
   const lu = texte != null ? lireCsv(texte, { maintenant: io && io.maintenant, egaleBl: a.quantiteMesuree === 'egale-bl' }) : { bons: [], erreurs: [] };
@@ -381,5 +508,5 @@ function main(argv, io) {
   return 0;
 }
 
-module.exports = { MENTION_BON_NON_MESURE, COLONNES, ESPACE_CLE, LITRES_MAX, ErreurReprise, normaliserBl, uuidV5, cleIdempotence, empreinte, lireCsv, validerParametres, construireReprise, genererSql, genererRetour, planEnClair, controlesAvant, main };
+module.exports = { lireCsvRattachement, validerRattachement, genererRattachement, planRattachement, controlesRattachement, MENTION_BON_NON_MESURE, COLONNES, ESPACE_CLE, LITRES_MAX, ErreurReprise, normaliserBl, uuidV5, cleIdempotence, empreinte, lireCsv, validerParametres, construireReprise, genererSql, genererRetour, planEnClair, controlesAvant, main };
 if (require.main === module) process.exit(main(process.argv.slice(2)));

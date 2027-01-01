@@ -138,6 +138,49 @@ Question : un lecteur compare-t-il les cuves entre elles, ou lit-il une cuve seu
 - **Proposition, non faite (hors périmètre : un module applicatif serait touché)** : une action de recalcul des contrôles à partir d'une date, qui appellerait la fonction existante `reconstruireControlesSuivants` (aujourd'hui locale à la page, non exportée). À défaut, procédure manuelle : pour chaque jour corrigé, ré-enregistrer ce jour dans l'écran avec un changement réel et motivé. Rien n'est contourné ici : les contrôles ne sont ni écrits ni modifiés par SQL.
 - Contrôle utile : les requêtes avant/après listent les contrôles des dates du fichier et du jour suivant ; elles doivent être **identiques** avant et après.
 
-## 5. Ce qui n'est pas prouvé
+## 5. Rattacher la référence d'un bon à une visite existante (`--rattacher-reference`)
+
+Cas d'usage : une visite de réception saisie à l'écran (mode `temps_reel`) n'a pas de référence de bon. La revalorisation du lot D désigne une ligne par la clé `(date_visite, bon_livraison_reference, carburant)` : sans référence, la clé ne désigne aucune ligne et le lot est refusé en entier. Ce mode pose la référence sur CETTE visite, et rien d'autre.
+
+### Usage
+
+```
+node outils/reprise-receptions-carburant.js --rattacher-reference --visite <uuid de la visite> \
+  --fichier <csv hors dépôt> --site <site_id> --motif <texte> --par <uuid employé> --par-nom <nom affiché> [--essai] [--retour]
+```
+
+CSV : les mêmes en-têtes que pour une reprise (`date;bl;facture;go_l;sp95_l;commentaire`), UNE seule ligne. `date` est la date ATTENDUE de la visite, `bl` la référence à poser. `go_l` et `sp95_l` restent vides (ce mode n'écrit aucun litre). `--quantite-mesuree` et `--serie` n'ont aucun sens ici et sont refusés. Comme pour les autres modes : fichier hors dépôt, aucune connexion, le SQL sort sur la sortie standard, le plan sur la sortie d'erreur (ou les deux avec `--essai`).
+
+### Ce que fait le SQL, dans l'ordre
+
+1. Contrôles AVANT (lecture seule) : la visite désignée, les visites du site qui portent déjà cette référence (comparaison `upper(btrim())`), la résolution de la clé du lot D, les lignes de la visite.
+2. Une transaction, un bloc de gardes qui REFUSE (exception, rien n'est validé) si : le site est inconnu ; la visite n'existe pas POUR CE SITE ; sa date n'est pas celle du CSV ; son statut est `en_cours` ou `annulee_doublon` ; elle porte déjà une référence (jamais de remplacement) ; une AUTRE visite du site porte déjà cette référence (comparaison `upper(btrim())`, hors `annulee_doublon`, comme l'outil de reprise et comme le lot D) ; elle n'a aucune ligne.
+3. UN SEUL `update` de `bon_livraison_reference`, par identifiant ET site, seulement si la référence est vide ou nulle. Le nombre de lignes touchées est lu (`get diagnostics`) et DOIT être exactement 1, sinon exception.
+4. Vérification dans la même transaction : le nombre de lignes de la visite n'a pas changé, la référence est posée, une seule visite du site la porte.
+5. Contrôles APRÈS : les mêmes quatre requêtes. Attendu : la requête 2 rend UNE ligne, la requête 3 (clé du lot D) rend `lignes_retenues = 1` pour chaque carburant de la visite.
+
+### Référence écrite telle quelle
+
+La référence est écrite TELLE QUELLE : espaces des extrémités retirés, AUCUNE mise en majuscules, casse et espaces internes conservés. Le script du lot D (`outils/revaloriser-couts-carburant.js`) compare en égalité stricte (`===`, sans `trim` ni `upper`). Le CSV de revalorisation doit donc porter EXACTEMENT la même chaîne, majuscules et minuscules comprises.
+
+### Identité de service : pas par défaut, et deux refus croisés
+
+La visite ciblée est en `temps_reel` : la garde `trg_garde_regularisation_reception` rend la main tout de suite quand `mode_saisie` n'est pas `regularisation`. Le SQL ne pose donc PAS `request.jwt.claims` par défaut, et l'outil n'exige pas `--identite-service` pour une visite `temps_reel`.
+- Visite en `regularisation` SANS `--identite-service` : le SQL refuse, avec le message qui dit quoi faire (regénérer avec l'option ; en connexion directe la garde lèverait sinon 42501).
+- `--identite-service` passé sur une visite qui n'est PAS en `regularisation` : le SQL REFUSE aussi. Un droit inutile n'est jamais accepté en silence, il est signalé et l'on regénère sans l'option.
+
+### Retour arrière
+
+`--retour` (avec les mêmes `--visite`, CSV et paramètres) génère UN SEUL `update ... set bon_livraison_reference = null` qui ne touche la visite que si la référence vaut EXACTEMENT la valeur posée. Même exigence : exactement une ligne, mêmes gardes de site, de date, de statut et de mode. Une référence différente (posée entre-temps par un autre geste) n'est jamais retirée.
+
+### Trace : aucune colonne en base, c'est accepté
+
+`carburant_reception_visites` n'a ni date de modification, ni auteur de modification, ni motif : le rattachement ne laisse AUCUNE trace en base. Cette absence est ACCEPTÉE. La trace est : le fil #409, le SQL généré (empreinte du CSV, auteur, motif, identifiant de la visite en commentaire d'en-tête) et les contrôles avant et après de Guardian. La clé d'idempotence de la visite n'est PAS touchée (pour une visite saisie à l'écran c'est un uuid aléatoire tiré une fois, sans rapport avec la référence).
+
+### Ce qui est prouvé, ce qui ne l'est pas
+
+Prouvé par `test_reprise_rattacher_reference_20261231.js` : la forme du SQL, chaque garde (un mutant par règle), l'absence d'effet de bord sur un modèle en mémoire, la casse conservée, le retour, et, avec le VRAI script du lot D sur son port en mémoire, que la clé ne désigne rien avant et exactement une ligne par carburant après. NON prouvé : l'exécution par PostgreSQL (aucune base ici) ; Guardian la mesure sur Test avant Production.
+
+## 6. Ce qui n'est pas prouvé
 
 Aucune base ni navigateur dans ce lot. Les épreuves prouvent la forme, le texte du SQL, les refus et la lecture par les vrais modules sur un client simulé ; **l'exécution par PostgreSQL** (déclencheurs, CHECK, garde de site, `--identite-service`) est mesurée par Guardian sur Test. Le skill `nexus-design-experience` est indisponible : il n'y a aucun écran.
