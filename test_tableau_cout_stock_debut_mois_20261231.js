@@ -1,0 +1,190 @@
+'use strict';
+// MARGE-COUT-STOCK-DEBUT-MOIS, incrément 1 : épreuves de l'OUTIL DE LECTURE SEULE outils/tableau-cout-stock-debut-mois.js, avec leurs MUTANTS.
+// Données FICTIVES : docs/conception/marge-cout-stock-debut-mois-exemple-fictif.json (Station A, fictive). Aucune base, aucun réseau.
+// Ce que ces épreuves NE prouvent PAS : l'accord avec les vraies données de la Production (Guardian produira l'instantané), ni la présence des heures de quarts
+// dans station_config.horaires (non lu). Règle 12.10 : une règle, un mutant ; un mutant survivant est une épreuve manquante.
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const Module = require('module');
+
+const FICHIER = path.join(__dirname, 'outils', 'tableau-cout-stock-debut-mois.js');
+const SRC = fs.readFileSync(FICHIER, 'utf8');
+const EXEMPLE = path.join(__dirname, 'docs', 'conception', 'marge-cout-stock-debut-mois-exemple-fictif.json');
+const DOC = path.join(__dirname, 'docs', 'conception', 'marge-cout-stock-debut-mois-instantane.md');
+function charger(texte) { const m = new Module(FICHIER, module); m.filename = FICHIER; m.paths = Module._nodeModulePaths(path.dirname(FICHIER)); m._compile(texte, FICHIER); return m.exports; }
+const copie = (x) => JSON.parse(JSON.stringify(x));
+const exemple = () => copie(JSON.parse(fs.readFileSync(EXEMPLE, 'utf8')));
+const ligne = (calc, mois, c) => calc.lignes.find((l) => l.mois === mois && l.carburant === c);
+function mem(fichiers) {
+  const r = { sorties: [], erreurs: [], ecrits: {} };
+  r.io = { lire: (f) => { if (!(f in fichiers)) throw new Error('fichier absent : ' + f); return fichiers[f]; }, ecrire: (f, t) => { r.ecrits[f] = t; }, sortie: (t) => r.sorties.push(t), erreur: (t) => r.erreurs.push(t) };
+  return r;
+}
+const EPREUVES = [];
+const ep = (nom, f) => EPREUVES.push([nom, f]);
+
+ep('1 : aucune connexion : ni base, ni client, ni réseau, ni commande exécutée', (T, texte) => {
+  const sans = texte.replace(/\/\/[^\n]*/g, '');
+  const requis = [...sans.matchAll(/require\(\s*['"]([^'"]+)['"]\s*\)/g)].map((m) => m[1]).sort();
+  assert.deepStrictEqual(requis, ['../nexus-carburant-cout-couches.js', 'fs', 'path'], 'seuls fs, path et le module pur sont chargés');
+  assert.ok(!/\bfetch\s*\(|XMLHttpRequest|child_process|\bspawn\b|\bexec(Sync)?\b|process\.env|\bhttps?:\/\/|@supabase|\bpg\b|createClient|\.rpc\(|\.from\(/.test(sans), 'aucun accès interdit');
+});
+ep('2 : un instantané mal formé est refusé en entier, avec un message clair par erreur, sans rien calculer ni écrire', (T) => {
+  const cas = [
+    ['pas du JSON', '{ pas du json', /JSON valide/],
+    ['format inconnu', (o) => { o.format = 'autre/9'; }, /« format »/],
+    ['site absent', (o) => { delete o.site; }, /« site »/],
+    ['fuseau inconnu', (o) => { o.fuseau = 'Mars/Olympus'; }, /« fuseau »/],
+    ['mois mal formé', (o) => { o.mois = ['2026-13']; }, /« mois »/],
+    ['mois en doublon', (o) => { o.mois = ['2026-12', '2026-12']; }, /strictement croissants/],
+    ['carburant inconnu', (o) => { o.carburants = ['diesel']; }, /« carburants »/],
+    ['date de vente mauvaise', (o) => { o.ventes[0].date = '2026-02-30'; }, /ventes\[0\]\.date/],
+    ['litrage non numérique', (o) => { o.ventes[1].litrage_gazole = 'beaucoup'; }, /ventes\[1\]\.litrage_gazole/],
+    ['source_type inconnu', (o) => { o.tarifs[0].source_type = 'lettre_fournisseur'; }, /tarifs\[0\]\.source_type/],
+    ['trace sans source valide', (o) => { o.traces[0].source = 'lettre'; }, /traces\[0\]\.source/],
+    ['ligne d\'un autre site', (o) => { o.receptions[0].site = 'station-b'; }, /filtrée par site/],
+    ['liste absente', (o) => { delete o.ventes; }, /« ventes »/],
+    ['heure de quart mauvaise', (o) => { o.quarts['1'].debut = '5h'; }, /quarts\.1/],
+    ['point zéro sans coût', (o) => { delete o.pointZero.lignes.go.cout; }, /pointZero\.lignes\.go/],
+  ];
+  for (const [nom, mod, motif] of cas) {
+    const texte = typeof mod === 'string' ? mod : (() => { const o = exemple(); mod(o); return JSON.stringify(o); })();
+    const m = mem({ 'i.json': texte });
+    const code = T.main(['i.json', '--sortie', 'o.txt', '--json', 'o.json'], m.io);
+    assert.strictEqual(code, 2, nom); assert.deepStrictEqual(m.sorties, [], nom + ' : rien n\'est affiché'); assert.deepStrictEqual(m.ecrits, {}, nom + ' : rien n\'est écrit');
+    assert.ok(motif.test(m.erreurs.join('\n')), nom + ' : message attendu ' + motif + ', obtenu ' + m.erreurs.join(' / '));
+  }
+  assert.strictEqual(T.lireInstantane(fs.readFileSync(EXEMPLE, 'utf8')).ok, true, 'l\'exemple fictif est valide');
+});
+ep('3 : l\'exemple fictif sort les chiffres de la fiche : GO 23 200,00 et 19 600,00 € ; GNR 380,00 et 420,00 € ; effet tarif +1 000,00 € et +800,00 € ; cumul +1 800,00 €', (T) => {
+  const calc = T.calculer(exemple());
+  const v = (mois, c) => ligne(calc, mois, c).resultat.synthese;
+  assert.strictEqual(v('2026-11', 'go').coutCalcule, 23200); assert.strictEqual(v('2026-12', 'go').coutCalcule, 19600);
+  assert.strictEqual(v('2026-11', 'gnr').coutCalcule, 380); assert.strictEqual(v('2026-12', 'gnr').coutCalcule, 420);
+  assert.strictEqual(v('2026-11', 'go').effetTarif.margeEur, 1000); assert.strictEqual(v('2026-12', 'go').effetTarif.margeEur, 800);
+  assert.strictEqual(v('2026-12', 'gnr').effetTarif.margeEur, 40);
+  assert.strictEqual(calc.cumuls.go.coutEur.oppose().euros(), 1800, 'cumul : +1 800,00 € de marge');
+  ['2026-11', '2026-12'].forEach((m) => ['go', 'gnr'].forEach((c) => assert.strictEqual(v(m, c).etat, 'calcule', m + ' ' + c)));
+  const e = v('2026-12', 'go').effetEcart; assert.strictEqual(e.ecartL, 0, 'relevé à 13 h 30 locale : le quart 1 (05 h à 13 h) est clos, écart nul'); assert.strictEqual(e.intervalle, false);
+  assert.strictEqual(v('2026-12', 'go').soldeAExpliquer.litres, 0);
+  assert.deepStrictEqual(v('2026-11', 'go').couverture.horsPeriode, ['2026-11-01']);
+});
+ep('4 : sortie identique à la fonction pure : le tableau n\'ajoute aucune formule', (T) => {
+  const C = require('./nexus-carburant-cout-couches.js'), o = exemple(), calc = T.calculer(o);
+  // décembre, GO : entrées reconstruites À LA MAIN, passées directement à la fonction pure
+  const nov = C.coutDesVentesDuMois({ carburant: 'go', mois: '2026-11', methode: C.METHODES_COUT_CARBURANT.go, grainePointZero: { date: '2026-11-01', litres: 10000, cout: 1.0 },
+    livraisons: [{ date: '2026-11-05', litres: 10000, cout: 1.1, ligneId: 'lr-go-1' }, { date: '2026-11-12', litres: 10000, cout: 1.1, ligneId: 'lr-go-2' }],
+    ventes: o.ventes.filter((r) => r.date.slice(0, 7) === '2026-11').map((r) => ({ id: r.date + '#1', date: r.date, quart: '1', litres: r.litrage_gazole, position: 'apres' })),
+    joursAttendus: Array.from({ length: 30 }, (_, i) => '2026-11-' + String(i + 1).padStart(2, '0')), tarifDuMois: { prix: 1.1, sourceType: 'facture_fournisseur', traceSource: null, referenceTarif: null }, tracesLignes: { 'lr-go-3': 'facture' } });
+  assert.strictEqual(JSON.stringify(ligne(calc, '2026-11', 'go').resultat.synthese), JSON.stringify(nov.synthese), 'novembre : synthèse identique octet pour octet');
+  const dec = C.coutDesVentesDuMois({ carburant: 'go', mois: '2026-12', methode: C.METHODES_COUT_CARBURANT.go, couchesAttendues: nov.couchesFin, couchesEnregistrees: nov.couchesFinEnregistrees, historiqueSoldes: nov.synthese.soldeAExpliquer.historique,
+    releveDu1er: { litres: 8000, date: '2026-12-01', dateMesure: '2026-12-01' }, livraisons: [{ date: '2026-12-03', litres: 15000, cout: 1.2, ligneId: 'lr-go-3' }],
+    ventes: o.ventes.filter((r) => r.date.slice(0, 7) === '2026-12').map((r) => ({ id: r.date + '#1', date: r.date, quart: '1', litres: r.litrage_gazole, position: r.date === '2026-12-01' ? 'avant' : 'apres' })),
+    joursAttendus: o.ventes.filter((r) => r.date.slice(0, 7) === '2026-12').map((r) => r.date), tarifDuMois: { prix: 1.2, sourceType: 'facture_fournisseur', traceSource: 'lettre_fournisseur', referenceTarif: 'LETTRE-FICTIVE-A' }, tracesLignes: { 'lr-go-3': 'facture' } });
+  assert.strictEqual(JSON.stringify(ligne(calc, '2026-12', 'go').resultat.synthese), JSON.stringify(dec.synthese), 'décembre : synthèse identique octet pour octet');
+  assert.strictEqual(ligne(calc, '2026-12', 'go').resultat.synthese.effetTarif.sourceTarif.code, 'gros_maximal_lettre');
+  assert.strictEqual(ligne(calc, '2026-12', 'go').resultat.synthese.effetTarif.parCouche.find((c) => c.origine === 'livraison').source.code, 'facture_fournisseur');
+});
+ep('5 : GO : une cuve seule n\'est jamais une somme partielle ; relevé absent : non calculable ; la chaîne rompue n\'invente pas les couches du mois suivant', (T) => {
+  const o = exemple(); o.releves[0].stock_reel_go_cuve2 = null; o.mois.push('2027-01');
+  const calc = T.calculer(o);
+  assert.strictEqual(ligne(calc, '2026-12', 'go').resultat.motif, 'stock_du_1er_absent');
+  assert.strictEqual(ligne(calc, '2026-12', 'gnr').resultat.statut, 'ok', 'le GNR reste calculable');
+  assert.strictEqual(ligne(calc, '2027-01', 'go').resultat.motif, 'stock_initial_absent', 'pas de couches inventées après un mois non calculable');
+  assert.strictEqual(ligne(calc, '2026-11', 'go').resultat.statut, 'ok');
+  // le niveau dérivé d'un jour non travaillé tient lieu de relevé
+  const p = exemple(); p.releves = []; p.niveaux_derives = [{ date: '2026-12-01', go: 8000, sp95: null, gnr: 2600 }];
+  const d = ligne(T.calculer(p), '2026-12', 'go').resultat;
+  assert.strictEqual(d.statut, 'ok'); assert.strictEqual(d.synthese.coutCalcule, 19600);
+});
+ep('6 : relevé pris pendant un quart : l\'écart est un intervalle ; jamais un chiffre unique', (T) => {
+  const o = exemple(); o.releves[0].mesure_le = '2026-12-01T12:00:00Z'; o.ventes.find((r) => r.date === '2026-12-01').litrage_gazole = 600;   // 08 h 00 locale, pendant le quart 1
+  const e = ligne(T.calculer(o), '2026-12', 'go').resultat.synthese.effetEcart;
+  assert.strictEqual(e.intervalle, true); assert.deepStrictEqual(e.ecartL, { min: 0, max: 600 });
+  const apres = exemple(); apres.ventes.find((r) => r.date === '2026-12-01').litrage_gazole = 600;   // mesure à 13 h 30 : le quart 1 est clos, ses 600 L sont déjà dans le niveau mesuré
+  const ea = ligne(T.calculer(apres), '2026-12', 'go').resultat.synthese.effetEcart;
+  assert.strictEqual(ea.intervalle, false); assert.strictEqual(ea.ecartL, 600, 'niveau mesuré 8 000 - niveau attendu (8 000 - 600)');
+  const sansHeures = exemple(); delete sansHeures.quarts;
+  assert.strictEqual(ligne(T.calculer(sansHeures), '2026-12', 'go').resultat.synthese.effetEcart.intervalle, false, 'aucune vente le jour de la mesure : rien à classer, pas d\'intervalle');
+  const sans2 = exemple(); delete sans2.quarts; sans2.ventes.find((r) => r.date === '2026-12-01').litrage_gazole = 600;
+  assert.strictEqual(ligne(T.calculer(sans2), '2026-12', 'go').resultat.synthese.effetEcart.intervalle, true, 'sans heures de quarts : intervalle, jamais zéro');
+});
+ep('7 : les visites en cours ou annulées ne sont pas des livraisons ; le tarif du mois est le plus récent du mois ; les mois avant le point zéro sont ignorés', (T) => {
+  const o = exemple(); o.receptions.push({ id: 'lr-go-x', date_visite: '2026-12-02', statut: 'annulee_doublon', carburant: 'go', quantite_mesuree_l: 99999, cout_achat_par_litre: 9 });
+  assert.strictEqual(ligne(T.calculer(o), '2026-12', 'go').resultat.synthese.coutCalcule, 19600);
+  const t = exemple(); t.tarifs.push({ id: 't-go-mid', carburant: 'go', date_effet: '2026-11-20', date_fin: null, prix_achat_par_litre: 1.5, source_type: 'saisie_manager', created_at: '2026-11-20T08:00:00Z' });
+  const s = ligne(T.calculer(t), '2026-11', 'go').resultat.synthese;
+  assert.strictEqual(s.effetTarif.sourceTarif.code, 'saisie_non_etablie'); assert.strictEqual(s.coutReference, 22000 * 1.5);
+  const a = exemple(); a.mois = ['2026-10', '2026-11', '2026-12'];
+  const calc = T.calculer(a);
+  assert.deepStrictEqual(calc.ignores, [{ mois: '2026-10', motif: 'avant_le_point_zero' }]); assert.ok(!ligne(calc, '2026-10', 'go'));
+});
+ep('8 : un litrage non renseigné est un jour manquant, jamais un zéro ; jusqu_au borne les jours attendus ; seuls les carburants demandés sont calculés', (T) => {
+  const o = exemple(); o.ventes.find((r) => r.date === '2026-11-14').litrage_gazole = null;
+  const s = ligne(T.calculer(o), '2026-11', 'go').resultat.synthese;
+  assert.deepStrictEqual(s.couverture.joursManquants, ['2026-11-14']); assert.strictEqual(s.ventesManquantes.marginePartielle, true); assert.strictEqual(s.etat, 'estime');
+  const j = exemple(); j.mois = ['2026-11']; j.jusqu_au = '2026-11-15';
+  const sj = ligne(T.calculer(j), '2026-11', 'go').resultat.synthese;
+  assert.strictEqual(sj.couverture.joursAttendus, 14); assert.strictEqual(sj.couverture.joursManquants.length, 0, '2 à 15 novembre : 14 jours attendus, tous présents');
+  assert.deepStrictEqual([...new Set(T.calculer(exemple()).lignes.map((l) => l.carburant))].sort(), ['gnr', 'go']);
+});
+ep('9 : le tableau : une ligne par mois et par carburant, toutes les colonnes demandées, fichier de sortie identique à l\'écran, refus d\'écraser l\'entrée', (T) => {
+  const m = mem({ 'i.json': fs.readFileSync(EXEMPLE, 'utf8') });
+  assert.strictEqual(T.main(['i.json', '--sortie', 'o.txt', '--json', 'o.json'], m.io), 0);
+  assert.strictEqual(m.ecrits['o.txt'], m.sorties.join('')); assert.strictEqual((m.sorties.join('').match(/^- Mois : /gm) || []).length, 4);
+  ['Mois', 'Carburant', 'État', 'Motifs', 'Dates couvertes', 'Source du tarif', 'Effet des changements de tarif', 'Écart de jauge et effet possible', 'Litres à vérifier', 'Solde à expliquer', 'Dates manquantes'].forEach((c) => assert.ok(m.sorties.join('').indexOf(c + ' : ') >= 0, c));
+  const j = JSON.parse(m.ecrits['o.json']); assert.strictEqual(j.lignes.length, 4); assert.strictEqual(j.cumuls.go.margeEur, 1800);
+  assert.ok(!/\u2014|\u2013/.test(m.sorties.join('')), 'aucun tiret long');
+  assert.ok(/Prix de gros maximal, tant que la facture de cette livraison ne confirme pas le coût/.test(m.sorties.join('')));
+  const n = mem({ 'i.json': fs.readFileSync(EXEMPLE, 'utf8') });
+  assert.strictEqual(T.main(['i.json', '--sortie', './i.json'], n.io), 2); assert.deepStrictEqual(n.ecrits, {});
+  assert.strictEqual(T.main(['--inconnue'], mem({}).io), 2); assert.strictEqual(T.main([], mem({}).io), 2);
+  assert.strictEqual(T.main(['--aide'], mem({}).io), 0);
+});
+ep('10 : le format est documenté : chaque champ lu par l\'outil figure dans la page du format, et l\'exemple est fictif', () => {
+  const doc = fs.readFileSync(DOC, 'utf8');
+  ['format', 'site', 'fuseau', 'mois', 'carburants', 'jusqu_au', 'quarts', 'pointZero', 'releves', 'niveaux_derives', 'ventes', 'receptions', 'tarifs', 'traces',
+    'mesure_le', 'stock_reel_go_cuve1', 'stock_reel_go_cuve2', 'litrage_gazole', 'litrage_gnr', 'quantite_mesuree_l', 'cout_achat_par_litre', 'prix_achat_par_litre', 'source_type', 'tarif_id', 'ligne_id', 'lettre_fournisseur']
+    .forEach((k) => assert.ok(doc.indexOf('`' + k + '`') >= 0, 'champ non documenté : ' + k));
+  const ex = fs.readFileSync(EXEMPLE, 'utf8');
+  assert.ok(!new RegExp(['sain' + 'te', 'ma' + 'rie', 'vi' + 'to', '@'].join('|'), 'i').test(ex + doc), 'aucun nom réel ni adresse');
+  assert.ok(/station-a/.test(ex));
+  assert.ok(!/\u2014|\u2013/.test(doc));
+});
+
+function jouer(T, texte) { const echecs = []; for (const [nom, f] of EPREUVES) { try { f(T, texte); } catch (e) { echecs.push([nom, e]); } } return echecs; }
+const MUTANTS = [
+  ['connexion ajoutée', 'const path = require(\'path\');', 'const path = require(\'path\'); const http = require(\'http\');', [1]],
+  ['format non vérifié', 'if (o.format !== FORMAT)', 'if (false)', [2]],
+  ['ligne d\'un autre site acceptée', 'if (r.site !== undefined && r.site !== o.site)', 'if (false)', [2]],
+  ['GO : somme d\'une cuve seule', 'r.stock_reel_go_cuve1 != null && r.stock_reel_go_cuve2 != null ? C.fr(r.stock_reel_go_cuve1).plus(C.fr(r.stock_reel_go_cuve2))', 'r.stock_reel_go_cuve1 != null ? C.fr(r.stock_reel_go_cuve1).plus(C.fr(r.stock_reel_go_cuve2 || 0))', [5]],
+  ['visites annulées comptées', 'STATUTS_VISITE_EXCLUS.indexOf(r.statut) < 0', 'true', [7]],
+  ['tarif du mois : le plus ancien', '(a.date_effet < b.date_effet ? 1 : a.date_effet > b.date_effet ? -1', '(a.date_effet > b.date_effet ? 1 : a.date_effet < b.date_effet ? -1', [7]],
+  ['chaîne rompue ignorée', '} else etat[c] = { couchesFin: null, couchesFinEnregistrees: null, chaineEnregistreeComplete: false, historique: etat[c].historique };', '}', [5]],
+  ['heure de la mesure ignorée', 'mesureLe: rel.mesure_le || rel.created_at || null', 'mesureLe: null', [6]],
+  ['cumul non cumulé', 'cumuls[c].coutEur = cumuls[c].coutEur.plus(et.exact.coutEur);', 'cumuls[c].coutEur = et.exact.coutEur;', [3, 9]],
+  ['mois avant le point zéro calculés', 'if (pzMois && mois < pzMois)', 'if (false)', [7]],
+  ['litrage non renseigné compté zéro', 'litres: r[COLONNE_VENTES[c]] == null ? null : r[COLONNE_VENTES[c]] }', 'litres: r[COLONNE_VENTES[c]] == null ? 0 : r[COLONNE_VENTES[c]] }', [8]],
+  ['sortie écrasant l\'entrée', 'path.resolve(opts[k]) === path.resolve(entree)', 'false', [9]],
+  ['jours attendus non bornés', 'const jusqu = o.jusqu_au || \'9999-12-31\';', 'const jusqu = \'9999-12-31\';', [8]],
+  ['niveau dérivé ignoré', 'const derive = (o.niveaux_derives || []).find((r) => r.date === premier && r[c] != null);', 'const derive = null;', [5]],
+  ['trace de ligne perdue', 'tracesLignes[k] = tracesLignes[k].source; });', 'tracesLignes[k] = null; });', [4]],
+];
+const echecsRef = jouer(charger(SRC), SRC);
+let rouges = 0;
+EPREUVES.forEach(([nom]) => { const e = echecsRef.find((x) => x[0] === nom); if (e) { rouges++; console.log('✗ ' + nom + '\n    ' + String(e[1] && e[1].stack || e[1]).split('\n').slice(0, 4).join('\n    ')); } else console.log('✓ ' + nom); });
+if (rouges) { console.log('\n' + rouges + ' épreuve(s) en échec : les mutants ne sont pas joués.'); process.exit(1); }
+let non = 0;
+for (const [nom, de, vers, attendues] of MUTANTS) {
+  const n = SRC.split(de).length - 1;
+  if (n !== 1) { console.log('✗ mutant « ' + nom + ' » : le texte à remplacer apparaît ' + n + ' fois (attendu : 1)'); non++; continue; }
+  const texte = SRC.replace(de, () => vers); let echecs;
+  try { echecs = jouer(charger(texte), texte); } catch (e) { echecs = [['chargement', e]]; }
+  const numeros = echecs.map((x) => Number(x[0].split(' ')[0])), manquants = (attendues || []).filter((k) => numeros.indexOf(k) < 0);
+  if (!echecs.length) { non++; console.log('✗ mutant SURVIVANT « ' + nom + ' »'); }
+  else if (manquants.length) { non++; console.log('✗ mutant « ' + nom + ' » tué, mais pas par les épreuves ' + manquants.join(', ') + ' (tué par : ' + numeros.join(', ') + ')'); }
+  else console.log('✓ mutant tué : ' + nom + ' (épreuves ' + numeros.join(', ') + ')');
+}
+if (non) { console.log('\n' + non + ' mutant(s) non conforme(s)'); process.exit(1); }
+console.log('\n' + EPREUVES.length + ' épreuves, ' + MUTANTS.length + ' mutants : tous tués.');
