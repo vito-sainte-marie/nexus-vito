@@ -109,21 +109,20 @@
     return { quartsAttendus: Q.quartsAttendusDepuisHoraires(error || !data ? null : data.horaires), erreur: error || null };
   }
 
-  // Une seule fonction publique : charge tout ce que `analyserMarge` demande. Une erreur ou une lecture tronquée est RENDUE, jamais masquée.
+  // Une seule fonction publique : charge ce que `analyserMarge` demande APRÈS le lot 2 de MARGE-COUT-STOCK-DEBUT-MOIS : les quarts, les tarifs (prix de vente) et les quarts attendus.
+  // Le COÛT ne vient plus d'ici : il vient de l'instantané (nexus-carburant-cout-chargement.js), sur la fonction pure. Les lectures des livraisons et des stocks initiaux de l'ancien chemin
+  // ne sont plus appelées (leurs fonctions restent exportées, inactives, jusqu'au lot de retrait). Une erreur ou une lecture tronquée est RENDUE, jamais masquée.
   async function chargerDonneesMarge(client, siteId, fenetre) {
-    const initiaux = await chargerStocksInitiaux(client, siteId);
-    const [quarts, livraisons, tarifs, attendus] = await Promise.all([
+    const [quarts, tarifs, attendus] = await Promise.all([
       chargerQuartsPlage(client, siteId, fenetre.refDebut, fenetre.fin),
-      chargerLivraisonsJusquA(client, siteId, fenetre.fin),
       chargerTarifs(client, siteId),
       chargerQuartsAttendus(client, siteId),
     ]);
     const erreurs = [];
     if (quarts.erreur) erreurs.push('quarts');
-    if (livraisons.erreur) erreurs.push('livraisons');
     if (tarifs.erreur) erreurs.push('tarifs');
-    const tronque = !!(quarts.tronque || livraisons.tronque || tarifs.tronque);
-    return { quarts: quarts.data, livraisons: livraisons.livraisons, tarifs: tarifs.tarifs, quartsAttendus: attendus.quartsAttendus, stocksInitiaux: initiaux.stocksInitiaux, stocksInitiauxIndisponibles: initiaux.indisponible, erreurs, tronque };
+    const tronque = !!(quarts.tronque || tarifs.tronque);
+    return { quarts: quarts.data, tarifs: tarifs.tarifs, quartsAttendus: attendus.quartsAttendus, erreurs, tronque };
   }
 
   global.NexusCarburantMargeDonnees = { chargerDonneesMarge, chargerQuartsPlage, chargerTarifs, chargerLivraisonsJusquA, chargerQuartsAttendus, chargerStocksInitiaux, lirePages };

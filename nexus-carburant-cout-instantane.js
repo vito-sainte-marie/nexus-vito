@@ -39,7 +39,7 @@ function validerInstantane(o) {
       else if (typeof o.fuseau === 'string' && fuseauValide(o.fuseau) && C.heureLocale(o.pointZero.mesure_le, o.fuseau).date !== o.pointZero.date) err.push('champ « pointZero.mesure_le » : en heure locale (' + o.fuseau + ') cet instant tombe le ' + C.heureLocale(o.pointZero.mesure_le, o.fuseau).date + ', pas le ' + o.pointZero.date + ' (date du point zéro)');
     }
     const carbs = Array.isArray(o.carburants) ? o.carburants : CARBURANTS;
-    carbs.forEach((c) => { const l = o.pointZero && o.pointZero.lignes && o.pointZero.lignes[c]; if (l && (!nombreValide(l.litres) || !nombreValide(l.cout))) pose('pointZero.lignes.' + c, '{ "litres": nombre, "cout": nombre en euros par litre }'); });
+    carbs.forEach((c) => { const l = o.pointZero && o.pointZero.lignes && o.pointZero.lignes[c]; if (l && (!nombreValide(l.litres) || !nombreValide(l.cout) || C.fr(l.litres).signe() <= 0 || C.fr(l.cout).signe() < 0)) pose('pointZero.lignes.' + c, '{ "litres": nombre strictement positif, "cout": nombre positif ou nul en euros par litre }'); });   // un stock nul ou un coût négatif n'est jamais une valeur de départ
   }
   const liste = (nom, ctrl) => {
     if (!Array.isArray(o[nom])) { pose(nom, 'liste (peut être vide)'); return; }

@@ -1,0 +1,66 @@
+'use strict';
+// MARGE-COUT-STOCK-DEBUT-MOIS, lot 2 : ORACLE INDÉPENDANT des coûts attendus par les épreuves de la marge. Fictif : « Station A (fictive) ».
+// Il applique la règle VALIDÉE par le gérant, sur les lignes brutes de l'instantané, sans aucune ligne de nexus-carburant-cout-couches.js ni de nexus-carburant-marge.js :
+//   GO et SP95 : premier entré, premier sorti depuis le stock du point zéro ; chaque livraison s'ajoute derrière le stock existant.
+//   GNR : prix moyen pondéré ; une vente sort au prix moyen du moment ; une livraison est intégrée APRÈS les ventes de son jour.
+// Les attentes des épreuves viennent d'ici, JAMAIS d'une copie de la sortie du code testé.
+// Périmètre : un stock de départ connu (pointZero), des ventes à litrage renseigné, aucune vente supérieure au stock. Hors de ce périmètre, l'oracle refuse (exception).
+// Les nombres sont des fractions exactes (BigInt), les coûts en euros.
+const pgcd = (a, b) => { a = a < 0n ? -a : a; b = b < 0n ? -b : b; while (b) { [a, b] = [b, a % b]; } return a || 1n; };
+function fr(n, d) { d = d === undefined ? 1n : BigInt(d); n = BigInt(n); if (d < 0n) { n = -n; d = -d; } const g = pgcd(n, d); return { n: n / g, d: d / g }; }
+const plus = (x, y) => fr(x.n * y.d + y.n * x.d, x.d * y.d);
+const fois = (x, y) => fr(x.n * y.n, x.d * y.d);
+const sur = (x, y) => fr(x.n * y.d, x.d * y.n);
+const moins = (x, y) => plus(x, fr(-y.n, y.d));
+function decimal(x) {
+  const s = String(x).replace(',', '.'); const m = /^(-?)(\d+)(?:\.(\d+))?$/.exec(s);
+  if (!m) throw new Error('nombre illisible : ' + x);
+  const dec = m[3] || ''; return fr((m[1] ? -1n : 1n) * BigInt(m[2] + dec), 10n ** BigInt(dec.length));
+}
+const COL = { go: 'litrage_gazole', sp95: 'litrage_sp95', gnr: 'litrage_gnr' };
+
+// Rend { 'AAAA-MM-JJ#quart': fraction (euros, pour TOUTE la vente) } pour un carburant, après la date du point zéro.
+function coutsDesVentes(inst, cle) {
+  const pz = inst.pointZero && inst.pointZero.lignes && inst.pointZero.lignes[cle];
+  if (!pz) throw new Error('oracle : pas de stock de départ pour ' + cle);
+  const d0 = inst.pointZero.date;
+  const ventes = inst.ventes.filter((v) => v.date > d0 && v[COL[cle]] != null).map((v) => ({ id: v.date + '#' + v.quart, date: v.date, quart: Number(v.quart), litres: decimal(v[COL[cle]]) }))
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.quart - b.quart));
+  const livs = inst.receptions.filter((r) => r.carburant === cle && r.date_visite > d0 && ['en_cours', 'annulee_doublon'].indexOf(r.statut) < 0)
+    .map((r) => ({ date: r.date_visite, litres: decimal(r.quantite_mesuree_l), cout: r.cout_achat_par_litre == null ? null : decimal(r.cout_achat_par_litre) }))
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const out = {};
+  if (cle === 'gnr') {
+    let stock = decimal(pz.litres), cout = decimal(pz.cout), iv = 0;
+    const vendreJusqua = (date) => { while (iv < ventes.length && ventes[iv].date <= date) { const v = ventes[iv++]; out[v.id] = fois(v.litres, cout); stock = moins(stock, v.litres); } };
+    livs.forEach((l) => {
+      vendreJusqua(l.date);
+      const cl = l.cout === null ? cout : l.cout, nouveau = plus(stock, l.litres);
+      cout = sur(plus(fois(stock, cout), fois(l.litres, cl)), nouveau); stock = nouveau;
+    });
+    vendreJusqua('9999-12-31');
+    return out;
+  }
+  const pile = [{ litres: decimal(pz.litres), cout: decimal(pz.cout) }];
+  livs.forEach((l) => pile.push({ litres: l.litres, cout: l.cout === null ? pile[pile.length - 1].cout : l.cout }));
+  let i = 0;
+  ventes.forEach((v) => {
+    let reste = v.litres, total = fr(0);
+    while (reste.n > 0n) {
+      if (i >= pile.length) throw new Error('oracle : vente supérieure au stock (' + v.id + ')');
+      const c = pile[i], pris = c.litres.n * reste.d <= reste.n * c.litres.d ? c.litres : reste;
+      total = plus(total, fois(pris, c.cout)); c.litres = moins(c.litres, pris); reste = moins(reste, pris);
+      if (c.litres.n === 0n) i++;
+    }
+    out[v.id] = total;
+  });
+  return out;
+}
+// Somme des coûts et des litres des ventes dont la date est dans [d1, d2] : { cout (euros), litres }.
+function coutEntre(inst, cle, d1, d2) {
+  const c = coutsDesVentes(inst, cle); let cout = fr(0), litres = fr(0);
+  Object.keys(c).forEach((id) => { const d = id.slice(0, 10); if (d >= d1 && d <= d2) cout = plus(cout, c[id]); });
+  inst.ventes.forEach((v) => { if (v.date >= d1 && v.date <= d2 && v.date > inst.pointZero.date && v[COL[cle]] != null) litres = plus(litres, decimal(v[COL[cle]])); });
+  return { cout, litres };
+}
+module.exports = { fr, plus, moins, fois, sur, decimal, coutsDesVentes, coutEntre };

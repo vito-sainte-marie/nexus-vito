@@ -50,7 +50,13 @@ const ser = (x) => JSON.stringify(x, (k, v) => (typeof v === 'bigint' ? '#' + v.
 function epreuves(srcDonnees) {
   const D = O.chargerModule(srcDonnees, {});
   const marge = O.chargerModule(O.SRC.noyau, {});
-  const analyse = (livraisons, s) => marge.analyserMarge(O.entreesRecette(M, Q, Object.assign({ livraisons }, s || {})));
+  // LOT 2 : la marge se calcule sur l'instantané. Les livraisons LUES (du 30/11, une ou plusieurs par carburant) remplacent celles du 30/11 de l'instantané de recette ; les livraisons du 05/12 restent.
+  const analyse = (livraisons, s) => {
+    const base = O.instantaneRecette(), lues = [];
+    ['go', 'sp95', 'gnr'].forEach((c) => livraisons[c].filter((l) => l.date === '2026-11-30').forEach((l, i) => lues.push({ id: 'lu-' + c + '-' + i, date_visite: l.date, heure_debut: '14:00', carburant: c, quantite_mesuree_l: l.quantiteL, cout_achat_par_litre: l.cout, jaugeage_avant_l: null })));
+    const receptions = base.receptions.filter((r) => r.date_visite !== '2026-11-30').concat(lues);
+    return marge.analyserMarge(O.entreesRecette(M, Q, Object.assign({ instantane: Object.assign(base, { receptions }) }, s || {})));
+  };
   const lire = async (t) => (await D.chargerLivraisonsJusquA(faux(t), SITE, '2026-12-29')).livraisons;
   const L = []; const t = (n, f) => L.push([n, f]);
 

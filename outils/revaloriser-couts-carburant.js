@@ -253,17 +253,20 @@ function chargerNoyau(racine) {
   const { M, Q } = o.chargerMoteurEtQualification();
   const W = { NexusCarburantsQualification: Q }; const noyau = o.chargerModule(o.SRC.noyau, W);
   const donnees = o.chargerModule(o.SRC.donnees, W);
-  return { M, Q, noyau, donnees };
+  const chargement = require(path.join(racine, 'nexus-carburant-cout-chargement.js')), I = require(path.join(racine, 'nexus-carburant-cout-instantane.js'));   // LOT 2 : le coût vient de l'instantané
+  return { M, Q, noyau, donnees, chargement, I };
 }
 async function rapportMarge(T, site, mois, racine) {
-  const { M, Q, noyau, donnees } = chargerNoyau(racine || path.join(__dirname, '..'));
+  const { M, Q, noyau, donnees, chargement, I } = chargerNoyau(racine || path.join(__dirname, '..'));
   const { clientLecture } = require('./client-lecture-memoire.js');
   const client = clientLecture(copie(T)), lignes = [];
   for (const m of mois) {
     const [a, mm] = m.split('-').map(Number), suivant = mm === 12 ? (a + 1) + '-01-01' : a + '-' + String(mm + 1).padStart(2, '0') + '-01';
     const f = noyau.fenetres('mois', suivant), d = await donnees.chargerDonneesMarge(client, site, f);
     if (d.erreurs.length || d.tronque) { lignes.push({ mois: m, erreur: 'lecture impossible (' + d.erreurs.join(', ') + (d.tronque ? ' tronquée' : '') + ')' }); continue; }
-    const r = noyau.analyserMarge({ aujourdhui: suivant, type: 'mois', quarts: d.quarts, quartsAttendus: d.quartsAttendus, livraisons: d.livraisons, tarifs: d.tarifs, stocksInitiaux: d.stocksInitiaux, cles: M.CLES_CARBURANT, M, Q });
+    const inst = await chargement.chargerInstantane(client, site, { jusquAu: f.fin, moteur: M });
+    if (!inst.instantane) { lignes.push({ mois: m, erreur: 'instantané illisible (' + inst.erreurs.join(', ') + ')' }); continue; }
+    const r = noyau.analyserMarge({ aujourdhui: suivant, type: 'mois', quarts: d.quarts, quartsAttendus: d.quartsAttendus, tarifs: d.tarifs, instantane: inst.instantane, I, cles: M.CLES_CARBURANT, M, Q });
     if (!r.analyse) { lignes.push({ mois: m, erreur: 'période non comparable (' + (r.motifsComparaison || []).map((x) => x.code || x).join(', ') + ')' }); continue; }
     M.CLES_CARBURANT.forEach((cle) => { const a1 = r.analyse && r.analyse.parCarburant[cle] && r.analyse.parCarburant[cle].per; if (a1) lignes.push({ mois: m, carburant: cle, litres: Number(a1.V), marge: a1.marge.euros(), estimee: !!a1.estimee }); });
   }

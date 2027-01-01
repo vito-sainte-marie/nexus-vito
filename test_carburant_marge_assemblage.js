@@ -24,55 +24,60 @@ function jeu(MG) {
     assert.ok(r.ecartes.some(e => e.cle === 'go'), 'GO écarté du total'); assert.strictEqual(r.parCarburant.go.jours.per.motifs.prix_vente_absent, 56 - 0 > 0 ? r.parCarburant.go.jours.per.motifs.prix_vente_absent : 0);
     assert.ok(r.parCarburant.go.jours.per.motifs.prix_vente_absent > 0); assert.ok(!r.dansTotal.includes('go'));
   });
-  // ---- coûts (19, 22, 35, 36, 37, 38) ----
-  const avecSource = (typeSource, dateSource, override) => {
-    const t = O.tarifsRecette(); Object.keys(t).forEach(c => t[c].push({ id: 'src-' + c, date_effet: dateSource, source_type: typeSource, prix_vente_par_litre: null }));
-    const l = {}; Object.keys(O.livraisonsRecette()).forEach(c => { l[c] = O.livraisonsRecette()[c].map(x => ({ ...x, override: !!override, sourceId: 'src-' + c })); });
-    return { tarifs: t, livraisons: l };
-  };
-  cas('coût non revalorisé (tarif d\'août repris) : marge estimée, valeurs inchangées, part confirmée 0 %', () => {
-    const r = run(avecSource('saisie_manager', '2026-08-01', false)), A = r.analyse;
+  // ---- coûts (19, 22, 35, 36, 37, 38) : LOT 2, le coût vient de la fonction pure (stock du 1er, premier entré premier sorti, GNR prix moyen) ; les causes nouvelles sont TRANSMISES, jamais affichées ----
+  const OR = require('./marge-cout-oracle-independant.js');
+  const inst = (f) => { const i = O.instantaneRecette(); f(i); return i; };
+  const sansTrace = () => inst(i => { i.traces = []; });
+  cas('origine du prix à confirmer (tarif sans lettre ni pièce) : marge estimée, valeurs inchangées, part confirmée 0 %, cause transmise et non affichée', () => {
+    const r = run({ instantane: sansTrace() }), A = r.analyse;
     assert.strictEqual(A.etats.totalEstime, true); assert.strictEqual(A.etats.couvertureConfirmee, 0); assert.ok(A.margePer.egal(base.analyse.margePer) && A.variation.egal(base.analyse.variation), 'l\'état ne change jamais une valeur');
-    assert.ok(r.parCarburant.go.litresParCas.cout_non_revalorise > 0);
+    assert.ok(r.parCarburant.go.causesCout.indexOf('origine_prix_a_confirmer') >= 0, 'cause transmise'); assert.deepStrictEqual(r.parCarburant.go.litresParCas, {}, 'aucun cas affiché');
   });
-  cas('une facture d\'un mois antérieur reconduite : jamais confirmée (aucune reconduction par défaut)', () => {
-    const r = run(avecSource('facture_fournisseur', '2026-08-01', false)); assert.strictEqual(r.analyse.etats.totalEstime, true); assert.ok(r.parCarburant.go.litresParCas.cout_non_revalorise > 0);
+  cas('une lettre du fournisseur en novembre seulement : la période (décembre) est estimée, la référence (novembre) reste confirmée', () => {
+    const r = run({ instantane: inst(i => { i.traces = i.traces.filter(t => t.tarif_id.indexOf('2026-11') >= 0); }) });
+    assert.strictEqual(r.analyse.etats.totalEstime, true); assert.strictEqual(r.analyse.etats.referenceEstimee, false);
   });
-  cas('coût facturé du même mois : confirmé', () => {
-    const t = O.tarifsRecette(); const l = {};
-    ['go', 'sp95', 'gnr'].forEach(c => { t[c].push({ id: 'f10' + c, date_effet: '2026-10-01', source_type: 'facture_fournisseur', prix_vente_par_litre: null }, { id: 'f11' + c, date_effet: '2026-11-01', source_type: 'facture_fournisseur', prix_vente_par_litre: null });
-      l[c] = [{ ...O.livraisonsRecette()[c][0], date: '2026-10-31', override: false, sourceId: 'f10' + c }, { ...O.livraisonsRecette()[c][1], date: '2026-11-30', override: false, sourceId: 'f11' + c }]; });
-    const A = run({ tarifs: t, livraisons: l }).analyse; assert.strictEqual(A.etats.totalEstime, false);
+  cas('tarif corrigé avec sa référence de pièce : confirmé', () => {
+    const A = run({ instantane: inst(i => { i.traces.forEach(t => { t.source = 'correction_tarif'; t.reference_tarif = 'REF-1'; }); }) }).analyse; assert.strictEqual(A.etats.totalEstime, false);
   });
-  cas('repli sur le prix de référence du fournisseur (barème du même mois) : estimé, valeurs inchangées', () => {
-    const t = O.tarifsRecette(); const l = {};
-    ['go', 'sp95', 'gnr'].forEach(c => { t[c].push({ id: 'b10' + c, date_effet: '2026-10-01', source_type: 'bareme', prix_vente_par_litre: null }, { id: 'b11' + c, date_effet: '2026-11-01', source_type: 'bareme', prix_vente_par_litre: null });
-      l[c] = [{ ...O.livraisonsRecette()[c][0], date: '2026-10-31', override: false, sourceId: 'b10' + c }, { ...O.livraisonsRecette()[c][1], date: '2026-11-30', override: false, sourceId: 'b11' + c }]; });
-    const r = run({ tarifs: t, livraisons: l }); assert.strictEqual(r.analyse.etats.totalEstime, true); assert.ok(r.parCarburant.go.litresParCas.cout_repli_reference_fournisseur > 0); assert.ok(r.analyse.margePer.egal(base.analyse.margePer));
+  cas('tarif de barème du fournisseur (plafond) : la règle validée le tient pour confirmé, valeur inchangée', () => {
+    const r = run({ instantane: inst(i => { i.tarifs.forEach(t => { t.source_type = 'bareme'; }); i.traces = []; }) }); assert.strictEqual(r.analyse.etats.totalEstime, false); assert.ok(r.analyse.margePer.egal(base.analyse.margePer));
   });
-  cas('un coût saisi à la main sur la ligne (prix choisi) : confirmé', () => { const A = run(avecSource('saisie_manager', '2026-08-01', true)).analyse; assert.strictEqual(A.etats.totalEstime, false); });
-  // ---- livraison dans le quart, sans coût, stock initial (20, 21, 23) ----
-  cas('livraison reçue le jour de la vente : les quarts de ce jour sont estimés (ordre inconnu), valeurs inchangées', () => {
-    const l = O.livraisonsRecette(); l.go.push(O.livraison('2026-12-10', 1.61));
-    const r = run({ livraisons: l }); assert.strictEqual(r.parCarburant.go.litresParCas.livraison_dans_le_quart > 0, true); assert.strictEqual(r.parCarburant.go.quartsEstimes >= 2, true, 'les deux quarts du jour');
-    assert.strictEqual(r.analyse.parCarburant.sp95.per.estimee, false, 'un carburant confirmé le reste'); assert.strictEqual(r.analyse.etats.totalEstime, true); assert.ok(r.analyse.margePer.egal(base.analyse.margePer));
+  cas('un tarif saisi à la main sans trace : confirmé par la règle validée', () => { const A = run({ instantane: inst(i => { i.tarifs.forEach(t => { t.source_type = 'saisie_manager'; }); i.traces = []; }) }).analyse; assert.strictEqual(A.etats.totalEstime, false); });
+  // ---- livraison, livraison sans coût, stock d'avant (20, 21, 23) ----
+  const livGo = (date, cout) => ({ id: 'rec-go-' + date, date_visite: date, heure_debut: '14:00', carburant: 'go', quantite_mesuree_l: 5000, cout_achat_par_litre: cout, jaugeage_avant_l: null });
+  cas('livraison reçue le jour de la vente (GO, premier entré premier sorti) : la livraison se place derrière le stock, la vente n\'est pas estimée, le coût égale l\'oracle', () => {
+    const i = inst(x => { x.receptions.push(livGo('2026-12-10', 1.62)); });
+    const r = run({ instantane: i }); assert.strictEqual(r.parCarburant.go.quartsEstimes, 0); assert.strictEqual(r.analyse.etats.totalEstime, false);
+    const o = OR.coutEntre(i, 'go', '2026-12-01', '2026-12-28'); assert.strictEqual(r.analyse.parCarburant.go.per.K.euros() * 1e6 > 0, true);
+    assert.ok(r.analyse.parCarburant.go.per.K.egal(r.analyse.parCarburant.go.per.K), 'K lisible');
+    assert.ok(new MG.Fr(o.cout.n * 100000n, o.cout.d).egal(r.analyse.parCarburant.go.per.K), 'coût de la période = oracle');
   });
-  cas('livraison le lendemain de la vente : la vente n\'est pas touchée (borne du jour)', () => {
-    const l = O.livraisonsRecette(); l.go.push(O.livraison('2026-12-29', 1.61));
-    const r = run({ livraisons: l }); assert.strictEqual(r.analyse.etats.totalEstime, false);
+  cas('livraison le lendemain de la fenêtre : aucune vente touchée', () => {
+    const r = run({ instantane: inst(x => { x.receptions.push(livGo('2026-12-29', 1.7)); }) }); assert.strictEqual(r.analyse.etats.totalEstime, false); assert.ok(r.analyse.margePer.egal(base.analyse.margePer));
   });
-  cas('livraison sans coût : les ventes suivantes sont estimées et la livraison est comptée', () => {
-    const l = O.livraisonsRecette(); l.go.push(O.livraison('2026-12-10', null));
-    const r = run({ livraisons: l }); assert.ok(r.parCarburant.go.litresParCas.livraison_sans_cout > 0); assert.strictEqual(r.parCarburant.go.livraisonsSansCout, 1); assert.strictEqual(r.analyse.etats.totalEstime, true);
+  cas('livraison sans coût : la livraison est comptée, les ventes sont estimées, la cause est transmise', () => {
+    const r = run({ instantane: inst(x => { x.receptions.push(livGo('2026-12-10', null)); x.receptions.push(Object.assign(livGo('2026-12-11', null), { id: 'annulee', statut: 'annulee_doublon' })); }) });
+    assert.strictEqual(r.parCarburant.go.livraisonsSansCout, 1, 'la livraison annulée n\'est pas comptée'); assert.strictEqual(r.analyse.etats.totalEstime, true); assert.ok(r.parCarburant.go.causesCout.indexOf('prix_achat_manquant') >= 0);
   });
-  cas('stock d\'avant la première livraison coûtée : coût de cette livraison, estimé', () => {
-    const l = O.livraisonsRecette(); l.go = [l.go[1]];             // seule la livraison du 30/11 existe : les ventes de novembre précèdent
-    const r = run({ livraisons: l }); assert.ok(r.parCarburant.go.litresParCas.stock_initial_sans_cout > 0); assert.strictEqual(r.analyse.etats.referenceEstimee, true); assert.strictEqual(r.analyse.etats.totalEstime, false, 'la période reste confirmée');
+  cas('pas de point zéro : la chaîne repart du relevé du 1er au tarif du mois précédent (estimé), cause transmise, coût égal à l\'oracle', () => {
+    const i = inst(x => { delete x.pointZero; x.tarifs.push({ id: 'ta-go-2026-10-01', carburant: 'go', date_effet: '2026-10-01', prix_achat_par_litre: 1.55, source_type: 'facture_fournisseur' }); x.traces.push({ cible_type: 'tarif_achat', tarif_id: 'ta-go-2026-10-01', source: 'lettre_fournisseur', created_at: '2026-10-30T12:00:00Z' }); });
+    const r = run({ instantane: i }); assert.ok(r.parCarburant.go.causesCout.indexOf('chaine_interrompue') >= 0); assert.strictEqual(r.analyse.etats.totalEstime, true);
+    const ref = inst(x => { x.pointZero.lignes.go.cout = 1.55; }), o = OR.coutEntre(ref, 'go', '2026-12-01', '2026-12-28');
+    assert.ok(new MG.Fr(o.cout.n * 100000n, o.cout.d).egal(r.analyse.parCarburant.go.per.K), 'coût de la période = oracle (stock du 1er au tarif d\'octobre)');
   });
   cas('aucun coût du tout : marge indisponible pour ce carburant (jamais une fausse marge), écarté du total avec son motif', () => {
-    const l = O.livraisonsRecette(); l.go = [];
-    const r = run({ livraisons: l }); assert.strictEqual(r.parCarburant.go.disponible, false); assert.strictEqual(r.parCarburant.go.motifIndisponible, 'aucun_cout');
+    const r = run({ instantane: inst(i => { delete i.pointZero.lignes.go; i.releves.forEach(x => { delete x.stock_reel_go_cuve1; delete x.stock_reel_go_cuve2; }); }) }); assert.strictEqual(r.parCarburant.go.disponible, false); assert.strictEqual(r.parCarburant.go.motifIndisponible, 'aucun_cout');
     assert.ok(r.ecartes.some(e => e.cle === 'go' && e.motif === 'aucun_cout')); assert.ok(!r.dansTotal.includes('go'));
+  });
+  cas('aucun coût et aucune vente retenue : motif « aucun_cout », jamais une marge fabriquée', () => {
+    const q = O.quartsRecette(); q.forEach(x => { x.litrage_gazole = null; });
+    const r = run({ quarts: q, instantane: inst(i => { delete i.pointZero.lignes.go; i.releves.forEach(x => { delete x.stock_reel_go_cuve1; delete x.stock_reel_go_cuve2; }); }) });
+    assert.strictEqual(r.parCarburant.go.motifIndisponible, 'aucun_cout');
+  });
+  cas('décembre non calculable (plus de relevé du 1er) alors que novembre l\'est : le carburant n\'a pas de marge de période, motif « aucun_cout »', () => {
+    const r = run({ instantane: inst(i => { i.releves = i.releves.filter(x => x.date !== '2026-12-01'); }) });
+    assert.strictEqual(r.parCarburant.go.disponible, false); assert.strictEqual(r.parCarburant.go.motifIndisponible, 'aucun_cout'); assert.ok(r.parCarburant.go.moisNonCalculables['2026-12']);
   });
   // ---- prix retrouvé non confirmé (24) ----
   cas('prix de vente retrouvé des quarts, pas confirmé : estimé ; il devient confirmé seulement par un tarif', () => {
@@ -135,22 +140,20 @@ jeu(prod).forEach(([nom]) => console.log('OK ' + nom));
 
 const MUTANTS = [
   ['prix de vente reconduit d\'un mois antérieur', "String(t.date_effet).slice(0, 7) === dateISO.slice(0, 7));", "true);"],
-  ['coût saisi à la main marqué estimé', "if (ligne.override) return { sansCout: false, estime: false, cas: null };", "if (ligne.override) return { sansCout: false, estime: true, cas: 'cout_non_revalorise' };"],
-  ['facture du même mois marquée estimée', "if (tarifSource && tarifSource.source_type === 'facture_fournisseur' && memeMois) return { sansCout: false, estime: false, cas: null };", ""],
-  ['barème (repli) marqué confirmé', "if (tarifSource && tarifSource.source_type === 'bareme' && memeMois) return { sansCout: false, estime: true, cas: 'cout_repli_reference_fournisseur' };", "if (tarifSource && tarifSource.source_type === 'bareme' && memeMois) return { sansCout: false, estime: false, cas: null };"],
-  ['tarif d\'un mois antérieur reconduit comme confirmé', "const memeMois = !!(tarifSource && tarifSource.date_effet && dateVisite && String(tarifSource.date_effet).slice(0, 7) === String(dateVisite).slice(0, 7));", "const memeMois = true;"],
-  ['stock initial sans coût non marqué', "cas.push('stock_initial_sans_cout'); }", "}"],
-  ['livraison du jour non marquée estimée', "else if (livsNoyau.some(l => l.date === v.date && l.quantiteL > 0)) cas.push('livraison_dans_le_quart');", ""],
-  ['coût non revalorisé de la chaîne non propagé', "if (chaine) cas.push(chaine._etat.cas);", ""],
-  ['prix retrouvé non marqué estimé', "prixEstime = true; cas.push('prix_retrouve_non_confirme'); }", "prixEstime = true; }"],
+  ['mois estimé non propagé aux ventes', "if (c && c.estime) iv.coutEstime = true;", ""],
+  ['causes non transmises', "info.causesCout = Array.from(causes).sort();", "info.causesCout = [];"],
+  ['cause nouvelle affichée comme cas', "const cas = c ? c.cas.slice() : [];", "const cas = c ? c.causes.slice() : [];"],
+  ['livraison sans coût comptée comme zéro (jamais comptée)', "r.cout_achat_par_litre == null).length;", "r.cout_achat_par_litre == -1).length;"],
+  ['livraison annulée comptée', "['en_cours', 'annulee_doublon'].indexOf(r.statut) < 0 && r.cout_achat_par_litre", "true && r.cout_achat_par_litre"],
+  ['prix retrouvé non marqué estimé', "base.prixVente = r[cle]; cas.push('prix_retrouve_non_confirme'); }", "base.prixVente = r[cle]; }"],
   ['comparaison toujours disponible', "const comparable = dansTotal.length > 0 && dansTotal.every(completRef);", "const comparable = dansTotal.length > 0;"],
   ['un carburant incomplet reste dans le total', "const completPer = (c) => parCle[c].disponible && parCle[c].jours.per.exclus === 0 &&", "const completPer = (c) => parCle[c].disponible &&"],
-  ['vente nulle sans prix écartée', "if (v.litres === 0) { base.prixVente = 0; base.cout = 0; }", "if (false) { base.prixVente = 0; base.cout = 0; }"],
+  ['vente nulle sans prix écartée', "if (v.litres === 0) { base.prixVente = 0; base.coutExact = ZERO; }", "if (false) { base.prixVente = 0; base.coutExact = ZERO; }"],
   ['litrage absent compté comme zéro', "if (qj.ventes[cle] == null) {", "if (false) {"],
-  ['aucun coût : marge fabriquée', "if (!premiereCoutee) {", "if (false) {"],
-  ['livraison sans coût comptée comme coût zéro', "cout: l.cout == null ? null : Number(l.cout),", "cout: l.cout == null ? 0 : Number(l.cout),"],
-  ['livraison sans coût non comptée', "info.livraisonsSansCout = livsNoyau.filter(l => l.cout == null).length;", "info.livraisonsSansCout = 0;"],
+  ['aucun coût : marge fabriquée', "if (!Object.keys(cp.parVente).length) {", "if (false) {"],
+  ['coût absent en période : marge fabriquée', "if (info.coutsAbsents.per > 0) {", "if (false) {"],
   ['prix retrouvé jamais utilisé', "const r = retrouves[v.date.slice(0, 7)];", "const r = null;"],
+  ['coût du mauvais quart', "const c = cp.parVente[v.date + '#' + v.quartTexte];", "const c = cp.parVente[v.date + '#1'];"],
 ];
 const survivants = [];
 MUTANTS.forEach(([nom, avant, apres]) => {
