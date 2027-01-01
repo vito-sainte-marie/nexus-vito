@@ -39,7 +39,7 @@ function epreuves(src) {
     const A = MG.analyserMarge(unGo(1.61025)).analyse.parCarburant.go.per;
     // coût moyen = 1,61025 pour toutes les ventes ; prix décembre 1,754 : marge par litre = 0,14375 ; litres de la période (28 jours de décembre, jours retenus)
     assert.strictEqual(eurosExacts(A.C, MG.UNITE), O.euroExact(161025n, 100000n, 1));
-    assert.strictEqual(eurosExacts(A.marge, MG.UNITE), O.euroExact(A.V * 14375n, 100000n, 1), 'marge = litres x 0,14375 exactement');
+    assert.strictEqual(eurosExacts(A.marge, MG.UNITE), O.euroExact((A.V.n / A.V.d) * 14375n, 100000n, 1), 'marge = litres x 0,14375 exactement');
     assert.ok(A.V > 0n);
     assert.ok(Math.abs(A.marge.euros() - Number(A.V) * 0.14375) < 1e-6, 'euros() lit la bonne échelle : ' + A.marge.euros());
   });
@@ -67,7 +67,7 @@ function epreuves(src) {
   t('4 : l\'arrondi à l\'euro de l\'affichage lit la bonne échelle (marge exacte arrondie une seule fois, en euros entiers)', () => {
     const MG = MGde();
     const A = MG.analyserMarge(unGo(1.61025)).analyse.parCarburant.go.per;
-    assert.strictEqual(MG.arrondirEuros(A.marge), (2n * A.V * 14375n + 100000n) / 200000n);   // demi vers l'extérieur de zéro, en entiers exacts
+    assert.strictEqual(MG.arrondirEuros(A.marge), (2n * (A.V.n / A.V.d) * 14375n + 100000n) / 200000n);   // demi vers l'extérieur de zéro, en entiers exacts
   });
   return L;
 }
