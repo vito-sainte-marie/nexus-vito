@@ -340,7 +340,7 @@ function coutDesVentesDuMois(e) {
     };
   };
 
-  // ----- 0. stock de départ incohérent (décision 5 du gérant, arbitrage de Guardian du 01/01) : SEUL ce carburant est non calculable, avec un motif nommé ; jamais ignoré en silence, jamais tout l'écran -----
+  // ----- 0. stock de départ incohérent (décision 5 du gérant, arbitrage de Guardian du 01/01) : SEUL ce carburant est non calculable, et SEULEMENT le mois du point zéro (chaîne interrompue là : la Q18 reprend aux mois suivants), avec un motif nommé ; jamais ignoré en silence, jamais tout l'écran -----
   if (e.stockDepartIncoherent) return refus('stock_depart_incoherent');
   // ----- 1. méthode : aucun défaut -----
   if (methode !== FIFO && methode !== PMP) return refus('methode_non_definie');

@@ -58,21 +58,40 @@ function epreuves(src) {
       const i = instSeed(SEED); i.pointZero.lignes.gnr = sg;
       assert.deepStrictEqual(I.validerInstantane(i), [], 'l\'instantané n\'est pas refusé : ' + JSON.stringify(sg));
       const calc = I.calculer(i), gnr = calc.lignes.filter((l) => l.carburant === 'gnr'), autres = calc.lignes.filter((l) => l.carburant !== 'gnr');
-      assert.ok(gnr.length > 0 && gnr.every((l) => l.resultat.statut === 'non_calculable' && l.resultat.motif === 'stock_depart_incoherent'), 'tous les mois du GNR sont non calculables, motif nommé : ' + JSON.stringify(sg));
+      assert.ok(gnr.length > 1 && gnr[0].resultat.statut === 'non_calculable' && gnr[0].resultat.motif === 'stock_depart_incoherent', 'le PREMIER mois (celui du point zéro) est non calculable, motif nommé : ' + JSON.stringify(sg));
+      assert.ok(gnr.slice(1).every((l) => l.resultat.motif !== 'stock_depart_incoherent'), 'un stock de départ incohérent ne rend PAS tous les mois non calculables : la chaîne est interrompue au premier mois, la Q18 reprend ensuite : ' + JSON.stringify(sg));
+      const repris = gnr.slice(1).filter((l) => l.resultat.statut === 'ok'); assert.ok(repris.length > 0 && repris.every((l) => l.resultat.synthese.libellesCauses.indexOf('Chaîne des coûts interrompue au ' + gnr[0].mois.slice(5, 7) + '/' + gnr[0].mois.slice(0, 4)) >= 0), 'mois repris : estimé, « Chaîne des coûts interrompue au <mois de rupture> » : ' + JSON.stringify(sg));
       assert.strictEqual(gnr[0].resultat.synthese.libelleMotif, 'Coût non calculable : le stock de départ du GNR est incohérent.', 'libellé porté par la donnée (affiché par la PR d\'interface, pas dans ce lot)');
       const ref = I.calculer(instSeed(SEED)).lignes.filter((l) => l.carburant !== 'gnr');
       assert.ok(autres.length > 0 && JSON.stringify(autres.map((l) => [l.mois, l.carburant, l.resultat.statut, l.resultat.motif || null])) === JSON.stringify(ref.map((l) => [l.mois, l.carburant, l.resultat.statut, l.resultat.motif || null])), 'le GO et le SP95 sont calculés exactement comme sans l\'incohérence');
       const TROIS = ['go', 'sp95', 'gnr'], r = run(src, { instantane: i, cles: TROIS }), g = r.parCarburant.gnr;
-      assert.strictEqual(g.disponible, false); assert.strictEqual(g.motifIndisponible, 'aucun_cout', 'l\'écran montre pour ce carburant l\'état existant « aucun_cout » (carburant écarté du total, nommé)');
-      assert.ok(Object.keys(g.moisNonCalculables).length > 0 && Object.keys(g.moisNonCalculables).every((m) => g.moisNonCalculables[m] === 'stock_depart_incoherent'), 'motif nommé dans les données : ' + JSON.stringify(g.moisNonCalculables));
+      assert.strictEqual(g.disponible, true, 'les mois repris (Q18) donnent un coût : le GNR est présenté'); assert.strictEqual(g.quartsEstimes, g.quartsTotal, 'tous les quarts du GNR sont ESTIMÉS (la chaîne interrompue rend le mois estimé ; aucun libellé nouveau dans ce lot)');
+      assert.strictEqual(g.moisNonCalculables[gnr[0].mois], 'stock_depart_incoherent', 'motif nommé dans les données pour le mois de rupture : ' + JSON.stringify(g.moisNonCalculables));
       assert.ok(!('stockInitial' in g), 'le stock incohérent n\'est pas présenté comme un stock de départ');
       const sain = run(src, { instantane: instSeed(SEED), cles: TROIS }); assert.strictEqual(r.parCarburant.go.disponible, sain.parCarburant.go.disponible); assert.strictEqual(r.parCarburant.sp95.disponible, sain.parCarburant.sp95.disponible, 'les autres carburants ne changent pas');
-      assert.ok(r.ecartes.some((x) => x.cle === 'gnr' && x.motif === 'aucun_cout'), 'le GNR sort du total en étant nommé');
-      assert.ok(r.dansTotal.indexOf('gnr') < 0, 'le GNR n\'est pas dans le total');
+      assert.ok(!r.ecartes.some((x) => x.cle === 'gnr'), 'le GNR repris n\'est pas écarté'); assert.ok(r.dansTotal.indexOf('gnr') >= 0, 'le GNR repris est dans le total, estimé');
     });
     assert.deepStrictEqual(I.validerInstantane(instSeed(SEED)), [], 'la valeur cohérente est acceptée');
     const ok = I.calculer(instSeed(SEED)); assert.ok(ok.lignes.filter((l) => l.carburant === 'gnr').every((l) => l.resultat.statut === 'ok'), 'cohérent : le GNR se calcule');
     const mal = instSeed(SEED); mal.pointZero.lignes.gnr = 'abc'; assert.ok(I.validerInstantane(mal).length > 0, 'une ligne qui n\'est pas un objet reste une erreur de format');
+  });
+  t('4b : un stock de départ incohérent rend non calculable le SEUL premier mois ; la Q18 reprend ensuite (relevé du 1er au tarif du mois précédent, estimé) ; relevé du 1er absent ou tarif absent : le mois reste non calculable, avec son motif', () => {
+    const gnrDe = (i) => I.calculer(i).lignes.filter((l) => l.carburant === 'gnr').map((l) => [l.mois, l.resultat.statut, l.resultat.motif || null]);
+    const inco = () => { const i = instSeed(SEED); i.pointZero.lignes.gnr = { litres: 20000, cout: null }; return i; };
+    assert.deepStrictEqual(gnrDe(inco()), [['2026-10', 'non_calculable', 'stock_depart_incoherent'], ['2026-11', 'non_calculable', 'tarif_mois_precedent_absent'], ['2026-12', 'ok', null]], 'octobre : rupture ; novembre : pas de tarif d\'octobre ; décembre : repris (tarif de novembre)');
+    const ok = I.calculer(inco()).lignes.find((l) => l.carburant === 'gnr' && l.mois === '2026-12').resultat;
+    assert.deepStrictEqual(ok.synthese.libellesCauses, ['Chaîne des coûts interrompue au 10/2026'], 'mois repris : estimé, libellé Q18 avec le MOIS DE RUPTURE');
+    // tarif d'octobre présent : novembre est repris au tarif du mois précédent
+    const a = inco(); a.tarifs.push({ id: 't-gnr-10', carburant: 'gnr', date_effet: '2026-10-01', date_fin: '2026-10-31', prix_achat_par_litre: 0.9, source_type: 'facture_fournisseur', created_at: '2026-10-01T08:00:00Z' });
+    const ga = gnrDe(a); assert.deepStrictEqual(ga.map((x) => x.slice(0, 2)), [['2026-10', 'non_calculable'], ['2026-11', 'ok'], ['2026-12', 'ok']], 'dès le mois suivant le calcul repart');
+    assert.strictEqual(ga[0][2], 'stock_depart_incoherent'); assert.ok(ga.slice(1).every((x) => x[2] === null), 'aucun mois suivant n\'est refusé pour stock incohérent');
+    assert.deepStrictEqual(I.calculer(a).lignes.find((l) => l.carburant === 'gnr' && l.mois === '2026-11').resultat.synthese.libellesCauses, ['Chaîne des coûts interrompue au 10/2026']);
+    // relevé du 1er absent : le mois suivant reste non calculable
+    const b = a; b.releves = b.releves.filter((r) => r.date !== '2026-11-01');
+    assert.deepStrictEqual(gnrDe(b).slice(0, 2), [['2026-10', 'non_calculable', 'stock_depart_incoherent'], ['2026-11', 'non_calculable', 'stock_du_1er_absent']], 'relevé du 1er absent : le mois reste non calculable');
+    // les autres carburants ne changent pas
+    const ref = I.calculer(instSeed(SEED)).lignes.filter((l) => l.carburant !== 'gnr'), act = I.calculer(inco()).lignes.filter((l) => l.carburant !== 'gnr');
+    assert.deepStrictEqual(act.map((l) => [l.mois, l.carburant, l.resultat.statut, l.resultat.motif || null]), ref.map((l) => [l.mois, l.carburant, l.resultat.statut, l.resultat.motif || null]));
   });
   return L;
 }
@@ -133,7 +152,8 @@ async function lecteur(src) {
     ['noyau : le stock initial est compté comme estimé', "if ((uniques.length || iv.coutEstime) && v.litres > 0) {", "if (v.litres > 0) {", 'noyau'],
     ['instantané : coût négatif accepté comme cohérent', "|| C.fr(l.cout).signe() < 0;", ";", 'instantane'],
     ['instantané : un seul carburant incohérent rend tout l\'écran indisponible (refus de l\'instantané entier)', "typeof l !== 'object') pose('pointZero.lignes.'", "typeof l !== 'object' || stockDepartIncoherentLigne(l)) pose('pointZero.lignes.'", 'instantane'],
-    ['instantané : stock de départ incohérent traité comme cohérent (ignoré en silence)', 'const stockDepartIncoherent = !!pzBrut && stockDepartIncoherentLigne(pzBrut);', 'const stockDepartIncoherent = false;', 'instantane'],
+    ['instantané : stock de départ incohérent traité comme cohérent (ignoré en silence)', 'const stockDepartIncoherent = !!pzBrut && stockDepartIncoherentLigne(pzBrut) && !!o.pointZero.date && o.pointZero.date.slice(0, 7) === mois;', 'const stockDepartIncoherent = false;', 'instantane'],
+    ['instantané : un stock de départ incohérent rend TOUS les mois non calculables', ' && !!o.pointZero.date && o.pointZero.date.slice(0, 7) === mois;', ';', 'instantane'],
     ['instantané : stock nul accepté comme cohérent', "|| C.fr(l.litres).signe() <= 0 ", " ", 'instantane'],
     ['lecteur : toutes les stations lues', ".eq('site', siteId).not('cout_initial_par_litre', 'is', null)", ".not('cout_initial_par_litre', 'is', null)", 'donnees'],
     ['lecteur : la plus ancienne gagne', 'if (out[x.carburant] && out[x.carburant].dateRef >= dateRef) return;', 'if (out[x.carburant] && out[x.carburant].dateRef <= dateRef) return;', 'donnees'],
@@ -147,12 +167,12 @@ async function lecteur(src) {
       E = [];
       try {
         const M2 = { exports: {} }; new Function('module', 'require', 'window', mut)(M2, (f) => require(f), {});
-        // le mutant est TUÉ si l'un des quatre cas incohérents n'est plus « instantané accepté ET ce seul carburant non calculable »
+        // le mutant est TUÉ si l'un des quatre cas incohérents n'est plus « instantané accepté ET premier mois de ce carburant non calculable, les suivants repris par la Q18 »
         for (const sg of INCOHERENTS) {
           const i = instSeed(SEED); i.pointZero.lignes.gnr = sg;
           if (M2.exports.validerInstantane(i).length !== 0) { E.push(nom); break; }
           const gnr = M2.exports.calculer(i).lignes.filter((l) => l.carburant === 'gnr');
-          if (!gnr.every((l) => l.resultat.statut === 'non_calculable' && l.resultat.motif === 'stock_depart_incoherent')) { E.push(nom); break; }
+          if (!(gnr[0].resultat.statut === 'non_calculable' && gnr[0].resultat.motif === 'stock_depart_incoherent' && gnr.slice(1).every((l) => l.resultat.motif !== 'stock_depart_incoherent'))) { E.push(nom); break; }
         }
       } catch (e) { E.push(nom); }
     }

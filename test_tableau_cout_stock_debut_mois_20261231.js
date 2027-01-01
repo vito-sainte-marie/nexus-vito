@@ -71,7 +71,10 @@ ep('2 : un instantané mal formé est refusé en entier, avec un message clair p
   const mi = mem({ 'i.json': JSON.stringify(inco) }); assert.strictEqual(T.main(['i.json', '--sortie', 'o.txt', '--json', 'o.json'], mi.io), 0, mi.erreurs.join(' / '));
   const texte = mi.ecrits['o.txt'] || mi.sorties.join('\n'), js = JSON.parse(mi.ecrits['o.json']);
   assert.ok(/le stock de départ du Gazole est incohérent/.test(texte), 'le motif nommé est écrit dans le tableau');
-  assert.ok(js.lignes.filter((l) => l.carburant === 'go').every((l) => l.statut === 'non_calculable' && l.motif === 'stock_depart_incoherent'), 'le GO est non calculable, motif stable');
+  const lgo = js.lignes.filter((l) => l.carburant === 'go');
+  assert.ok(lgo[0].mois === '2026-11' && lgo[0].statut === 'non_calculable' && lgo[0].motif === 'stock_depart_incoherent', 'le GO est non calculable le PREMIER mois (mois du point zéro), motif stable');
+  assert.ok(lgo.length === 2 && lgo[1].statut === 'ok' && lgo[1].motif !== 'stock_depart_incoherent', 'décembre : la chaîne interrompue en novembre est reprise (Q18), le mois n\'est pas refusé');
+  assert.ok(/Chaîne des coûts interrompue au 11\/2026/.test(texte), 'le tableau écrit la cause de reprise avec le mois de rupture');
   assert.ok(js.lignes.filter((l) => l.carburant === 'gnr').every((l) => l.statut === 'ok'), 'le GNR reste calculé');
 });
 ep('3 : l\'exemple fictif sort les chiffres de la fiche : GO 23 200,00 et 19 600,00 € ; GNR 380,00 et 420,00 € ; effet tarif +1 000,00 € et +800,00 € ; cumul +1 800,00 €', (T) => {

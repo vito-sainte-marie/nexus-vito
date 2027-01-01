@@ -120,12 +120,12 @@ function positionLivraison(o, graine, r) {
   return h >= m ? 'apres' : 'avant';
 }
 const moisPrecedent = (m) => { const [a, b] = m.split('-').map(Number); return b === 1 ? (a - 1) + '-12' : a + '-' + String(b - 1).padStart(2, '0'); };
-// Stock de départ incohérent : litres absents, non numériques ou nuls ou négatifs ; coût absent, non numérique ou négatif. Le carburant concerné devient non calculable (motif stock_depart_incoherent), les autres restent calculés.
+// Stock de départ incohérent : litres absents, non numériques ou nuls ou négatifs ; coût absent, non numérique ou négatif. Le carburant concerné est non calculable le mois du point zéro (motif stock_depart_incoherent) ; la chaîne est alors interrompue à ce mois et la Q18 s'applique aux mois suivants (relevé mesuré du 1er au tarif du mois précédent, estimé) ; les autres carburants restent calculés.
 const stockDepartIncoherentLigne = (l) => !nombreValide(l.litres) || !nombreValide(l.cout) || C.fr(l.litres).signe() <= 0 || C.fr(l.cout).signe() < 0;
 function entreesDuMois(o, c, mois, etat) {
   const fuseau = o.fuseau, premier = mois + '-01';
   const pzBrut = o.pointZero && o.pointZero.lignes && o.pointZero.lignes[c] ? o.pointZero.lignes[c] : null;
-  const stockDepartIncoherent = !!pzBrut && stockDepartIncoherentLigne(pzBrut);
+  const stockDepartIncoherent = !!pzBrut && stockDepartIncoherentLigne(pzBrut) && !!o.pointZero.date && o.pointZero.date.slice(0, 7) === mois;   // le refus ne vaut QUE pour le mois du point zéro : la chaîne est interrompue là, la Q18 reprend aux mois suivants
   const pz = !stockDepartIncoherent && o.pointZero && o.pointZero.lignes && o.pointZero.lignes[c] ? { date: o.pointZero.date, litres: o.pointZero.lignes[c].litres, cout: o.pointZero.lignes[c].cout } : null;
   const graine = pz && pz.date.slice(0, 7) === mois ? Object.assign({}, pz, { avecHeure: !!(o.pointZero.mesure_le) }) : null;
   const jusqu = o.jusqu_au || '9999-12-31';
