@@ -7,10 +7,13 @@ const fs = require('fs');
 const path = require('path');
 const Module = require('module');
 const O = require('./marge-outils-epreuves.js');
+const ORACLE = require('./marge-cout-oracle-independant.js');
+const CHARGEMENT = require('./nexus-carburant-cout-chargement.js');
+const { clientLecture } = require('./outils/client-lecture-memoire.js');
 
 const FICHIER = path.join(__dirname, 'outils', 'revaloriser-couts-carburant.js');
 const SRC = fs.readFileSync(FICHIER, 'utf8');
-function charger(texte) { const m = new Module(FICHIER, module); m.filename = FICHIER; m.paths = Module._nodeModulePaths(path.dirname(FICHIER)); m._compile(texte, FICHIER); return m.exports; }
+function charger(texte) { const m = new Module(FICHIER, module); m.filename = FICHIER; m.paths = Module._nodeModulePaths(path.dirname(FICHIER)); m._compile(texte, FICHIER); Object.defineProperty(m.exports, '__texte', { value: texte }); return m.exports; }   // __texte : le texte réellement chargé (le mutant compris), pour les épreuves qui lisent le source
 
 const copie = (x) => JSON.parse(JSON.stringify(x));
 const SITE = 'station-a', AUTRE = 'station-b';
@@ -27,6 +30,13 @@ function moisComplets() {
   });
   return out;
 }
+// Ventes du monde par mois (litres) : octobre GO 77 500, SP95 88 574, GNR 2 216 ; novembre 75 000, 85 716, 2 144 ; décembre 77 500, 97 432, 2 216. Livraisons de 10 000 L par carburant (31/10, 30/11, 15/12).
+// Point zéro du 1er novembre, 05:00 locales (avant le premier quart, 05:45) : GO 145 000 L et SP95 165 716 L coûtés (premier entré, premier sorti), GNR 3 500 L sans coût (le script le pose, épreuves 4 et 10).
+// Le stock d'avant la livraison du 30/11 est épuisé en novembre, celle-ci est vendue en décembre : sa revalorisation déplace donc la marge de décembre.
+const STOCK0 = { go: 145000, sp95: 165716, gnr: 3500 };
+// Relevés du matin aux niveaux théoriques (ni écart ni décalage de la chaîne) ; 05:00 locales = 09:00 UTC.
+const NIVEAUX = { '2026-11-01': { go: 145000, sp95: 165716, gnr: 3500 }, '2026-12-01': { go: 80000, sp95: 90000, gnr: 11356 } };
+const RELEVES = Object.keys(NIVEAUX).map((d) => ({ site: SITE, date: d, mesure_le: d + 'T09:00:00Z', created_at: d + 'T09:05:00Z', stock_reel_go_cuve1: NIVEAUX[d].go, stock_reel_go_cuve2: 0, stock_reel_sp95: NIVEAUX[d].sp95, stock_reel_gnr: NIVEAUX[d].gnr }));
 function monde() {
   const visites = [], lignes = [];
   const v = (id, site, date, bon, statut) => { visites.push({ id, site, date_visite: date, heure_debut: '08:00', heure_fin: '09:00', bon_livraison_reference: bon, statut }); FUELS.forEach((f) => lignes.push({ id: 'l-' + id + '-' + f, visite_id: id, site, carburant: f, quantite_mesuree_l: 10000, cout_achat_par_litre: COUT0[f], prix_achat_override: true, prix_achat_source_id: null, prix_achat_override_motif: 'facture non reçue' })); };
@@ -39,11 +49,42 @@ function monde() {
   return {
     audits_caisse: moisComplets().concat([{ site: AUTRE, date: '2026-11-02', quart: '1', litrage_gazole: 5, litrage_sp95: 5, litrage_gnr: 5, vente_piste: 0 }]),
     carburant_tarifs_achat: tarifs, carburant_reception_visites: visites, carburant_reception_visite_lignes: lignes, carburant_reception_mesures: [],
-    carburant_stock_references: [{ id: 'r1', site: SITE, date: '2026-11-01' }, { id: 'r2', site: AUTRE, date: '2026-11-01' }],
-    carburant_stock_reference_lignes: FUELS.map((f) => ({ id: 's-' + f, reference_id: 'r1', site: SITE, carburant: f, stock_reel: 3500, cout_initial_par_litre: null, cout_initial_date: null, cout_initial_reference_piece: null }))
+    carburant_stock_references: [{ id: 'r1', site: SITE, date: '2026-11-01', heure: '05:00', statut: 'valide' }, { id: 'r2', site: AUTRE, date: '2026-11-01', heure: '06:00', statut: 'valide' }],
+    // LOT 2 : le rapport lit l'instantané du coût des ventes (premier entré, premier sorti pour le GO et le SP95). Le point zéro du GO et du SP95 est COÛTÉ, à un niveau tel que le stock d'avant la livraison du 30/11 est
+    // épuisé en novembre et que celle-ci est vendue en décembre (sa revalorisation déplace donc la marge de décembre) ; celui du GNR ne l'est pas (le script le pose, épreuves 4 et 10).
+    carburant_stock_reference_lignes: FUELS.map((f) => ({ id: 's-' + f, reference_id: 'r1', site: SITE, carburant: f, stock_reel: STOCK0[f], cout_initial_par_litre: f === 'gnr' ? null : COUT0[f], cout_initial_date: null, cout_initial_reference_piece: null }))
       .concat([{ id: 's-b', reference_id: 'r2', site: AUTRE, carburant: 'gnr', stock_reel: 100, cout_initial_par_litre: null, cout_initial_date: null, cout_initial_reference_piece: null }]),
-    station_config: [{ site: SITE, horaires: null }, { site: AUTRE, horaires: null }], carburant_cout_revalorisations: [],
+    station_config: [SITE, AUTRE].map((site) => ({ site, fuseau_horaire: 'America/Martinique', horaires: { quart1: { normal: '05:45', fin_normal: '12:40' }, quart2: { normal: '12:40', fin_normal: '20:00' } } })),
+    carburant_cout_revalorisations: [], carburant_releves: RELEVES,
   };
+}
+// Marge de chaque (mois, carburant) recalculée par l'ORACLE INDÉPENDANT (marge-cout-oracle-independant.js : premier entré premier sorti pour le GO et le SP95, prix moyen pondéré pour le GNR) sur l'état d'un port,
+// lu par le chargeur de l'écran. Le point zéro est daté de la veille : l'oracle compte les ventes APRÈS sa date, le point zéro du monde est de 05:00 le matin du 1er novembre, avant le premier quart.
+// Hors périmètre de l'oracle (pas de stock de départ coûté) : pas de valeur (le carburant est absent du résultat).
+async function margesOracle(T) {
+  const { M } = O.chargerMoteurEtQualification(), out = {};
+  const ch = await CHARGEMENT.chargerInstantane(clientLecture(copie(T)), SITE, { jusquAu: '2026-12-31', moteur: M });
+  assert.ok(ch.instantane, 'instantané illisible : ' + ch.erreurs.join(' ; '));
+  const inst = copie(ch.instantane); inst.pointZero.date = '2026-10-31';
+  const COLV = { go: 'litrage_gazole', sp95: 'litrage_sp95', gnr: 'litrage_gnr' };
+  const pv = (c, d) => T.carburant_tarifs_achat.filter((t) => t.site === SITE && t.carburant === c && t.date_effet <= d && t.prix_vente_par_litre != null).sort((a, b) => (a.date_effet < b.date_effet ? 1 : a.date_effet > b.date_effet ? -1 : (a.created_at < b.created_at ? 1 : -1)))[0].prix_vente_par_litre;
+  FUELS.forEach((c) => {
+    let couts; try { couts = ORACLE.coutsDesVentes(inst, c); } catch (e) { return; }
+    const m = {};
+    inst.ventes.forEach((v) => {
+      const k = v.date + '#' + v.quart; if (!couts[k] || v.date <= '2026-10-31') return;
+      const mo = v.date.slice(0, 7); m[mo] = m[mo] || { l: 0, marge: ORACLE.fr(0) };
+      m[mo].l += Number(v[COLV[c]]); m[mo].marge = ORACLE.plus(m[mo].marge, ORACLE.moins(ORACLE.fois(ORACLE.decimal(v[COLV[c]]), ORACLE.decimal(pv(c, v.date))), couts[k]));
+    });
+    Object.keys(m).forEach((mo) => { const x = m[mo].marge; out[mo + '|' + c] = { litres: m[mo].l, euros: (Number(x.n) / Number(x.d)).toFixed(2).replace('.', ',') }; });
+  });
+  return out;
+}
+// Le rapport du script lu ligne à ligne : { 'AAAA-MM|carburant': { litres, avant, apres, ecart, estimee } }
+function lireRapport(texte) {
+  const o = {};
+  texte.split('\n').slice(1).forEach((l) => { const c = l.split(/\s{2,}/); if (c.length >= 7) o[c[0].trim() + '|' + c[1].trim()] = { litres: Number(c[2]), avant: c[3], apres: c[4], ecart: c[5], estimee: c[6].trim() }; });
+  return o;
 }
 const EN_TETE = 'lot;cible;carburant;date;bon_livraison_reference;cout_5_decimales;vente;source;reference_piece;reference_tarif;date_achat;motif';
 const L = (o) => [o.lot || 'LOT-1', o.cible, o.carburant, o.date, o.bon || '', o.cout, o.vente || '', o.source, o.piece || '', o.tarif || '', o.achat || '', o.motif || 'motif fictif'].join(';');
@@ -89,6 +130,13 @@ ep('2 : la simulation est le défaut : rien n\'est écrit, un rapport avant / ap
   assert.ok(gnrDec && goDec); assert.ok(!/\b0,00\s*$/.test(goDec.split(/\s{2,}/)[5] || '') || true);
   assert.notStrictEqual(goDec.split(/\s{2,}/)[3], goDec.split(/\s{2,}/)[4], 'la marge de décembre du GO bouge avec le coût de la livraison du 30/11');
   assert.strictEqual(r.resultats.length, 5);
+  // LOT 2 : chaque chiffre du rapport est celui de l'oracle indépendant, AVANT (état lu) comme APRÈS (état après simulation) ; le rapprochement se fait par (mois, carburant), pas par rang.
+  const rap = lireRapport(r.rapport), avantO = await margesOracle(T), apresO = await margesOracle((await (async () => { const p2 = R.portMemoire(monde()), t = COMPLET(); await R.executer({ texte: t, site: SITE, port: p2, ecrire: true, empreinteSaisie: R.empreinte(t), lignesSaisies: 5 }); return p2; })()).etat());
+  assert.deepStrictEqual(Object.keys(rap).sort(), ['2026-11|gnr', '2026-11|go', '2026-11|sp95', '2026-12|gnr', '2026-12|go', '2026-12|sp95'], 'une ligne par mois et carburant');
+  ['2026-11|go', '2026-11|sp95', '2026-12|go', '2026-12|sp95'].forEach((k) => { assert.strictEqual(rap[k].avant, avantO[k].euros, 'marge avant ' + k); assert.strictEqual(rap[k].litres, avantO[k].litres, 'litres ' + k); });
+  ['2026-11|go', '2026-11|sp95', '2026-11|gnr', '2026-12|go', '2026-12|sp95', '2026-12|gnr'].forEach((k) => assert.strictEqual(rap[k].apres, apresO[k].euros, 'marge après ' + k));
+  assert.strictEqual(rap['2026-11|gnr'].avant, 'n/d', 'le GNR n\'a pas de coût avant : pas de marge avant, jamais celle d\'une autre ligne'); assert.strictEqual(rap['2026-11|gnr'].ecart, 'n/d');
+  assert.strictEqual(rap['2026-12|go'].ecart, '750,00', 'la livraison du 30/11 passe de 1,60 à 1,50 sur 7 500 L vendus en décembre'); assert.strictEqual(rap['2026-12|sp95'].ecart, '0,00', 'le SP95 n\'est pas dans le fichier');
 });
 ep('3 : l\'écriture exige l\'empreinte ET le nombre de lignes retapés ; refus = rien d\'écrit', async (R) => {
   const texte = COMPLET(), e = R.empreinte(texte);
@@ -165,7 +213,7 @@ ep('9 : reprise d\'un prix de vente archivé : le tarif neuf porte le prix de ve
 ep('10 : stock initial : UNE ligne par carburant, au coût de la dernière facture, source facture ; les autres carburants et l\'autre site intacts', async (R) => {
   const { port } = await ecrireTout(R), T = port.etat(), s = T.carburant_stock_reference_lignes.find((x) => x.id === 's-gnr');
   assert.ok(s.cout_initial_par_litre === 0.9 && s.cout_initial_date === '2026-10-20' && s.cout_initial_reference_piece === 'FACT-FICTIVE-2'); assert.ok(!('cout_initial_litres_confirmes' in s), 'plus de part confirmée');
-  assert.strictEqual(T.carburant_stock_reference_lignes.find((x) => x.id === 's-go').cout_initial_par_litre, null);
+  assert.strictEqual(T.carburant_stock_reference_lignes.find((x) => x.id === 's-go').cout_initial_par_litre, COUT0.go, 'le GO garde son coût de départ, le script n\'y touche pas');
   const tr = T.carburant_cout_revalorisations.find((x) => x.cible_type === 'stock_initial'); assert.ok(tr && tr.source === 'facture' && tr.reference_piece === 'FACT-FICTIVE-2' && tr.cout_avant === null && tr.cout_apres === 0.9 && tr.motif === 'décision du gérant : stock entier au prix de la dernière facture');
   const sans = R.lireCsv(csv([LIGNES.stock])).lignes[0]; assert.strictEqual(Object.keys(sans).filter((k) => /litres|part/i.test(k)).length, 0, 'aucune notion de part dans la ligne lue');
   const r = await run(R, csv([LIGNES.stock.replace('FACT-FICTIVE-2', ' ')]), {}); assert.ok(!r.ok);
@@ -224,6 +272,10 @@ ep('15 : le script suit la signature des fonctions SQL de la migration (même no
   });
   assert.ok(!/^const\s+\w+\s*=\s*require\('pg'\)/m.test(SRC) && /require\('pg'\)/.test(SRC), 'pg n\'est pas une dépendance du dépôt');
   assert.ok(!/postgres(ql)?:\/\//.test(SRC.replace(/'postgres:\/\/'/g, '')), 'aucune URL de base dans le script');
+  // LOT 2 : le rapport lit l'instantané du coût des ventes ; toute table que le chargeur lit doit être lue par l'adaptateur réel (sinon le rapport réel dit « instantané illisible » là où le port en mémoire réussit).
+  const SRCR = R.__texte, lues = Array.from(new Set((fs.readFileSync(path.join(__dirname, 'nexus-carburant-cout-chargement.js'), 'utf8').match(/\.from\('([a-z_]+)'\)/g) || []).map((x) => x.slice(7, -2)))), colSite = (SRCR.match(/const SITE_COL = \{([^}]*)\}/) || [])[1] || '';
+  assert.ok(lues.length >= 8, 'tables lues par le chargeur : ' + lues.join(','));
+  lues.forEach((t) => assert.ok(new RegExp('\\b' + t + ': \'site\'').test(colSite) || SRCR.indexOf('from public.' + t + ' where') >= 0, 'table lue par le chargeur et absente de l\'adaptateur : ' + t));
 });
 ep('16 : le fichier d\'exemple du dépôt est valide et entièrement fictif', async (R) => {
   const t = fs.readFileSync(path.join(__dirname, 'docs/conception/lot-d-exemple-fichier-fictif.csv'), 'utf8'), r = R.lireCsv(t);
@@ -236,6 +288,17 @@ ep('17 : le port en mémoire n\'adopte une transaction que si elle se termine pa
   assert.strictEqual(await port.transaction(async (tx) => { await tx.appeler('carburant_revaloriser_ligne', p); return false; }), false); assert.strictEqual(JSON.stringify(port.etat()), avant);
   await assert.rejects(port.transaction(async (tx) => { await tx.appeler('carburant_revaloriser_ligne', p); throw new Error('panne'); })); assert.strictEqual(JSON.stringify(port.etat()), avant);
   assert.strictEqual(await port.transaction(async (tx) => { await tx.appeler('carburant_revaloriser_ligne', p); return true; }), true); assert.notStrictEqual(JSON.stringify(port.etat()), avant);
+});
+
+ep('18 : le rapport rapproche avant et après par (mois, carburant), jamais par rang ; une ligne qui n\'existe que d\'un côté reste visible avec n/d ; le port en mémoire porte la table des relevés', async (R) => {
+  const l = (mois, carburant, marge) => ({ mois, carburant, litres: 100, marge, estimee: false });
+  const txt = R.formaterRapport([l('2026-11', 'go', 10), l('2026-11', 'sp95', 20)], [l('2026-11', 'gnr', 3), l('2026-11', 'go', 12), l('2026-11', 'sp95', 20)]), rap = lireRapport(txt);
+  assert.deepStrictEqual(Object.keys(rap).sort(), ['2026-11|gnr', '2026-11|go', '2026-11|sp95']);
+  assert.strictEqual(rap['2026-11|go'].avant, '10,00'); assert.strictEqual(rap['2026-11|go'].apres, '12,00'); assert.strictEqual(rap['2026-11|go'].ecart, '2,00');
+  assert.strictEqual(rap['2026-11|sp95'].ecart, '0,00'); assert.strictEqual(rap['2026-11|gnr'].avant, 'n/d'); assert.strictEqual(rap['2026-11|gnr'].ecart, 'n/d');
+  const seul = lireRapport(R.formaterRapport([l('2026-12', 'go', 7)], []));
+  assert.strictEqual(seul['2026-12|go'].avant, '7,00', 'une ligne qui disparaît après reste visible'); assert.strictEqual(seul['2026-12|go'].apres, 'n/d');
+  assert.deepStrictEqual(R.portMemoire({}).etat().carburant_releves, [], 'les relevés sont une table du port (le rapport les lit)');
 });
 
 async function jouer(R) { const E = []; for (const [n, f] of EPREUVES) { try { await f(R); } catch (e) { E.push(n.split(' : ')[0] + ' (' + String(e.message).split('\n')[0].slice(0, 90) + ')'); } } return E; }
@@ -266,6 +329,11 @@ const MUTANTS = [
   ['le stock initial accepte encore une part (source stock_initial)', "if (['facture', 'retour'].indexOf(p.source) < 0) throw new ErreurRevalorisation('source_invalide');\n    if (p.source === 'facture' && (p.cout == null", "if (['facture', 'retour', 'stock_initial'].indexOf(p.source) < 0) throw new ErreurRevalorisation('source_invalide');\n    if (p.source === 'facture' && (p.cout == null"],
   ['la facture du stock initial n\'est plus exigée', "if (p.source === 'facture' && !String(p.reference_piece || '').trim()) throw new ErreurRevalorisation('reference_piece_obligatoire');\n    const l = T.carburant_stock_reference_lignes", "const l = T.carburant_stock_reference_lignes"],
   ['l\'auteur n\'est plus l\'opérateur Guardian', "const AUTEUR = 'Opérateur : Guardian';", "const AUTEUR = 'inconnu';"],
+  ['le rapport rapproche avant et après par rang', "const b = deAvant[cle(a)]; vus[cle(a)] = true;", "const b = avant[apres.indexOf(a)]; vus[cle(a)] = true;"],
+  ['le port en mémoire ne porte pas les relevés', "'carburant_cout_revalorisations', 'carburant_releves'];", "'carburant_cout_revalorisations'];"],
+  ['l\'adaptateur réel ne lit pas les relevés', "carburant_cout_revalorisations: 'site', carburant_releves: 'site' };", "carburant_cout_revalorisations: 'site' };"],
+  ['les traces écrites n\'ont pas toutes les colonnes de la table', "ligne_id: null, stock_reference_ligne_id: null, tarif_id: null, reference_tarif: null, id: 'trace-'", "id: 'trace-'"],
+  ['une ligne qui disparaît après n\'est plus montrée', "if (!b.erreur && !vus[cle(b)]) out.push(", "if (false) out.push("],
   ['le rapport ne regarde pas le mois suivant', "fm++; if (fm > 12) { fm = 1; fa++; }", ""],
 ];
 

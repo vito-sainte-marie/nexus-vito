@@ -87,11 +87,11 @@ function lireCsv(texte) {
 
 // ---------- état de la base et règles (miroir JS des fonctions SQL de la migration 20261230200000) ----------
 const copie = (x) => JSON.parse(JSON.stringify(x));
-const TABLES = ['audits_caisse', 'carburant_tarifs_achat', 'carburant_reception_visites', 'carburant_reception_visite_lignes', 'carburant_reception_mesures', 'carburant_stock_references', 'carburant_stock_reference_lignes', 'station_config', 'carburant_cout_revalorisations'];
+const TABLES = ['audits_caisse', 'carburant_tarifs_achat', 'carburant_reception_visites', 'carburant_reception_visite_lignes', 'carburant_reception_mesures', 'carburant_stock_references', 'carburant_stock_reference_lignes', 'station_config', 'carburant_cout_revalorisations', 'carburant_releves'];
 // Applique UNE opération sur un jeu de tables (le port en mémoire et la simulation). Mêmes refus, mêmes codes que le SQL. Rend { statut, ... } ou lève ErreurRevalorisation.
 function appliquerOperation(tables, nom, p, ctx) {
   const T = tables, trace = T.carburant_cout_revalorisations, obligatoires = () => { if (!String(p.lot || '').trim() || !String(p.auteur || '').trim() || !String(p.motif || '').trim()) throw new ErreurRevalorisation('lot_auteur_motif_obligatoires'); };
-  const ajouter = (l) => { trace.push(Object.assign({ id: 'trace-' + (++ctx.compteur), site: p.site, auteur_libelle: p.auteur, lot: p.lot, motif: p.motif, cree_le: ctx.horloge ? ctx.horloge() : '2026-12-30T00:00:00Z' }, l)); };
+  const ajouter = (l) => { trace.push(Object.assign({ ligne_id: null, stock_reference_ligne_id: null, tarif_id: null, reference_tarif: null, id: 'trace-' + (++ctx.compteur), site: p.site, auteur_libelle: p.auteur, lot: p.lot, motif: p.motif, cree_le: ctx.horloge ? ctx.horloge() : '2026-12-30T00:00:00Z' }, l)); };
   if (nom === 'carburant_revaloriser_ligne') {
     if ((p.cout == null && p.source !== 'retour') || p.cout < 0) throw new ErreurRevalorisation('cout_invalide');
     obligatoires();
@@ -172,7 +172,7 @@ function portMemoire(tablesInitiales, options) {
 // Adaptateur RÉEL (PostgreSQL). Non éprouvé ici : aucune base. Le module `pg` est chargé à la demande.
 function adaptateurPg(url) {
   let pg; try { pg = require('pg'); } catch (e) { throw new ErreurRevalorisation('pg_absent', 'le module « pg » n\'est pas installé (npm install --no-save pg dans un dossier HORS dépôt)'); }
-  const SITE_COL = { audits_caisse: 'site', carburant_tarifs_achat: 'site', carburant_reception_visites: 'site', carburant_reception_visite_lignes: 'site', carburant_stock_references: 'site', carburant_stock_reference_lignes: 'site', station_config: 'site', carburant_cout_revalorisations: 'site' };
+  const SITE_COL = { audits_caisse: 'site', carburant_tarifs_achat: 'site', carburant_reception_visites: 'site', carburant_reception_visite_lignes: 'site', carburant_stock_references: 'site', carburant_stock_reference_lignes: 'site', station_config: 'site', carburant_cout_revalorisations: 'site', carburant_releves: 'site' };   // carburant_releves : lue par le rapport (instantané du coût des ventes), jamais écrite
   async function lire(client, site) {
     const out = {};
     for (const t of Object.keys(SITE_COL)) out[t] = (await client.query('select * from public.' + t + ' where ' + SITE_COL[t] + ' = $1', [site])).rows;
@@ -275,7 +275,18 @@ async function rapportMarge(T, site, mois, racine) {
 const fmt = (x) => (x == null ? 'n/d' : x.toFixed(2).replace('.', ','));
 function formaterRapport(avant, apres) {
   const out = ['mois      carburant  litres        marge avant    marge après    écart        estimée (après)'];
-  apres.forEach((a, i) => { const b = avant[i]; if (a.erreur || !b || b.erreur) { out.push(a.mois + '  ' + (a.erreur || (b && b.erreur) || 'absent')); return; } out.push([a.mois, a.carburant.padEnd(9), String(a.litres).padStart(8), fmt(b.marge).padStart(14), fmt(a.marge).padStart(14), fmt(a.marge - b.marge).padStart(12), a.estimee ? 'oui' : 'non'].join('  ')); });
+  // Rapprochement par (mois, carburant), JAMAIS par rang : un carburant sans coût avant (ou après) n'a pas de ligne de ce côté, et un rang décalé ferait comparer deux lignes qui n'ont rien à voir.
+  const cle = (x) => x.mois + '|' + (x.carburant || '');
+  const deAvant = {}; avant.forEach((b) => { deAvant[cle(b)] = b; });
+  const vus = {};
+  apres.forEach((a) => {
+    const b = deAvant[cle(a)]; vus[cle(a)] = true;
+    if (a.erreur || (b && b.erreur)) { out.push(a.mois + '  ' + (a.erreur || b.erreur)); return; }
+    const ligne = (marge) => fmt(marge).padStart(14);
+    out.push([a.mois, a.carburant.padEnd(9), String(a.litres).padStart(8), ligne(b ? b.marge : null), ligne(a.marge), (b ? fmt(a.marge - b.marge) : 'n/d').padStart(12), a.estimee ? 'oui' : 'non'].join('  '));
+  });
+  // une ligne qui n'existe plus après (un coût qui disparaît) reste visible
+  avant.forEach((b) => { if (!b.erreur && !vus[cle(b)]) out.push([b.mois, b.carburant.padEnd(9), String(b.litres).padStart(8), fmt(b.marge).padStart(14), fmt(null).padStart(14), 'n/d'.padStart(12), 'n/d'].join('  ')); });
   return out.join('\n');
 }
 function moisConcernes(lignes) {

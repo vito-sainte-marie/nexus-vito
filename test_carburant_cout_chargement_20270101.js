@@ -27,6 +27,8 @@ function lignesDepuisExemple(ex) {
   return { site: o.site, fuseau: o.fuseau, jusquAu: '2026-12-31', carburants: o.carburants, quarts: o.quarts, references, referenceLignes, releves: o.releves, ventes: o.ventes, visites, lignesReception, mesures, tarifs: o.tarifs, traces: o.traces };
 }
 
+// Colonnes RÉELLES de la table des traces (migration 20261230200000) : l'horodatage s'appelle cree_le, pas created_at. Un select hors de cette liste échoue comme PostgREST (42703).
+const COLONNES_REELLES = { carburant_cout_revalorisations: ['id', 'site', 'cible_type', 'ligne_id', 'stock_reference_ligne_id', 'tarif_id', 'visite_id', 'date_visite', 'date_effet', 'carburant', 'cout_avant', 'cout_apres', 'vente_avant', 'vente_apres', 'override_avant', 'override_apres', 'source_avant_id', 'source_apres_id', 'detail_avant', 'detail_apres', 'source', 'reference_piece', 'reference_tarif', 'motif', 'auteur_id', 'auteur_libelle', 'lot', 'annule_la_correction_id', 'cree_le'] };
 // Client maquette : reproduit eq, neq, lte, in, not, order, range ; enregistre chaque appel (pour prouver lecture seule et filtre par site)
 function client(tables, journal, plus) {
   plus = plus || {};
@@ -35,7 +37,7 @@ function client(tables, journal, plus) {
       journal.push({ from: nom });
       const etat = { filtres: [] };
       const q = {
-        select() { journal.push({ select: nom }); return q; },
+        select(cols) { journal.push({ select: nom }); q._cols = cols; return q; },
         eq(c, v) { etat.filtres.push((r) => r[c] === v); journal.push({ eq: nom + '.' + c }); return q; },
         neq(c, v) { etat.filtres.push((r) => r[c] !== v); return q; },
         lte(c, v) { etat.filtres.push((r) => r[c] <= v); return q; },
@@ -45,6 +47,8 @@ function client(tables, journal, plus) {
         range(a, b) { q._r = [a, b]; return q; },
         then(ok, ko) {
           if (plus.erreur === nom) return Promise.resolve({ data: null, error: { message: 'refus' } }).then(ok, ko);
+          const reel = COLONNES_REELLES[nom], absentes = reel && q._cols ? String(q._cols).split(',').map((c) => c.trim()).filter((c) => reel.indexOf(c) < 0) : [];
+          if (absentes.length) return Promise.resolve({ data: null, error: { code: '42703', message: 'colonne absente : ' + absentes.join(',') } }).then(ok, ko);
           let l = (tables[nom] || []).filter((r) => etat.filtres.every((f) => f(r)));
           if (q._r) l = l.slice(q._r[0], q._r[1] + 1);
           return Promise.resolve({ data: l, error: null }).then(ok, ko);
@@ -54,11 +58,13 @@ function client(tables, journal, plus) {
     },
   };
 }
+// La table réelle nomme l'horodatage de la trace cree_le (migration 20261230200000) ; l'instantané le nomme created_at.
+const traceEnBase = (site) => (x) => { const o = Object.assign({ site }, x); o.cree_le = o.created_at; delete o.created_at; return o; };
 const tablesDe = (l, site) => ({
   carburant_stock_references: l.references.map((x) => Object.assign({ site }, x)), carburant_stock_reference_lignes: l.referenceLignes.map((x) => Object.assign({ site }, x)),
   carburant_reception_visites: l.visites.map((x) => Object.assign({ site }, x)), carburant_reception_visite_lignes: l.lignesReception, carburant_reception_mesures: l.mesures,
   carburant_releves: l.releves.map((x) => Object.assign({ site }, x)), audits_caisse: l.ventes.map((x) => Object.assign({ site }, x)),
-  carburant_tarifs_achat: l.tarifs.map((x) => Object.assign({ site }, x)), carburant_cout_revalorisations: l.traces.map((x) => Object.assign({ site }, x)),
+  carburant_tarifs_achat: l.tarifs.map((x) => Object.assign({ site }, x)), carburant_cout_revalorisations: l.traces.map(traceEnBase(site)),
   station_config: [{ site, fuseau_horaire: l.fuseau, horaires: { quart1: { normal: l.quarts['1'].debut, fin_normal: l.quarts['1'].fin } } }],
 });
 
@@ -95,13 +101,14 @@ ep('3 : réceptions : visite en cours ou annulée écartée ; heure de début en
 ep('4 : lecture seule, filtrée par site, session du compte : uniquement des select ; chaque table lue est filtrée par le site ; les lignes d\'un autre site ne passent pas', async (L) => {
   const l = lignesDepuisExemple(EXEMPLE), tables = tablesDe(l, 'station-a');
   tables.audits_caisse = tables.audits_caisse.concat([{ site: 'station-b', date: '2026-12-02', quart: '1', litrage_gazole: 123456, litrage_sp95: null, litrage_gnr: 0 }]);
-  tables.carburant_cout_revalorisations = tables.carburant_cout_revalorisations.concat([{ site: 'station-b', cible_type: 'tarif_achat', tarif_id: 't-go-11', source: 'lettre_fournisseur', created_at: '2026-12-31T00:00:00Z' }]);
+  tables.carburant_cout_revalorisations = tables.carburant_cout_revalorisations.concat([{ site: 'station-b', cible_type: 'tarif_achat', tarif_id: 't-go-11', source: 'lettre_fournisseur', cree_le: '2026-12-31T00:00:00Z' }, { site: 'station-a', cible_type: 'stock_initial', tarif_id: null, ligne_id: null, source: 'facture', reference_tarif: null, cree_le: '2026-12-30T00:00:00Z' }]);
   const journal = [], r = await L.chargerInstantane(client(tables, journal), 'station-a', { jusquAu: '2026-12-31', carburants: EXEMPLE.carburants, moteur: MOTEUR });
   assert.deepStrictEqual(r.erreurs, []); assert.ok(r.instantane);
   const lues = journal.filter((j) => j.from).map((j) => j.from).sort();
   assert.deepStrictEqual(Array.from(new Set(lues)).sort(), ['station_config', 'audits_caisse', 'carburant_cout_revalorisations', 'carburant_releves', 'carburant_reception_mesures', 'carburant_reception_visite_lignes', 'carburant_reception_visites', 'carburant_stock_reference_lignes', 'carburant_stock_references', 'carburant_tarifs_achat'].sort());
   assert.ok(!r.instantane.ventes.some((v) => v.litrage_gazole === 123456), 'le litrage d\'un autre site n\'entre pas');
   assert.ok(!r.instantane.traces.some((t) => t.created_at === '2026-12-31T00:00:00Z'), 'la trace d\'un autre site n\'entre pas');
+  assert.ok(!r.instantane.traces.some((t) => t.cible_type === 'stock_initial'), 'une trace de stock initial (écrite par l\'outil) ne fait pas refuser l\'instantané et n\'y entre pas');
   ['station_config', 'audits_caisse', 'carburant_releves', 'carburant_reception_visites', 'carburant_tarifs_achat', 'carburant_cout_revalorisations', 'carburant_stock_references', 'carburant_stock_reference_lignes'].forEach((t) => assert.ok(journal.some((j) => j.eq === t + '.site'), 'filtre par site sur ' + t));
   assert.strictEqual(JSON.stringify(I.calculer(r.instantane)), JSON.stringify(I.calculer(EXEMPLE)), 'lu par la maquette : mêmes résultats que l\'outil');
   const sans = COURANT.replace(/\/\/[^\n]*/g, '');
@@ -135,7 +142,7 @@ async function jouer(L) {
   return echecs;
 }
 const MUTANTS = [
-  ['une lecture sans filtre de site', ".from('carburant_cout_revalorisations').select('cible_type,tarif_id,ligne_id,source,reference_tarif,created_at').eq('site', siteId)", ".from('carburant_cout_revalorisations').select('cible_type,tarif_id,ligne_id,source,reference_tarif,created_at')", [4]],
+  ['une lecture sans filtre de site', ".from('carburant_cout_revalorisations').select('cible_type,tarif_id,ligne_id,source,reference_tarif,cree_le').eq('site', siteId)", ".from('carburant_cout_revalorisations').select('cible_type,tarif_id,ligne_id,source,reference_tarif,cree_le')", [4]],
   ['les ventes d\'un autre site lues', ".select('date,quart,litrage_gazole,litrage_sp95,litrage_gnr').eq('site', siteId)", ".select('date,quart,litrage_gazole,litrage_sp95,litrage_gnr')", [4]],
   ['visite en cours comptée comme livraison', "if (!v || STATUTS_VISITE_EXCLUS.indexOf(v.statut) >= 0) return;", "if (!v) return;", [3]],
   ['heure locale lue comme un instant UTC', "let mesure = r.heure ? instantDepuisHeureLocale(r.date, r.heure, l.fuseau) : null;", "let mesure = r.heure ? r.date + 'T' + heureCourte(r.heure) + ':00Z' : null;", [1]],
@@ -145,6 +152,8 @@ const MUTANTS = [
   ['erreur de lecture avalée', "if (erreurs.length) return { instantane: null, erreurs, tronque };", "if (false) return { instantane: null, erreurs, tronque };", [5]],
   ['étendu non prioritaire', 'const q = horaires[k], debut = heureCourte(q.etendu || q.normal), fin = heureCourte(q.fin_etendu || q.fin_normal);', 'const q = horaires[k], debut = heureCourte(q.normal), fin = heureCourte(q.fin_normal);', [6]],
   ['quart non reconnu par le moteur accepté', 'if (!Moteur.fenetreQuartLarge(horaires, k, \'2026-01-15\', fuseau)) return;', '', [6]],
+  ['la trace lue sur created_at (colonne absente de la table, qui la nomme cree_le)', ".select('cible_type,tarif_id,ligne_id,source,reference_tarif,cree_le').eq('site', siteId).order('cree_le', { ascending: true })", ".select('cible_type,tarif_id,ligne_id,source,reference_tarif,created_at').eq('site', siteId).order('created_at', { ascending: true })", [4]],
+  ['les traces de stock initial ne sont pas écartées (le format les refuse)', "filter((t) => t.cible_type === 'tarif_achat' || t.cible_type === 'ligne_reception').map(", "map(", [4]],
   ['écriture ajoutée', "const STATUTS_VISITE_EXCLUS", "const ecrire = (c) => c.from('x').insert({}); const STATUTS_VISITE_EXCLUS", [4]],
   ['clé de service lue', "const PAGE = 1000,", "const cle = process.env.SUPABASE_SERVICE_ROLE_KEY; const PAGE = 1000,", [4]],
 ];
