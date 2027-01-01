@@ -10,6 +10,7 @@ const Module = require('module');
 const FICHIER = path.join(__dirname, 'nexus-carburant-cout-chargement.js');
 const SRC = fs.readFileSync(FICHIER, 'utf8');
 const I = require('./nexus-carburant-cout-instantane.js');
+require('./nexus-carburant-moteur.js'); const MOTEUR = globalThis.NexusCarburantMoteur;   // la MÊME source des bornes de quart que l'écran Carburants (fenetreQuartLarge)
 const EXEMPLE = JSON.parse(fs.readFileSync(path.join(__dirname, 'docs', 'conception', 'marge-cout-stock-debut-mois-exemple-fictif.json'), 'utf8'));
 const copie = (x) => JSON.parse(JSON.stringify(x));
 let COURANT = SRC;
@@ -40,6 +41,7 @@ function client(tables, journal, plus) {
         lte(c, v) { etat.filtres.push((r) => r[c] <= v); return q; },
         in(c, vs) { etat.filtres.push((r) => vs.indexOf(r[c]) >= 0); return q; },
         not() { return q; }, order() { return q; },
+        maybeSingle() { return Promise.resolve({ data: (tables[nom] || []).filter((r) => etat.filtres.every((f) => f(r)))[0] || null, error: plus.erreur === nom ? { message: 'refus' } : null }); },
         range(a, b) { q._r = [a, b]; return q; },
         then(ok, ko) {
           if (plus.erreur === nom) return Promise.resolve({ data: null, error: { message: 'refus' } }).then(ok, ko);
@@ -57,6 +59,7 @@ const tablesDe = (l, site) => ({
   carburant_reception_visites: l.visites.map((x) => Object.assign({ site }, x)), carburant_reception_visite_lignes: l.lignesReception, carburant_reception_mesures: l.mesures,
   carburant_releves: l.releves.map((x) => Object.assign({ site }, x)), audits_caisse: l.ventes.map((x) => Object.assign({ site }, x)),
   carburant_tarifs_achat: l.tarifs.map((x) => Object.assign({ site }, x)), carburant_cout_revalorisations: l.traces.map((x) => Object.assign({ site }, x)),
+  station_config: [{ site, fuseau_horaire: l.fuseau, horaires: { quart1: { normal: l.quarts['1'].debut, fin_normal: l.quarts['1'].fin } } }],
 });
 
 const EPREUVES = [];
@@ -93,13 +96,13 @@ ep('4 : lecture seule, filtrée par site, session du compte : uniquement des sel
   const l = lignesDepuisExemple(EXEMPLE), tables = tablesDe(l, 'station-a');
   tables.audits_caisse = tables.audits_caisse.concat([{ site: 'station-b', date: '2026-12-02', quart: '1', litrage_gazole: 123456, litrage_sp95: null, litrage_gnr: 0 }]);
   tables.carburant_cout_revalorisations = tables.carburant_cout_revalorisations.concat([{ site: 'station-b', cible_type: 'tarif_achat', tarif_id: 't-go-11', source: 'lettre_fournisseur', created_at: '2026-12-31T00:00:00Z' }]);
-  const journal = [], r = await L.chargerInstantane(client(tables, journal), 'station-a', { jusquAu: '2026-12-31', fuseau: 'America/Martinique', quarts: EXEMPLE.quarts, carburants: EXEMPLE.carburants });
+  const journal = [], r = await L.chargerInstantane(client(tables, journal), 'station-a', { jusquAu: '2026-12-31', carburants: EXEMPLE.carburants, moteur: MOTEUR });
   assert.deepStrictEqual(r.erreurs, []); assert.ok(r.instantane);
   const lues = journal.filter((j) => j.from).map((j) => j.from).sort();
-  assert.deepStrictEqual(Array.from(new Set(lues)).sort(), ['audits_caisse', 'carburant_cout_revalorisations', 'carburant_releves', 'carburant_reception_mesures', 'carburant_reception_visite_lignes', 'carburant_reception_visites', 'carburant_stock_reference_lignes', 'carburant_stock_references', 'carburant_tarifs_achat'].sort());
+  assert.deepStrictEqual(Array.from(new Set(lues)).sort(), ['station_config', 'audits_caisse', 'carburant_cout_revalorisations', 'carburant_releves', 'carburant_reception_mesures', 'carburant_reception_visite_lignes', 'carburant_reception_visites', 'carburant_stock_reference_lignes', 'carburant_stock_references', 'carburant_tarifs_achat'].sort());
   assert.ok(!r.instantane.ventes.some((v) => v.litrage_gazole === 123456), 'le litrage d\'un autre site n\'entre pas');
   assert.ok(!r.instantane.traces.some((t) => t.created_at === '2026-12-31T00:00:00Z'), 'la trace d\'un autre site n\'entre pas');
-  ['audits_caisse', 'carburant_releves', 'carburant_reception_visites', 'carburant_tarifs_achat', 'carburant_cout_revalorisations', 'carburant_stock_references', 'carburant_stock_reference_lignes'].forEach((t) => assert.ok(journal.some((j) => j.eq === t + '.site'), 'filtre par site sur ' + t));
+  ['station_config', 'audits_caisse', 'carburant_releves', 'carburant_reception_visites', 'carburant_tarifs_achat', 'carburant_cout_revalorisations', 'carburant_stock_references', 'carburant_stock_reference_lignes'].forEach((t) => assert.ok(journal.some((j) => j.eq === t + '.site'), 'filtre par site sur ' + t));
   assert.strictEqual(JSON.stringify(I.calculer(r.instantane)), JSON.stringify(I.calculer(EXEMPLE)), 'lu par la maquette : mêmes résultats que l\'outil');
   const sans = COURANT.replace(/\/\/[^\n]*/g, '');
   assert.ok(!/\.(insert|update|upsert|delete|rpc)\s*\(/.test(sans), 'aucune écriture ni rpc');
@@ -107,8 +110,23 @@ ep('4 : lecture seule, filtrée par site, session du compte : uniquement des sel
 });
 ep('5 : une lecture refusée (droit) ou en erreur : aucun instantané partiel, l\'erreur est rendue avec le nom de la lecture', async (L) => {
   const l = lignesDepuisExemple(EXEMPLE), tables = tablesDe(l, 'station-a');
-  const r = await L.chargerInstantane(client(tables, [], { erreur: 'carburant_cout_revalorisations' }), 'station-a', { jusquAu: '2026-12-31', fuseau: 'America/Martinique' });
+  const r = await L.chargerInstantane(client(tables, [], { erreur: 'carburant_cout_revalorisations' }), 'station-a', { jusquAu: '2026-12-31', moteur: MOTEUR });
   assert.strictEqual(r.instantane, null); assert.deepStrictEqual(r.erreurs, ['traces']);
+});
+
+ep('6 : heures des quarts : la MÊME source que l\'écran Carburants (bornes larges de fenetreQuartLarge : normal = début, fin_normal = fin, étendu prioritaire) ; horaires absents ou incomplets : aucune heure inventée', (L) => {
+  const H = { quart1: { normal: '05:45', fin_normal: '12:40' }, quart2: { normal: '12:40', fin_normal: '20:00', etendu: '12:30', fin_etendu: '20:15' }, autre: { normal: '01:00' } };
+  assert.deepStrictEqual(L.quartsDepuisHoraires(H, 'America/Martinique', MOTEUR), { 1: { debut: '05:45', fin: '12:40' }, 2: { debut: '12:30', fin: '20:15' } });
+  assert.strictEqual(L.quartsDepuisHoraires(null, 'America/Martinique', MOTEUR), null);
+  assert.strictEqual(L.quartsDepuisHoraires({ quart1: { normal: '05:45' } }, 'America/Martinique', MOTEUR), null, 'sans fin : le moteur ne reconnaît pas le quart, rien n\'est inventé');
+  assert.strictEqual(L.quartsDepuisHoraires(H, null, MOTEUR), null, 'sans fuseau : aucune heure');
+  assert.strictEqual(L.quartsDepuisHoraires(H, 'Pas/Un_Fuseau', MOTEUR), null, 'fuseau inconnu : le moteur ne reconnaît aucun quart, rien n\'est inventé');
+  const l = lignesDepuisExemple(EXEMPLE), o = L.construireInstantane(Object.assign({}, l, { quarts: L.quartsDepuisHoraires(H, l.fuseau, MOTEUR) }));
+  assert.deepStrictEqual(o.quarts, { 1: { debut: '05:45', fin: '12:40' }, 2: { debut: '12:30', fin: '20:15' } });
+  const sans = L.construireInstantane(Object.assign({}, l, { quarts: null }));
+  assert.strictEqual(sans.quarts, undefined, 'horaires absents : pas de quarts, ventes « inconnues », mois « estimé » par la fonction pure');
+  const mixte = L.quartsDepuisHoraires({ quart1: { normal: '05:45', fin_normal: '12:40' }, quart2: { normal: '12:40' } }, 'America/Martinique', MOTEUR);
+  assert.deepStrictEqual(mixte, { 1: { debut: '05:45', fin: '12:40' } }, 'un quart incomplet est ignoré, l\'autre reste');
 });
 
 async function jouer(L) {
@@ -125,6 +143,8 @@ const MUTANTS = [
   ['jaugeage avant livraison aussi pour le GO', "if (j != null && x.carburant === 'gnr') r.jaugeage_avant_l = j;", "if (j != null) r.jaugeage_avant_l = j;", [3]],
   ['traces du lot D non lues', ".from('carburant_cout_revalorisations')", ".from('carburant_tarifs_achat')", [4]],
   ['erreur de lecture avalée', "if (erreurs.length) return { instantane: null, erreurs, tronque };", "if (false) return { instantane: null, erreurs, tronque };", [5]],
+  ['étendu non prioritaire', 'const q = horaires[k], debut = heureCourte(q.etendu || q.normal), fin = heureCourte(q.fin_etendu || q.fin_normal);', 'const q = horaires[k], debut = heureCourte(q.normal), fin = heureCourte(q.fin_normal);', [6]],
+  ['quart non reconnu par le moteur accepté', 'if (!Moteur.fenetreQuartLarge(horaires, k, \'2026-01-15\', fuseau)) return;', '', [6]],
   ['écriture ajoutée', "const STATUTS_VISITE_EXCLUS", "const ecrire = (c) => c.from('x').insert({}); const STATUTS_VISITE_EXCLUS", [4]],
   ['clé de service lue', "const PAGE = 1000,", "const cle = process.env.SUPABASE_SERVICE_ROLE_KEY; const PAGE = 1000,", [4]],
 ];

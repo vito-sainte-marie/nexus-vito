@@ -2,7 +2,7 @@
 // MARGE-COUT-STOCK-DEBUT-MOIS, lot 2 : CHARGEMENT EN MÉMOIRE de l'équivalent de l'instantané, avec la SESSION du compte connecté.
 // LECTURE SEULE : uniquement des SELECT, jamais d'écriture, jamais de rpc, JAMAIS de clé de service (le client reçu est celui de la page).
 // Droits et isolation multisite INCHANGÉS : chaque lecture est filtrée par site ET soumise aux politiques (RLS) du compte. Aucun privilège nouveau.
-// Tables lues : audits_caisse, carburant_releves, carburant_reception_visites, carburant_reception_visite_lignes, carburant_reception_mesures,
+// Tables lues : station_config (horaires, fuseau), audits_caisse, carburant_releves, carburant_reception_visites, carburant_reception_visite_lignes, carburant_reception_mesures,
 // carburant_tarifs_achat, carburant_cout_revalorisations (trace du lot D : lecture_manager_gerant_meme_site), carburant_stock_references(+_lignes), station_config.
 // Deux parties : construireInstantane (PURE : des lignes lues vers l'instantané, même format que l'outil) et chargerInstantane (les lectures).
 // L'instantané construit est validé par le MÊME module que l'outil (nexus-carburant-cout-instantane.js) : l'écran et l'outil ne peuvent pas diverger.
@@ -61,6 +61,21 @@ function construireInstantane(l) {
   return o;
 }
 
+// Heures des quarts : MÊME source que l'écran Carburants (décision de Guardian du 01/01 : une seule source). station_config.horaires : quartN.normal = DÉBUT, quartN.fin_normal = FIN,
+// `etendu` / `fin_etendu` prioritaires quand ils existent : ce sont les bornes LARGES de nexus-carburant-moteur.js (fenetreQuartLarge, qui les convertit en instants avec le fuseau du site).
+// Rien n'est dérivé ici : un quart que fenetreQuartLarge ne reconnaît pas n'a pas d'heures (ses ventes seront « inconnues », le mois « estimé »).
+function quartsDepuisHoraires(horaires, fuseau, Moteur) {
+  if (!horaires || !fuseau || !Moteur || typeof Moteur.fenetreQuartLarge !== 'function') return null;
+  const out = {};
+  Object.keys(horaires).forEach((k) => {
+    const m = /^quart(\d+)$/i.exec(k); if (!m) return;
+    if (!Moteur.fenetreQuartLarge(horaires, k, '2026-01-15', fuseau)) return;
+    const q = horaires[k], debut = heureCourte(q.etendu || q.normal), fin = heureCourte(q.fin_etendu || q.fin_normal);
+    if (debut && fin) out[m[1]] = { debut, fin };
+  });
+  return Object.keys(out).length ? out : null;
+}
+
 // ---------- lectures (session du compte, filtrées par site) ----------
 async function lirePages(construire) {
   const out = [];
@@ -79,9 +94,14 @@ async function lireParLots(ids, lire) {
 }
 // options : { jusquAu: 'AAAA-MM-JJ' (jour de la station, jour en cours EXCLU par l'appelant), fuseau, quarts (facultatif), carburants (facultatif : les trois par défaut) }
 async function chargerInstantane(client, siteId, options) {
-  const { jusquAu, fuseau } = options;
+  const { jusquAu } = options;
   const erreurs = []; let tronque = false;
   const lire = async (nom, p) => { const r = await p; if (r.erreur) erreurs.push(nom); if (r.tronque) tronque = true; return r.data || []; };
+  const config = await client.from('station_config').select('horaires,fuseau_horaire').eq('site', siteId).maybeSingle();
+  if (config.error) erreurs.push('configuration');
+  const fuseau = options.fuseau || (config.data && config.data.fuseau_horaire) || null;
+  if (!fuseau) erreurs.push('fuseau');
+  const quarts = options.quarts || quartsDepuisHoraires(config.data && config.data.horaires, fuseau, options.moteur || global.NexusCarburantMoteur);
   const references = await lire('references', lirePages(() => client.from('carburant_stock_references').select('id,date,heure,statut').eq('site', siteId).order('date', { ascending: true }).order('id', { ascending: true })));
   const referenceLignes = await lire('lignes_references', lirePages(() => client.from('carburant_stock_reference_lignes').select('id,reference_id,carburant,stock_reel,cout_initial_par_litre').eq('site', siteId).order('id', { ascending: true })));
   const visites = await lire('visites', lirePages(() => STATUTS_VISITE_EXCLUS.reduce((q, st) => q.neq('statut', st), client.from('carburant_reception_visites').select('id,date_visite,statut,heure_debut').eq('site', siteId).lte('date_visite', jusquAu)).order('date_visite', { ascending: true }).order('id', { ascending: true })));
@@ -93,13 +113,13 @@ async function chargerInstantane(client, siteId, options) {
   const tarifs = await lire('tarifs', lirePages(() => client.from('carburant_tarifs_achat').select('id,carburant,date_effet,date_fin,source_type,prix_achat_par_litre,created_at').eq('site', siteId).order('date_effet', { ascending: true }).order('id', { ascending: true })));
   const traces = await lire('traces', lirePages(() => client.from('carburant_cout_revalorisations').select('cible_type,tarif_id,ligne_id,source,reference_tarif,created_at').eq('site', siteId).order('created_at', { ascending: true })));
   if (erreurs.length) return { instantane: null, erreurs, tronque };
-  const instantane = construireInstantane({ site: siteId, fuseau, jusquAu, carburants: options.carburants || null, quarts: options.quarts || null, references, referenceLignes, releves, ventes, visites, lignesReception, mesures, tarifs, traces });
+  const instantane = construireInstantane({ site: siteId, fuseau, jusquAu, carburants: options.carburants || null, quarts, references, referenceLignes, releves, ventes, visites, lignesReception, mesures, tarifs, traces });
   const verdict = I.lireInstantane(JSON.stringify(instantane));
   if (!verdict.ok) return { instantane: null, erreurs: ['instantané refusé : ' + verdict.erreurs.slice(0, 3).join(' ; ')], tronque };
   return { instantane: verdict.instantane, erreurs: [], tronque };
 }
 
-const API = { construireInstantane, chargerInstantane, instantDepuisHeureLocale, heureCourte, moisEntre };
+const API = { quartsDepuisHoraires, construireInstantane, chargerInstantane, instantDepuisHeureLocale, heureCourte, moisEntre };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 global.NexusCarburantCoutChargement = API;
 })(typeof window !== 'undefined' ? window : globalThis);

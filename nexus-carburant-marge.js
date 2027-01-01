@@ -499,7 +499,70 @@ function analyserMarge(entrees) {
 }
 
 
-const API = { intervallesDepuisQuarts, arrondirEuros, detailArrondi, libelleEcartArrondi, CAS_ESTIMATION, intervalleDepuisCas, deduirePrixDuMois, Fr, E, ZERO, agreger, variationCarburant, analyser, fenetres, libelleDates, qualifierPeriode, cmpAuxVentes,
+// ---------- 3 bis. CHEMIN DE COÛT EXACT (décision du gérant du 01/01, arbitrage A (ii) de Guardian) ----------
+// AJOUTÉ à côté du noyau, l'ancien chemin (agreger, analyser : coût par litre ENTIER en cent-millièmes) est INCHANGÉ. Le coût du chemin exact vient de la fonction pure
+// coutDesVentesDuMois (fractions exactes) : chaque intervalle porte `coutExact` (Fr, cent-millièmes d'euro, pour TOUT l'intervalle) au lieu d'un coût entier par litre.
+// Précision de calcul seulement : aucune règle métier (méthode, estimation, prix de vente) n'est touchée. Même forme de résultat que agreger / analyser.
+function agregerExact(intervalles) {
+  let V = 0n, R = 0n, K = ZERO, litresCoutEst = 0n, litresPrixEst = 0n, litresSurs = 0n;
+  for (const i of intervalles) {
+    const l = BigInt(i.litres), estimeCout = !!i.coutEstime, estimePrix = !!i.prixEstime;
+    V += l; R += l * BigInt(i.prixVente); K = K.plus(i.coutExact);
+    litresCoutEst += estimeCout ? l : 0n; litresPrixEst += estimePrix ? l : 0n; litresSurs += (estimeCout || estimePrix) ? 0n : l;
+  }
+  const etat = { coutEstime: litresCoutEst > 0n, prixEstime: litresPrixEst > 0n, estimee: litresCoutEst > 0n || litresPrixEst > 0n, litresConfirmes: litresSurs };
+  if (V === 0n) return { V: 0n, R: 0n, K: ZERO, marge: ZERO, P: null, C: null, vide: true, ...etat };
+  return { V, R, K, marge: new Fr(R).moins(K), P: new Fr(R, V), C: K.fois(new Fr(1n, V)), vide: false, ...etat };
+}
+// Le même calcul que analyser (mêmes champs, mêmes identités), sur agregerExact. Écrit à part, jamais en copie du texte du noyau verrouillé.
+function analyserExact(donnees, referenceCtParLitre) {
+  const refCt = BigInt(referenceCtParLitre === undefined ? 14 : referenceCtParLitre) * (BigInt(UNITE) / 100n);
+  const tot = { ref: ZERO, per: ZERO, litPer: 0n, litRef: 0n, varT: ZERO, effets: ZERO, aPart: ZERO, confPer: 0n };
+  const drap = { estPer: false, estRef: false, estVar: false };
+  const parCarburant = {};
+  for (const cle of Object.keys(donnees)) {
+    const r0 = agregerExact(donnees[cle].ref), r1 = agregerExact(donnees[cle].per), v = variationCarburant(r0, r1);
+    parCarburant[cle] = { ref: r0, per: r1, ...v, ecartReference: r1.marge.moins(new Fr(r1.V * refCt)) };
+    tot.ref = tot.ref.plus(r0.marge); tot.per = tot.per.plus(r1.marge); tot.litPer += r1.V; tot.litRef += r0.V; tot.confPer += r1.litresConfirmes;
+    drap.estPer = drap.estPer || r1.estimee; drap.estRef = drap.estRef || r0.estimee; drap.estVar = drap.estVar || v.variationEstimee;
+    tot.varT = tot.varT.plus(v.variation);
+    if (v.effets) tot.effets = tot.effets.plus(v.effets.vente).plus(v.effets.achat).plus(v.effets.volume); else tot.aPart = tot.aPart.plus(v.variation);
+  }
+  if (!tot.effets.plus(tot.aPart).egal(tot.varT)) throw new Error('IDENTITÉ TOTALE ROMPUE (chemin exact)');
+  if (!tot.varT.egal(tot.per.moins(tot.ref))) throw new Error('variation totale différente de M1 - M0 (chemin exact)');
+  return {
+    parCarburant, margeRef: tot.ref, margePer: tot.per, litresPer: tot.litPer, litresRef: tot.litRef, variation: tot.varT, sommeEffets: tot.effets, sommeAPart: tot.aPart,
+    ctParLitre: tot.litPer > 0n ? (tot.per.euros() * 100) / Number(tot.litPer) : null,
+    ecartReference: tot.per.moins(new Fr(tot.litPer * refCt)),
+    etats: { totalEstime: drap.estPer, ctEstime: drap.estPer, ecartReferenceEstime: drap.estPer, referenceEstimee: drap.estRef, variationEstimee: drap.estVar,
+      litresConfirmes: tot.confPer, litresTotal: tot.litPer, couvertureConfirmee: tot.litPer > 0n ? Number(tot.confPer) / Number(tot.litPer) : null },
+  };
+}
+
+// ---------- 6 bis. Coûts par vente, venus de la fonction pure (chemin exact) ----------
+// calcul : la sortie de NexusCarburantCoutInstantane.calculer ; cle : 'go' | 'sp95' | 'gnr'.
+// Rend { parVente: { 'AAAA-MM-JJ#quart': { coutExact (Fr, cent-millièmes d'euro), estime, cas (SEULEMENT les cas déjà connus de CAS_ESTIMATION), causes (toutes les causes, transmises sans être affichées) } },
+//        moisNonCalculables: { 'AAAA-MM': motif }, causesParMois: { 'AAAA-MM': [causes] } }.
+// Un mois « estimé » rend estimées toutes ses ventes. Les causes nouvelles (chaîne interrompue, origine du prix à confirmer, écart de jauge, ventes manquantes) ne sont PAS des cas d'estimation
+// affichables : elles sont transmises dans `causes`, leurs libellés viendront avec la PR d'interface (décision B de Guardian).
+function coutsParVente(calcul, cle) {
+  const out = { parVente: {}, moisNonCalculables: {}, causesParMois: {} };
+  (calcul.lignes || []).filter(l => l.carburant === cle).forEach(l => {
+    const r = l.resultat;
+    if (r.statut !== 'ok') { out.moisNonCalculables[l.mois] = r.motif || 'non_calculable'; return; }
+    const syn = r.synthese; out.causesParMois[l.mois] = syn.causesEstime.slice();
+    r.ventes.forEach(v => {
+      if (!v.exact || !v.exact.cout) return;
+      const ex = v.exact.cout, coutExact = new Fr(BigInt(ex.n), BigInt(ex.d)).fois(E(UNITE));
+      const cas = (v.cas || []).filter(c => CAS_ESTIMATION[c]);
+      const causes = Array.from(new Set(syn.causesEstime.concat(v.cas || [])));
+      out.parVente[v.id] = { coutExact, estime: syn.etat === 'estime' || (v.cas || []).length > 0, cas, causes };
+    });
+  });
+  return out;
+}
+
+const API = { agregerExact, analyserExact, coutsParVente, intervallesDepuisQuarts, arrondirEuros, detailArrondi, libelleEcartArrondi, CAS_ESTIMATION, intervalleDepuisCas, deduirePrixDuMois, Fr, E, ZERO, agreger, variationCarburant, analyser, fenetres, libelleDates, qualifierPeriode, cmpAuxVentes,
   CLES, NOM_CARBURANT, etatCoutLigne, prixVenteDuJour, prixRetrouvesParMois, analyserMarge, joursDe, enUnite, UNITE };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 global.NexusCarburantMarge = API;
