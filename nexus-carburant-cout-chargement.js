@@ -7,6 +7,7 @@
 // Deux parties : construireInstantane (PURE : des lignes lues vers l'instantané, même format que l'outil) et chargerInstantane (les lectures).
 // L'instantané construit est validé par le MÊME module que l'outil (nexus-carburant-cout-instantane.js) : l'écran et l'outil ne peuvent pas diverger.
 (function (global) {
+const CC = (typeof module !== 'undefined' && module.exports && typeof require === 'function') ? require('./nexus-carburant-cout-couches.js') : global.NexusCarburantCoutCouches;   // fractions exactes (comparaison de stocks sans tolérance)
 const I = (typeof module !== 'undefined' && module.exports && typeof require === 'function') ? require('./nexus-carburant-cout-instantane.js') : global.NexusCarburantCoutInstantane;
 const STATUTS_VISITE_EXCLUS = ['en_cours', 'annulee_doublon'];
 const PAGE = 1000, MAX_PAGES = 60, LOT_IDS = 100;
@@ -23,6 +24,33 @@ function instantDepuisHeureLocale(date, heure, fuseau) {
   return new Date(t).toISOString().replace('.000Z', 'Z');
 }
 const moisDe = (d) => d.slice(0, 7);
+// jour local (AAAA-MM-JJ) d'un instant ISO, avec la règle du fuseau à cet instant ; null si l'instant est illisible
+function jourLocalDe(iso, fuseau) {
+  const t = Date.parse(iso); if (!iso || Number.isNaN(t) || !fuseau) return null;
+  const p = new Intl.DateTimeFormat('en-CA', { timeZone: fuseau, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(t)), g = (k) => p.find((x) => x.type === k).value;
+  return g('year') + '-' + g('month') + '-' + g('day');
+}
+// niveau d'un relevé pour un carburant, en fraction exacte : GO = les DEUX cuves (jamais une somme partielle), absent : null
+function niveauReleve(r, c) {
+  const v = c === 'go' ? (r.stock_reel_go_cuve1 != null && r.stock_reel_go_cuve2 != null ? CC.fr(r.stock_reel_go_cuve1).plus(CC.fr(r.stock_reel_go_cuve2)) : null) : (r[c === 'sp95' ? 'stock_reel_sp95' : 'stock_reel_gnr'] != null ? CC.fr(r[c === 'sp95' ? 'stock_reel_sp95' : 'stock_reel_gnr']) : null);
+  return v;
+}
+// HEURE DE MESURE DU POINT ZÉRO, sans rien inventer, dans cet ordre :
+//  1. la colonne `heure` de la référence (heure locale, avec sa date et le fuseau) ;
+//  2. sinon `mesure_le` du RELEVÉ DU MÊME JOUR dont les stocks sont ÉGAUX (égalité exacte, tolérance nulle) aux lignes de la référence, pour CHAQUE carburant de la référence (GO : les deux cuves) ;
+//     s'il y en a PLUSIEURS, ou si un stock diffère, ou si ce relevé n'a pas de mesure_le : on n'en choisit pas un, on passe au 3 ;
+//  3. sinon `created_at` de la référence, s'il tombe le même jour local que sa date ;
+//  4. sinon l'heure reste INCONNUE (pas de mesure_le).
+function heureDuPointZero(ref, lignesRef, releves, fuseau) {
+  if (ref.heure) return instantDepuisHeureLocale(ref.date, ref.heure, fuseau);
+  const lignes = (lignesRef || []).filter((x) => ['go', 'sp95', 'gnr'].indexOf(x.carburant) >= 0 && x.stock_reel != null);
+  if (lignes.length) {
+    const egaux = (releves || []).filter((r) => r.date === ref.date && lignes.every((x) => { const n = niveauReleve(r, x.carburant); return n !== null && n.egal(CC.fr(x.stock_reel)); }));
+    if (egaux.length === 1 && egaux[0].mesure_le && !Number.isNaN(Date.parse(egaux[0].mesure_le))) return new Date(Date.parse(egaux[0].mesure_le)).toISOString().replace('.000Z', 'Z');
+  }
+  if (ref.created_at && jourLocalDe(ref.created_at, fuseau) === ref.date) return new Date(Date.parse(ref.created_at)).toISOString().replace('.000Z', 'Z');
+  return null;
+}
 function moisEntre(debut, fin) { const o = []; let [a, m] = debut.split('-').map(Number); const [fa, fm] = fin.split('-').map(Number); while (a < fa || (a === fa && m <= fm)) { o.push(a + '-' + String(m).padStart(2, '0')); m++; if (m > 12) { m = 1; a++; } } return o; }
 
 // lignes : { site, fuseau, jusquAu, quarts, references: [{id,date,heure,created_at,statut?}], referenceLignes: [{reference_id,carburant,stock_reel,cout_initial_par_litre}],
@@ -37,8 +65,8 @@ function construireInstantane(l) {
   if (candidates.length) {
     const r = candidates[0], lignes = {};
     (lignesParRef[r.id] || []).forEach((x) => { if (x.cout_initial_par_litre != null && ['go', 'sp95', 'gnr'].indexOf(x.carburant) >= 0) lignes[x.carburant] = { litres: Number(x.stock_reel), cout: Number(x.cout_initial_par_litre) }; });
-    // heure de la mesure : la colonne heure (locale) avec sa date, sinon created_at s'il tombe le même jour local ; sinon inconnue (jamais inventée)
-    let mesure = r.heure ? instantDepuisHeureLocale(r.date, r.heure, l.fuseau) : null;
+    // heure de la mesure : voir heureDuPointZero (heure de la référence, relevé identique du même jour, created_at du même jour local, sinon inconnue : jamais inventée)
+    const mesure = heureDuPointZero(r, lignesParRef[r.id], l.releves, l.fuseau);
     pointZero = { date: r.date, lignes };
     if (mesure) pointZero.mesure_le = mesure;
   }
@@ -115,7 +143,7 @@ async function chargerInstantane(client, siteId, options) {
   const fuseau = options.fuseau || (config.data && config.data.fuseau_horaire) || null;
   if (!fuseau) erreurs.push('fuseau');
   const quarts = options.quarts || quartsDepuisHoraires(config.data && config.data.horaires, fuseau, options.moteur || global.NexusCarburantMoteur);
-  const references = await lire('references', lirePages(() => client.from('carburant_stock_references').select('id,date,heure,statut').eq('site', siteId).order('date', { ascending: true }).order('id', { ascending: true })));
+  const references = await lire('references', lirePages(() => client.from('carburant_stock_references').select('id,date,heure,statut,created_at').eq('site', siteId).order('date', { ascending: true }).order('id', { ascending: true })));
   const referenceLignes = await lire('lignes_references', lirePages(() => client.from('carburant_stock_reference_lignes').select('id,reference_id,carburant,stock_reel,cout_initial_par_litre').eq('site', siteId).order('id', { ascending: true })));
   const visites = await lire('visites', lirePages(() => STATUTS_VISITE_EXCLUS.reduce((q, st) => q.neq('statut', st), client.from('carburant_reception_visites').select('id,date_visite,statut,heure_debut').eq('site', siteId).lte('date_visite', jusquAu)).order('date_visite', { ascending: true }).order('id', { ascending: true })));
   const ids = visites.map((v) => v.id);
@@ -135,7 +163,7 @@ async function chargerInstantane(client, siteId, options) {
   return { instantane: verdict.instantane, erreurs: [], tronque };
 }
 
-const API = { lectureAutorisee, ROLES_LECTURE, quartsDepuisHoraires, construireInstantane, chargerInstantane, instantDepuisHeureLocale, heureCourte, moisEntre };
+const API = { heureDuPointZero, jourLocalDe, lectureAutorisee, ROLES_LECTURE, quartsDepuisHoraires, construireInstantane, chargerInstantane, instantDepuisHeureLocale, heureCourte, moisEntre };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 global.NexusCarburantCoutChargement = API;
 })(typeof window !== 'undefined' ? window : globalThis);

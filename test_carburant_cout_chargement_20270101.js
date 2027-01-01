@@ -52,6 +52,7 @@ function client(tables, journal, plus) {
           if (absentes.length) return Promise.resolve({ data: null, error: { code: '42703', message: 'colonne absente : ' + absentes.join(',') } }).then(ok, ko);
           let l = (tables[nom] || []).filter((r) => etat.filtres.every((f) => f(r)));
           if (q._r) l = l.slice(q._r[0], q._r[1] + 1);
+          if (q._cols && q._cols !== '*') { const cols = String(q._cols).split(',').map((c) => c.trim()); l = l.map((r) => { const o = {}; cols.forEach((c) => { o[c] = r[c]; }); return o; }); }   // comme PostgREST : seules les colonnes demandées reviennent
           return Promise.resolve({ data: l, error: null }).then(ok, ko);
         },
       };
@@ -171,6 +172,36 @@ ep('9 : à l\'inverse, un gérant ou un manager du site lu dont les ventes sont 
   assert.strictEqual(L.lectureAutorisee({ role: 'gerant', site_id: 'station-a' }, 'station-a'), true, 'consultation_externe absent : site du compte');
 });
 
+ep('10 : heure du point zéro SANS colonne heure : relevé du même jour aux stocks ÉGAUX (exact), sinon created_at du même jour local, sinon inconnue ; jamais un choix entre plusieurs relevés', async (L) => {
+  const base = lignesDepuisExemple(EXEMPLE), D = '2026-11-01', dep = base.referenceLignes.find((x) => x.carburant === 'go').stock_reel, gnr = base.referenceLignes.find((x) => x.carburant === 'gnr').stock_reel;
+  const releve = (o) => Object.assign({ date: D, mesure_le: D + 'T09:00:00Z', created_at: D + 'T09:05:00Z', stock_reel_go_cuve1: dep - 100, stock_reel_go_cuve2: 100, stock_reel_sp95: 7, stock_reel_gnr: gnr }, o || {});
+  const mesure = (ref, releves) => { const l = copie(base); l.references = [Object.assign({ id: 'ref1', date: D, statut: 'valide', heure: null, created_at: null }, ref || {})]; l.releves = releves || []; return L.construireInstantane(l).pointZero.mesure_le; };
+  assert.strictEqual(mesure({ heure: '05:00:00' }, [releve({ mesure_le: D + 'T10:30:00Z' })]), D + 'T09:00:00Z', 'la colonne heure de la référence passe avant tout');
+  assert.strictEqual(mesure({}, [releve({ mesure_le: D + 'T09:20:00Z' })]), D + 'T09:20:00Z', 'référence sans heure, relevé identique (GO = les deux cuves, exact) : l\'heure du relevé est reprise');
+  assert.strictEqual(mesure({}, [releve({ stock_reel_gnr: gnr + 1 })]), undefined, 'relevé aux stocks différents (même d\'un seul litre, pour un seul carburant) : ignoré');
+  assert.strictEqual(mesure({}, [releve({ stock_reel_go_cuve1: dep - 99 })]), undefined, 'GO : la somme des deux cuves doit être égale, exactement');
+  assert.strictEqual(mesure({}, [releve({ stock_reel_go_cuve2: null })]), undefined, 'GO : une cuve seule n\'est jamais une somme partielle');
+  assert.strictEqual(mesure({}, [releve({ date: '2026-11-02' })]), undefined, 'relevé d\'un AUTRE jour : ignoré, même aux stocks égaux');
+  assert.strictEqual(mesure({}, [releve({ mesure_le: D + 'T09:20:00Z' }), releve({ mesure_le: D + 'T11:00:00Z' })]), undefined, 'plusieurs relevés identiques : ambigu, on n\'en choisit pas un');
+  assert.strictEqual(mesure({}, [releve({ mesure_le: null })]), undefined, 'relevé identique sans mesure_le : pas d\'heure à reprendre');
+  assert.strictEqual(mesure({}, [releve({ stock_reel_gnr: gnr + 1, mesure_le: D + 'T09:20:00Z' }), releve({ mesure_le: D + 'T11:00:00Z' })]), D + 'T11:00:00Z', 'deux relevés dont UN SEUL est identique : celui-là');
+  // created_at de la référence : le même JOUR LOCAL (fuseau), pas le même jour UTC
+  assert.strictEqual(mesure({ created_at: D + 'T12:30:00Z' }), D + 'T12:30:00Z', 'created_at du même jour local');
+  assert.strictEqual(mesure({ created_at: '2026-11-02T02:00:00Z' }), '2026-11-02T02:00:00Z', 'le 02/11 à 02:00 UTC est le 01/11 à 22:00 à la Martinique : même jour local');
+  assert.strictEqual(mesure({ created_at: '2026-11-02T12:00:00Z' }), undefined, 'created_at d\'un autre jour : ignoré');
+  assert.strictEqual(mesure({ created_at: '2026-11-01T02:00:00Z' }), undefined, 'le 01/11 à 02:00 UTC est le 31/10 au soir à la Martinique : autre jour local');
+  assert.strictEqual(mesure({ created_at: D + 'T12:30:00Z' }, [releve({ mesure_le: D + 'T09:20:00Z' })]), D + 'T09:20:00Z', 'le relevé identique passe avant created_at');
+  assert.strictEqual(mesure({ created_at: D + 'T12:30:00Z' }, [releve({ stock_reel_gnr: gnr + 1 })]), D + 'T12:30:00Z', 'relevé différent ignoré : created_at du même jour');
+  assert.strictEqual(mesure({}, []), undefined, 'aucune heure : inconnue, jamais inventée');
+  assert.ok(L.construireInstantane(Object.assign(copie(base), { references: [{ id: 'ref1', date: D, statut: 'valide', heure: null, created_at: null }], releves: [] })).pointZero, 'le point zéro existe, seule son heure est inconnue');
+  return (async () => {
+    // par le chargeur : created_at est bien DEMANDÉ dans la requête des références (le client ne rend que les colonnes demandées)
+    const l = copie(base); l.references = [{ id: 'ref1', date: D, statut: 'valide', heure: null, created_at: D + 'T12:30:00Z' }]; l.releves = [];
+    const r = await L.chargerInstantane(client(tablesDe(l, 'station-a'), []), 'station-a', { jusquAu: '2026-12-31', moteur: MOTEUR, compte: GERANT_A });
+    assert.deepStrictEqual(r.erreurs, []); assert.strictEqual(r.instantane.pointZero.mesure_le, D + 'T12:30:00Z', 'created_at lu dans la requête des références');
+  })();
+});
+
 async function jouer(L) {
   const echecs = [];
   for (const [nom, f] of EPREUVES) { try { await f(L); } catch (e) { echecs.push([nom, e]); } }
@@ -180,7 +211,7 @@ const MUTANTS = [
   ['une lecture sans filtre de site', ".from('carburant_cout_revalorisations').select('cible_type,tarif_id,ligne_id,source,reference_tarif,cree_le').eq('site', siteId)", ".from('carburant_cout_revalorisations').select('cible_type,tarif_id,ligne_id,source,reference_tarif,cree_le')", [4]],
   ['les ventes d\'un autre site lues', ".select('date,quart,litrage_gazole,litrage_sp95,litrage_gnr').eq('site', siteId)", ".select('date,quart,litrage_gazole,litrage_sp95,litrage_gnr')", [4]],
   ['visite en cours comptée comme livraison', "if (!v || STATUTS_VISITE_EXCLUS.indexOf(v.statut) >= 0) return;", "if (!v) return;", [3]],
-  ['heure locale lue comme un instant UTC', "let mesure = r.heure ? instantDepuisHeureLocale(r.date, r.heure, l.fuseau) : null;", "let mesure = r.heure ? r.date + 'T' + heureCourte(r.heure) + ':00Z' : null;", [1]],
+  ['heure locale lue comme un instant UTC', "if (ref.heure) return instantDepuisHeureLocale(ref.date, ref.heure, fuseau);", "if (ref.heure) return ref.date + 'T' + heureCourte(ref.heure) + ':00Z';", [1]],
   ['décalage fixe au lieu de la règle du fuseau', "let t = voulu; for (let k = 0; k < 2; k++) t += voulu - local(t);", "let t = voulu + 4 * 3600000;", [2]],
   ['jaugeage avant livraison aussi pour le GO', "if (j != null && x.carburant === 'gnr') r.jaugeage_avant_l = j;", "if (j != null) r.jaugeage_avant_l = j;", [3]],
   ['traces du lot D non lues', ".from('carburant_cout_revalorisations')", ".from('carburant_tarifs_achat')", [4]],
@@ -196,6 +227,15 @@ const MUTANTS = [
   ['un manager refusé à tort', "const ROLES_LECTURE = ['gerant', 'manager'];", "const ROLES_LECTURE = ['gerant'];", [9]],
   ['tout le monde refusé', "if (!lectureAutorisee(options.compte, siteId)) return", "if (!lectureAutorisee(options.compte, siteId) || true) return", [4, 9]],
   ['des ventes vides prises pour un refus', "if (erreurs.length) return { instantane: null, erreurs, tronque };", "if (erreurs.length || !ventes.length) return { instantane: null, erreurs: ['lecture_non_autorisee'], tronque };", [9]],
+  ['la reprise de l\'heure du relevé identique disparaît', "if (egaux.length === 1 && egaux[0].mesure_le &&", "if (false && egaux[0].mesure_le &&", [10]],
+  ['relevé aux stocks différents accepté (tolérance de 5 L)', "n.egal(CC.fr(x.stock_reel))", "Math.abs(n.nombre() - Number(x.stock_reel)) < 5", [10]],
+  ['relevé d\'un autre jour accepté', "releves || []).filter((r) => r.date === ref.date && lignes.every(", "releves || []).filter((r) => lignes.every(", [10]],
+  ['plusieurs relevés identiques : le premier est choisi', "egaux.length === 1 && egaux[0].mesure_le", "egaux.length >= 1 && egaux[0].mesure_le", [10]],
+  ['created_at repris sans regarder le jour local', "ref.created_at && jourLocalDe(ref.created_at, fuseau) === ref.date", "ref.created_at", [10]],
+  ['jour de created_at pris en UTC', "jourLocalDe(ref.created_at, fuseau) === ref.date", "ref.created_at.slice(0, 10) === ref.date", [10]],
+  ['created_at passe avant le relevé identique', "  if (ref.heure) return instantDepuisHeureLocale(ref.date, ref.heure, fuseau);\n", "  if (ref.heure) return instantDepuisHeureLocale(ref.date, ref.heure, fuseau);\n  if (ref.created_at && jourLocalDe(ref.created_at, fuseau) === ref.date) return new Date(Date.parse(ref.created_at)).toISOString().replace('.000Z', 'Z');\n", [10]],
+  ['GO : une cuve seule comptée comme le niveau', "c === 'go' ? (r.stock_reel_go_cuve1 != null && r.stock_reel_go_cuve2 != null ? CC.fr(r.stock_reel_go_cuve1).plus(CC.fr(r.stock_reel_go_cuve2)) : null)", "c === 'go' ? (r.stock_reel_go_cuve1 != null ? CC.fr(r.stock_reel_go_cuve1) : null)", [10]],
+  ['created_at non demandé dans la requête des références', "select('id,date,heure,statut,created_at')", "select('id,date,heure,statut')", [10]],
   ['écriture ajoutée', "const STATUTS_VISITE_EXCLUS", "const ecrire = (c) => c.from('x').insert({}); const STATUTS_VISITE_EXCLUS", [4]],
   ['clé de service lue', "const PAGE = 1000,", "const cle = process.env.SUPABASE_SERVICE_ROLE_KEY; const PAGE = 1000,", [4]],
 ];

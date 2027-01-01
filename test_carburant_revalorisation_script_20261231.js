@@ -49,7 +49,7 @@ function monde() {
   return {
     audits_caisse: moisComplets().concat([{ site: AUTRE, date: '2026-11-02', quart: '1', litrage_gazole: 5, litrage_sp95: 5, litrage_gnr: 5, vente_piste: 0 }]),
     carburant_tarifs_achat: tarifs, carburant_reception_visites: visites, carburant_reception_visite_lignes: lignes, carburant_reception_mesures: [],
-    carburant_stock_references: [{ id: 'r1', site: SITE, date: '2026-11-01', heure: '05:00', statut: 'valide' }, { id: 'r2', site: AUTRE, date: '2026-11-01', heure: '06:00', statut: 'valide' }],
+    carburant_stock_references: [{ id: 'r1', site: SITE, date: '2026-11-01', heure: '05:00', statut: 'valide', created_at: '2026-11-01T09:10:00Z' }, { id: 'r2', site: AUTRE, date: '2026-11-01', heure: '06:00', statut: 'valide', created_at: '2026-11-01T10:10:00Z' }],
     // LOT 2 : le rapport lit l'instantané du coût des ventes (premier entré, premier sorti pour le GO et le SP95). Le point zéro du GO et du SP95 est COÛTÉ, à un niveau tel que le stock d'avant la livraison du 30/11 est
     // épuisé en novembre et que celle-ci est vendue en décembre (sa revalorisation déplace donc la marge de décembre) ; celui du GNR ne l'est pas (le script le pose, épreuves 4 et 10).
     carburant_stock_reference_lignes: FUELS.map((f) => ({ id: 's-' + f, reference_id: 'r1', site: SITE, carburant: f, stock_reel: STOCK0[f], cout_initial_par_litre: f === 'gnr' ? null : COUT0[f], cout_initial_date: null, cout_initial_reference_piece: null }))
