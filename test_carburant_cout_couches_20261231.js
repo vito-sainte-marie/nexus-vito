@@ -32,7 +32,7 @@ function goNovembre(M, plus) {
     grainePointZero: { date: '2026-11-01', litres: 10000, cout: 1.0 },
     livraisons: [{ date: '2026-11-05', litres: 10000, cout: 1.1, ligneId: 'n1' }, { date: '2026-11-12', litres: 10000, cout: 1.1, ligneId: 'n2' }],
     ventes: rangees('2026-11', 2, 30, { '2026-11-03': 4000, '2026-11-08': 7000, '2026-11-20': 11000 }),
-    joursAttendus: jours('2026-11', 1, 30), tarifDuMois: { prix: 1.1, sourceType: 'facture_fournisseur' },
+    joursAttendus: jours('2026-11', 1, 30), tarifDuMois: { prix: 1.1, sourceType: 'facture_fournisseur', traceSource: 'lettre_fournisseur' },
   }, plus || {}));
 }
 function goDecembre(M, nov, plus) {
@@ -42,7 +42,7 @@ function goDecembre(M, nov, plus) {
     releveDu1er: { litres: 8000, date: '2026-12-01', dateMesure: '2026-12-01' },
     livraisons: [{ date: '2026-12-03', litres: 15000, cout: 1.2, ligneId: 'd1' }],
     ventes: rangees('2026-12', 1, 31, { '2026-12-02': 3000, '2026-12-10': 14000 }, { '2026-12-01': 'avant' }),
-    joursAttendus: jours('2026-12', 1, 31), tarifDuMois: { prix: 1.2, sourceType: 'facture_fournisseur' },
+    joursAttendus: jours('2026-12', 1, 31), tarifDuMois: { prix: 1.2, sourceType: 'facture_fournisseur', traceSource: 'lettre_fournisseur' },
   }, plus || {}));
 }
 // Décembre à l'échelle de la fiche 3.11 : stock du 1er en deux couches, une livraison, une seule vente de 17 000 L
@@ -53,7 +53,7 @@ function decembre311(M, plus) {
     carburant: 'go', mois: '2026-12', methode: M.METHODES_COUT_CARBURANT.go, couchesAttendues: att,
     releveDu1er: { litres: 8000, date: '2026-12-01', dateMesure: '2026-12-01' },
     livraisons: [{ date: '2026-12-03', litres: 15000, cout: liv }],
-    ventes: [{ id: 'v', date: '2026-12-10', quart: '1', litres: 17000, position: 'apres' }], tarifDuMois: { prix: liv, sourceType: 'facture_fournisseur' },
+    ventes: [{ id: 'v', date: '2026-12-10', quart: '1', litres: 17000, position: 'apres' }], tarifDuMois: { prix: liv, sourceType: 'facture_fournisseur', traceSource: 'lettre_fournisseur' },
   }, plus || {});
   delete o.baisse;
   return M.coutDesVentesDuMois(o);
@@ -173,7 +173,7 @@ ep('10 : ventes supérieures au stock : litres sans couche écartés, motif écr
   assert.strictEqual(g.motif, 'ventes_superieures_au_stock');
 });
 ep('11 : livraison sans coût : libellé exact, coût du stock avant livraison, cause « prix d\'achat manquant »', (M) => {
-  const r = decembre311(M, { couchesAttendues: [C(8000, 1.1)], livraisons: [{ date: '2026-12-03', litres: 15000, cout: null }], tarifDuMois: { prix: 1.2, sourceType: 'facture_fournisseur' } });
+  const r = decembre311(M, { couchesAttendues: [C(8000, 1.1)], livraisons: [{ date: '2026-12-03', litres: 15000, cout: null }], tarifDuMois: { prix: 1.2, sourceType: 'facture_fournisseur', traceSource: 'lettre_fournisseur' } });
   assert.strictEqual(r.statut, 'ok'); assert.strictEqual(r.synthese.coutCalcule, 18700);
   assert.strictEqual(r.synthese.etat, 'estime'); assert.ok(r.synthese.causesEstime.indexOf('prix_achat_manquant') >= 0);
   assert.strictEqual(M.LIBELLE_PRIX_ACHAT_MANQUANT, 'Prix d\'achat manquant. Calcul estimé à partir du coût du stock avant livraison.');
@@ -201,7 +201,7 @@ ep('13 : relevé pris APRÈS l\'ouverture (3.10) : seules les ventes postérieur
   assert.deepStrictEqual(cl.ventes.map((v) => v.position), ['avant', 'en_cours', 'avant', 'apres'], 'mesure à 10 h 00 locale : le quart 1 est clos, le quart 2 est en cours');
   const ventes = [{ id: 'q1', date: '2026-12-01', quart: '1', litres: 600, position: 'avant' }, { id: 'a', date: '2026-12-10', quart: '1', litres: 16400, position: 'apres' }];
   const r = M.coutDesVentesDuMois({ carburant: 'go', mois: '2026-12', methode: 'premier_entre_premier_sorti', couchesAttendues: [C(8000, 1.1)], releveDu1er: { litres: 7400, date: '2026-12-01', dateMesure: '2026-12-01' },
-    livraisons: [{ date: '2026-12-03', litres: 15000, cout: 1.2 }], ventes, tarifDuMois: { prix: 1.2, sourceType: 'facture_fournisseur' } });
+    livraisons: [{ date: '2026-12-03', litres: 15000, cout: 1.2 }], ventes, tarifDuMois: { prix: 1.2, sourceType: 'facture_fournisseur', traceSource: 'lettre_fournisseur' } });
   assert.strictEqual(r.synthese.effetEcart.ecartL, 0, 'niveau mesuré 7 400 - niveau attendu (8 000 - 600) = 0');
   assert.strictEqual(r.synthese.coutCalcule, 19600);
   assert.strictEqual(r.synthese.effetEcart.effetNonNul, false); assert.strictEqual(r.synthese.etat, 'calcule');
@@ -217,7 +217,7 @@ ep('14 : quart en cours ou heures absentes : écart en intervalle, jamais un chi
   assert.strictEqual(b.ventes[0].position, 'inconnue', 'sans heure de mesure : inconnu');
   assert.throws(() => M.classerVentes([], { mesureLe: '2026-12-01T11:00:00Z', dateReleve: '2026-12-01' }), /fuseau/);
   const r = M.coutDesVentesDuMois({ carburant: 'go', mois: '2026-12', methode: 'premier_entre_premier_sorti', couchesAttendues: [C(8000, 1.1)], releveDu1er: { litres: 7800, date: '2026-12-01', dateMesure: '2026-12-01' },
-    livraisons: [{ date: '2026-12-03', litres: 15000, cout: 1.2 }], ventes: [{ id: 'q1', date: '2026-12-01', quart: '1', litres: 600, position: cl.ventes[0].position }, { id: 'a', date: '2026-12-10', quart: '1', litres: 16400, position: 'apres' }], tarifDuMois: { prix: 1.2, sourceType: 'facture_fournisseur' } });
+    livraisons: [{ date: '2026-12-03', litres: 15000, cout: 1.2 }], ventes: [{ id: 'q1', date: '2026-12-01', quart: '1', litres: 600, position: cl.ventes[0].position }, { id: 'a', date: '2026-12-10', quart: '1', litres: 16400, position: 'apres' }], tarifDuMois: { prix: 1.2, sourceType: 'facture_fournisseur', traceSource: 'lettre_fournisseur' } });
   const e = r.synthese.effetEcart;
   assert.strictEqual(e.intervalle, true); assert.deepStrictEqual(e.ecartL, { min: -200, max: 400 });
   assert.deepStrictEqual(e.ecartPct, { min: -2.5, max: 5.41 });
@@ -288,7 +288,7 @@ ep('20 : écart qui persiste deux mois : « Solde à expliquer » +300 L (pas 60
   assert.deepStrictEqual(d.couchesFin.map((c) => [M.fr(c.litres).nombre(), M.fr(c.cout).nombre()]), [[6000, 1.2]], 'l\'excédent n\'est affecté à aucune couche');
   const janvier = (att, enr, hist, releve, plus) => M.coutDesVentesDuMois(Object.assign({ carburant: 'go', mois: '2027-01', methode: 'premier_entre_premier_sorti', couchesAttendues: att, couchesEnregistrees: enr, historiqueSoldes: hist,
     releveDu1er: { litres: releve, date: '2027-01-01', dateMesure: '2027-01-01' }, livraisons: [{ date: '2027-01-05', litres: 10000, cout: 1.3 }],
-    ventes: [{ id: 'j', date: '2027-01-10', quart: '1', litres: 12000, position: 'apres' }], tarifDuMois: { prix: 1.3, sourceType: 'facture_fournisseur' } }, plus || {}));
+    ventes: [{ id: 'j', date: '2027-01-10', quart: '1', litres: 12000, position: 'apres' }], tarifDuMois: { prix: 1.3, sourceType: 'facture_fournisseur', traceSource: 'lettre_fournisseur' } }, plus || {}));
   const j = janvier(d.couchesFin, d.couchesFinEnregistrees, d.synthese.soldeAExpliquer.historique, 6300);
   assert.strictEqual(j.synthese.soldeAExpliquer.litres, 300, 'le solde reste 300 L, pas 600 L'); assert.strictEqual(j.synthese.soldeAExpliquer.ecartNouveauL, 0);
   assert.deepStrictEqual(j.synthese.soldeAExpliquer.historique, [{ mois: '2026-12', litres: 300 }, { mois: '2027-01', litres: 300 }]);
@@ -316,9 +316,9 @@ ep('21 : source du tarif : lettre (même sur « facture_fournisseur » par défa
   assert.deepStrictEqual(s({ sourceType: 'facture_fournisseur', traceSource: 'lettre_fournisseur' }), { code: 'gros_maximal_lettre', libelle: GM });
   assert.strictEqual(s({ sourceType: 'saisie_manager', traceSource: 'lettre_fournisseur' }).code, 'gros_maximal_lettre');
   assert.strictEqual(s({ sourceType: 'facture_fournisseur', traceSource: 'correction_tarif', referenceTarif: 'ARRETE-FICTIF-02' }).code, 'gros_maximal_lettre');
-  assert.strictEqual(s({ sourceType: 'facture_fournisseur', traceSource: 'correction_tarif', referenceTarif: '  ' }).code, 'facture_fournisseur', 'correction sans référence : rien n\'établit la lettre');
+  assert.strictEqual(s({ sourceType: 'facture_fournisseur', traceSource: 'correction_tarif', referenceTarif: '  ' }).code, 'origine_a_confirmer', 'correction sans référence : rien n\'établit la pièce');
   assert.deepStrictEqual(s({ sourceType: 'bareme' }), { code: 'gros_maximal_bareme', libelle: GM });
-  assert.deepStrictEqual(s({ sourceType: 'facture_fournisseur' }), { code: 'facture_fournisseur', libelle: 'Facture fournisseur' });
+  assert.deepStrictEqual(s({ sourceType: 'facture_fournisseur' }), { code: 'origine_a_confirmer', libelle: 'Origine du prix à confirmer' }, 'un tarif « facture » par défaut, sans trace, n\'est jamais « Facture fournisseur »');
   assert.deepStrictEqual(s({ sourceType: 'saisie_manager' }), { code: 'saisie_non_etablie', libelle: 'Saisie manager : source non établie' });
   assert.notStrictEqual(s({ sourceType: 'saisie_manager' }).libelle, GM);
   for (const t of [{ sourceType: 'autre' }, { sourceType: 'bareme', traceSource: 'retour' }, { sourceType: 'facture_fournisseur', traceSource: 'non_precise' }, { sourceType: 'inconnu' }, {}, null]) assert.strictEqual(s(t).code, 'non_etablie');
@@ -346,7 +346,7 @@ ep('22 : aucune affectation de l\'écart : l\'excédent ne change ni les couches
   assert.strictEqual(dec(M, 7700).synthese.effetEcart.ecartPct, -3.75); assert.strictEqual(dec(M, 7700).synthese.effetEcart.jaugeageAVerifier, true, 'un manque de 3,75 % est au-delà de 3 %');
 });
 ep('23 : mois de démarrage : la graine datée du point zéro tient lieu de stock du 1er ; aucun relevé exigé ; ventes antérieures hors calcul ; quart du point zéro écarté', (M) => {
-  const base = { carburant: 'go', mois: '2026-11', methode: 'premier_entre_premier_sorti', grainePointZero: { date: '2026-11-15', litres: 10000, cout: 1.0 }, livraisons: [], tarifDuMois: { prix: 1.0, sourceType: 'facture_fournisseur' } };
+  const base = { carburant: 'go', mois: '2026-11', methode: 'premier_entre_premier_sorti', grainePointZero: { date: '2026-11-15', litres: 10000, cout: 1.0 }, livraisons: [], tarifDuMois: { prix: 1.0, sourceType: 'facture_fournisseur', traceSource: 'lettre_fournisseur' } };
   const ventes = [{ id: 'a', date: '2026-11-10', quart: '1', litres: 500, position: 'avant' }, { id: 'b', date: '2026-11-15', quart: '1', litres: 200, position: 'avant' },
     { id: 'c', date: '2026-11-15', quart: '2', litres: 300, position: 'inconnue' }, { id: 'd', date: '2026-11-16', quart: '1', litres: 1000, position: 'apres' }];
   const r = M.coutDesVentesDuMois(Object.assign({}, base, { ventes, joursAttendus: ['2026-11-10', '2026-11-15', '2026-11-16'] }));
@@ -384,16 +384,16 @@ ep('24 : synthèse en trois composantes séparées : identité exacte, signe de 
 });
 ep('25 : effet tarif au tarif du mois de la vente : nul quand le stock est acheté au tarif ; positif sur la marge quand il est moins cher ; négatif quand il est plus cher ; mois sans tarif : non disponible', (M) => {
   const base = { carburant: 'go', mois: '2026-12', methode: 'premier_entre_premier_sorti', couchesAttendues: [C(8000, 1.2)], releveDu1er: { litres: 8000, date: '2026-12-01', dateMesure: '2026-12-01' }, livraisons: [], ventes: [{ id: 'v', date: '2026-12-10', quart: '1', litres: 5000, position: 'apres' }] };
-  const egal = M.coutDesVentesDuMois(Object.assign({}, base, { tarifDuMois: { prix: 1.2, sourceType: 'facture_fournisseur' } })).synthese.effetTarif;
+  const egal = M.coutDesVentesDuMois(Object.assign({}, base, { tarifDuMois: { prix: 1.2, sourceType: 'facture_fournisseur', traceSource: 'lettre_fournisseur' } })).synthese.effetTarif;
   assert.strictEqual(egal.coutEur, 0); assert.strictEqual(egal.margeEur === 0, true);
-  const moins = M.coutDesVentesDuMois(Object.assign({}, base, { tarifDuMois: { prix: 1.3, sourceType: 'facture_fournisseur' } })).synthese.effetTarif;
+  const moins = M.coutDesVentesDuMois(Object.assign({}, base, { tarifDuMois: { prix: 1.3, sourceType: 'facture_fournisseur', traceSource: 'lettre_fournisseur' } })).synthese.effetTarif;
   assert.strictEqual(moins.coutEur, -500); assert.strictEqual(moins.margeEur, 500);
-  const plus = M.coutDesVentesDuMois(Object.assign({}, base, { tarifDuMois: { prix: 1.0, sourceType: 'facture_fournisseur' } })).synthese.effetTarif;
+  const plus = M.coutDesVentesDuMois(Object.assign({}, base, { tarifDuMois: { prix: 1.0, sourceType: 'facture_fournisseur', traceSource: 'lettre_fournisseur' } })).synthese.effetTarif;
   assert.strictEqual(plus.coutEur, 1000); assert.strictEqual(plus.margeEur, -1000);
   const sans = M.coutDesVentesDuMois(Object.assign({}, base, { tarifDuMois: null })).synthese;
   assert.strictEqual(sans.effetTarif.disponible, false); assert.strictEqual(sans.coutReference, null); assert.strictEqual(sans.coutCalcule, 6000);
   // le tarif du mois précédent ne se substitue pas : seul le prix passé compte
-  const mauvais = M.coutDesVentesDuMois(Object.assign({}, base, { tarifDuMois: { prix: 1.1, sourceType: 'facture_fournisseur' } })).synthese.effetTarif;
+  const mauvais = M.coutDesVentesDuMois(Object.assign({}, base, { tarifDuMois: { prix: 1.1, sourceType: 'facture_fournisseur', traceSource: 'lettre_fournisseur' } })).synthese.effetTarif;
   assert.strictEqual(mauvais.coutEur, 500);
 });
 ep('26 : dates réellement couvertes : jours manquants exacts, marge partielle, répartition estimée après un jour manquant', (M) => {
@@ -435,7 +435,7 @@ ep('29 : mentions exactes : libellés de la source du tarif et de la cause « pr
   assert.deepStrictEqual({ ...M.LIBELLES_SOURCE_TARIF }, {
     gros_maximal_lettre: 'Prix de gros maximal, tant que la facture de cette livraison ne confirme pas le coût',
     gros_maximal_bareme: 'Prix de gros maximal, tant que la facture de cette livraison ne confirme pas le coût',
-    facture_fournisseur: 'Facture fournisseur', saisie_non_etablie: 'Saisie manager : source non établie', non_etablie: 'Source non établie',
+    facture_fournisseur: 'Facture fournisseur', origine_a_confirmer: 'Origine du prix à confirmer', saisie_non_etablie: 'Saisie manager : source non établie', non_etablie: 'Source non établie',
   });
   assert.strictEqual(M.LIBELLES_CAUSES.prix_achat_manquant, 'Prix d\'achat manquant. Calcul estimé à partir du coût du stock avant livraison.');
 });
@@ -453,7 +453,7 @@ function novPointZero(M, plus) {
   const cl = M.classerVentes(brutes, { mesureLe: (plus && 'mesureLe' in plus) ? plus.mesureLe : MESURE_PZ, dateReleve: '2026-11-01', fuseau: 'America/Martinique', quarts: QUARTS_PZ });
   const o = { carburant: 'go', mois: '2026-11', methode: M.METHODES_COUT_CARBURANT.go, grainePointZero: { date: '2026-11-01', litres: 10000, cout: 1.0, avecHeure: !(plus && plus.mesureLe === null) },
     livraisons: [{ date: '2026-11-01', litres: 5000, cout: 1.1, position: 'apres', ligneId: 'p1' }, { date: '2026-11-01', litres: 777, cout: 9, position: 'avant', ligneId: 'p0' }],
-    ventes: cl.ventes, joursAttendus: ['2026-11-02'], tarifDuMois: { prix: 1.1, sourceType: 'facture_fournisseur' } };
+    ventes: cl.ventes, joursAttendus: ['2026-11-02'], tarifDuMois: { prix: 1.1, sourceType: 'facture_fournisseur', traceSource: 'lettre_fournisseur' } };
   if (plus) Object.keys(plus).forEach((k) => { if (k !== 'mesureLe') o[k] = plus[k]; });
   return M.coutDesVentesDuMois(o);
 }
@@ -483,7 +483,7 @@ ep('32 : point zéro : quart en cours lors de la mesure = intervalle ; sans heur
 ep('33 : chaîne interrompue puis reprise : le mois repart du relevé mesuré du 1er, valorisé au tarif du mois précédent, marge estimée avec le motif exact ; les mois suivants se calculent depuis là', (M) => {
   const o = { carburant: 'go', mois: '2026-12', methode: M.METHODES_COUT_CARBURANT.go, chaineInterrompue: { mois: '2026-11', prixMoisPrecedent: 1.0 },
     releveDu1er: { litres: 6000, date: '2026-12-01', dateMesure: '2026-12-01' }, livraisons: [{ date: '2026-12-03', litres: 5000, cout: 1.2, ligneId: 'r1' }],
-    ventes: [{ id: 'a', date: '2026-12-01', quart: '1', litres: 200, position: 'avant' }, { id: 'v', date: '2026-12-10', quart: '1', litres: 2000, position: 'apres' }], tarifDuMois: { prix: 1.2, sourceType: 'facture_fournisseur' } };
+    ventes: [{ id: 'a', date: '2026-12-01', quart: '1', litres: 200, position: 'avant' }, { id: 'v', date: '2026-12-10', quart: '1', litres: 2000, position: 'apres' }], tarifDuMois: { prix: 1.2, sourceType: 'facture_fournisseur', traceSource: 'lettre_fournisseur' } };
   const r = M.coutDesVentesDuMois(o), sy = r.synthese;
   assert.strictEqual(r.statut, 'ok'); assert.strictEqual(sy.etat, 'estime');
   assert.strictEqual(sy.coutCalcule, 2200 * 1.0, 'les 2 200 L vendus (dont 200 L du quart clos) sortent du stock d\'ouverture, valorisé à 1,00000 (tarif du mois précédent), pas à 1,20000');
@@ -494,7 +494,7 @@ ep('33 : chaîne interrompue puis reprise : le mois repart du relevé mesuré du
   assert.deepStrictEqual(r.couchesFin.map((c) => [M.fr(c.litres).nombre(), M.fr(c.cout).nombre()]), [[4000, 1], [5000, 1.2]]);
   // le mois suivant se calcule normalement depuis les couches de fin ; il reste estimé tant qu'il vend une couche héritée de la reprise
   const j = M.coutDesVentesDuMois({ carburant: 'go', mois: '2027-01', methode: M.METHODES_COUT_CARBURANT.go, couchesAttendues: r.couchesFin, couchesEnregistrees: r.couchesFinEnregistrees, historiqueSoldes: sy.soldeAExpliquer.historique,
-    releveDu1er: { litres: 9000, date: '2027-01-01', dateMesure: '2027-01-01' }, livraisons: [], ventes: [{ id: 'j', date: '2027-01-10', quart: '1', litres: 1000, position: 'apres' }], tarifDuMois: { prix: 1.3, sourceType: 'facture_fournisseur' } });
+    releveDu1er: { litres: 9000, date: '2027-01-01', dateMesure: '2027-01-01' }, livraisons: [], ventes: [{ id: 'j', date: '2027-01-10', quart: '1', litres: 1000, position: 'apres' }], tarifDuMois: { prix: 1.3, sourceType: 'facture_fournisseur', traceSource: 'lettre_fournisseur' } });
   assert.strictEqual(j.statut, 'ok'); assert.strictEqual(j.synthese.coutCalcule, 1000); assert.strictEqual(j.synthese.etat, 'estime');
   assert.ok(j.synthese.libellesCauses.indexOf('Chaîne des coûts interrompue au 11/2026') >= 0, 'le motif se transmet avec la couche');
   // GNR : la couche unique hérite de la reprise
@@ -511,8 +511,27 @@ ep('34 : chaîne interrompue sans relevé du 1er : le mois reste non calculable,
   assert.strictEqual(b.motif, 'tarif_mois_precedent_absent');
   const c = M.coutDesVentesDuMois(Object.assign({}, base, { chaineInterrompue: null, releveDu1er: { litres: 6000, date: '2026-12-01', dateMesure: '2026-12-01' } }));
   assert.strictEqual(c.motif, 'stock_initial_absent');
-  const d = M.coutDesVentesDuMois(Object.assign({}, base, { releveDu1er: { litres: 6000, date: '2026-12-01', dateMesure: '2026-12-01' }, tarifDuMois: { prix: 1.1, sourceType: 'facture_fournisseur' } }));
+  const d = M.coutDesVentesDuMois(Object.assign({}, base, { releveDu1er: { litres: 6000, date: '2026-12-01', dateMesure: '2026-12-01' }, tarifDuMois: { prix: 1.1, sourceType: 'facture_fournisseur', traceSource: 'lettre_fournisseur' } }));
   assert.strictEqual(d.statut, 'ok'); assert.strictEqual(d.synthese.coutCalcule, 100, 'valorisé au tarif du mois précédent (1,00000), pas au tarif du mois (1,10000)');
+});
+
+ep('35 : tarif « facture » par défaut sans trace : « Origine du prix à confirmer », le montant RESTE dans le calcul, le mois n\'est plus « calculé » ; « Facture fournisseur » pour la seule ligne dont la trace dit facture', (M) => {
+  const sans = decembre311(M, { tarifDuMois: { prix: 1.2, sourceType: 'facture_fournisseur' }, livraisons: [{ date: '2026-12-03', litres: 5000, cout: 1.3, ligneId: 'L1' }, { date: '2026-12-04', litres: 4000, cout: 1.4, ligneId: 'L2' }], tracesLignes: { L1: 'facture' } });
+  const avec = decembre311(M, { tarifDuMois: { prix: 1.2, sourceType: 'facture_fournisseur', traceSource: 'lettre_fournisseur' }, livraisons: [{ date: '2026-12-03', litres: 5000, cout: 1.3, ligneId: 'L1' }, { date: '2026-12-04', litres: 4000, cout: 1.4, ligneId: 'L2' }], tracesLignes: { L1: 'facture' } });
+  assert.strictEqual(sans.synthese.effetTarif.sourceTarif.libelle, 'Origine du prix à confirmer');
+  assert.ok(sans.synthese.causesEstime.indexOf('origine_prix_a_confirmer') >= 0); assert.strictEqual(sans.synthese.etat, 'estime');
+  assert.ok(sans.synthese.libellesCauses.indexOf('Origine du prix à confirmer') >= 0);
+  assert.strictEqual(avec.synthese.causesEstime.indexOf('origine_prix_a_confirmer'), -1); assert.strictEqual(avec.synthese.etat, 'calcule');
+  // le montant reste dans le calcul : mêmes coûts, même effet de tarif, seule l'étiquette change
+  assert.strictEqual(sans.synthese.coutCalcule, avec.synthese.coutCalcule); assert.strictEqual(sans.synthese.effetTarif.coutEur, avec.synthese.effetTarif.coutEur);
+  assert.notStrictEqual(sans.synthese.effetTarif.coutEur, 0, 'l\'effet de tarif reste compté');
+  const liv = sans.synthese.effetTarif.parCouche.filter((c) => c.origine === 'livraison');
+  const l1 = liv.find((c) => M.fr(c.cout).nombre() === 1.3), l2 = liv.find((c) => M.fr(c.cout).nombre() === 1.4);
+  assert.ok(l1 && l2, 'les deux lignes sont vendues'); assert.strictEqual(l1.source.libelle, 'Facture fournisseur', 'la ligne dont la trace dit facture');
+  assert.strictEqual(l2.source.libelle, 'Origine du prix à confirmer', 'l\'autre ligne ne reçoit pas la facture de sa voisine');
+  // un effet de tarif nul ne rend pas le mois estimé pour cette seule cause
+  const nul = decembre311(M, { tarifDuMois: { prix: 1.2, sourceType: 'facture_fournisseur' }, livraisons: [{ date: '2026-12-03', litres: 15000, cout: 1.2, ligneId: 'L1' }], tracesLignes: {} });
+  if (nul.synthese.effetTarif.coutEur === 0) assert.strictEqual(nul.synthese.causesEstime.indexOf('origine_prix_a_confirmer'), -1);
 });
 
 // ---------- exécution ----------
@@ -580,6 +599,10 @@ const MUTANTS = [
   ['niveau mesuré sans les ventes du quart clos', 'relv.litres.plus(fermee)', 'relv.litres', [33]],
   ['reprise sans solde remis au point de départ', 'if (repriseChaine) { solde = {', 'if (false) { solde = {', [33]],
   ['relevé du 1er absent traité comme zéro', "|| e.releveDu1er.date || null } : null;", "|| e.releveDu1er.date || null } : { litres: fr(0), date: null, dateMesure: null };", [34]],
+  ['tarif sans trace libellé « Facture fournisseur »', "else if (st === 'facture_fournisseur') code = 'origine_a_confirmer';", "else if (st === 'facture_fournisseur') code = 'facture_fournisseur';", [21, 35]],
+  ['facture d\'une AUTRE ligne appliquée à celle-ci', "traces[c.ligneId] === 'facture'", "Object.keys(traces).some((k) => traces[k] === 'facture')", [35]],
+  ['montant retiré du calcul quand l\'origine est à confirmer', "if (src.code === 'origine_a_confirmer' && !coutEurExact.egal(ZERO)) causes.add('origine_prix_a_confirmer');", "if (src.code === 'origine_a_confirmer' && !coutEurExact.egal(ZERO)) { causes.add('origine_prix_a_confirmer'); coutEurExact.litresRetires = 1; return { statut: 'non_calculable', motif: 'origine_prix_a_confirmer', synthese: { etat: 'non_calculable', coutCalcule: null } }; }", [35]],
+  ['origine à confirmer sans effet sur l\'état du mois', "causes.add('origine_prix_a_confirmer');", "void 0;", [35]],
   ['horloge ajoutée', 'const UNITE = 100000;', 'const UNITE = 100000; const _maintenant = Date.now();', [28]],
 ];
 function epreuveNumero(nom) { return Number(nom.split(' ')[0]); }

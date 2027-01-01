@@ -76,7 +76,7 @@ ep('4 : sortie identique à la fonction pure : le tableau n\'ajoute aucune formu
   const nov = C.coutDesVentesDuMois({ carburant: 'go', mois: '2026-11', methode: C.METHODES_COUT_CARBURANT.go, grainePointZero: { date: '2026-11-01', litres: 10000, cout: 1.0 },
     livraisons: [{ date: '2026-11-05', litres: 10000, cout: 1.1, ligneId: 'lr-go-1' }, { date: '2026-11-12', litres: 10000, cout: 1.1, ligneId: 'lr-go-2' }],
     ventes: o.ventes.filter((r) => r.date.slice(0, 7) === '2026-11').map((r) => ({ id: r.date + '#1', date: r.date, quart: '1', litres: r.litrage_gazole, position: 'apres' })),
-    joursAttendus: Array.from({ length: 30 }, (_, i) => '2026-11-' + String(i + 1).padStart(2, '0')), tarifDuMois: { prix: 1.1, sourceType: 'facture_fournisseur', traceSource: null, referenceTarif: null }, tracesLignes: { 'lr-go-3': 'facture' } });
+    joursAttendus: Array.from({ length: 30 }, (_, i) => '2026-11-' + String(i + 1).padStart(2, '0')), tarifDuMois: { prix: 1.1, sourceType: 'facture_fournisseur', traceSource: 'lettre_fournisseur', referenceTarif: 'LETTRE-FICTIVE-B' }, tracesLignes: { 'lr-go-3': 'facture' } });
   assert.strictEqual(JSON.stringify(ligne(calc, '2026-11', 'go').resultat.synthese), JSON.stringify(nov.synthese), 'novembre : synthèse identique octet pour octet');
   const dec = C.coutDesVentesDuMois({ carburant: 'go', mois: '2026-12', methode: C.METHODES_COUT_CARBURANT.go, couchesAttendues: nov.couchesFin, couchesEnregistrees: nov.couchesFinEnregistrees, historiqueSoldes: nov.synthese.soldeAExpliquer.historique,
     releveDu1er: { litres: 8000, date: '2026-12-01', dateMesure: '2026-12-01' }, livraisons: [{ date: '2026-12-03', litres: 15000, cout: 1.2, ligneId: 'lr-go-3' }],
@@ -190,6 +190,29 @@ ep('12 : chaîne interrompue puis reprise : le mois repart du relevé mesuré du
   assert.ok(!(ligne(calc, '2027-01', 'gnr').resultat.synthese.libellesCauses || []).some((l) => /interrompue/.test(l)));
 });
 
+ep('13 : tarif « facture » par défaut sans trace dans l\'instantané : « Origine du prix à confirmer », mois estimé, montant inchangé ; la facture d\'une ligne ne confirme que cette ligne', (T) => {
+  const o = exemple(), ref = T.calculer(o);
+  o.traces = o.traces.filter((t) => t.tarif_id !== 't-go-12');
+  const calc = T.calculer(o), a = ligne(calc, '2026-12', 'go').resultat.synthese, b = ligne(ref, '2026-12', 'go').resultat.synthese;
+  assert.strictEqual(a.effetTarif.sourceTarif.libelle, 'Origine du prix à confirmer'); assert.strictEqual(a.etat, 'estime');
+  assert.ok(a.libellesCauses.indexOf('Origine du prix à confirmer') >= 0);
+  assert.strictEqual(a.coutCalcule, b.coutCalcule); assert.strictEqual(a.effetTarif.coutEur, b.effetTarif.coutEur);
+  assert.strictEqual(a.effetTarif.parCouche.find((c) => c.origine === 'livraison').source.libelle, 'Facture fournisseur', 'la ligne lr-go-3 porte sa propre trace « facture »');
+});
+
+ep('14 : GNR (question 19) : le calcul part du niveau mesuré du 1er, le stock attendu s\'affiche à côté avec l\'effet de la différence sur la marge ; le GO n\'affiche pas cette mention', (T) => {
+  const calc = T.calculer(exemple());
+  for (const m of ['2026-11', '2026-12']) {
+    const g = ligne(calc, m, 'gnr'), ee = g.resultat.synthese.effetEcart;
+    if (typeof ee.niveauAttenduL !== 'number') continue;
+    assert.ok(/stock attendu [^;]* pour un niveau mesuré de /.test(T.ligneTableau(g).ecart), T.ligneTableau(g).ecart);
+  }
+  const g12 = ligne(calc, '2026-12', 'gnr').resultat.synthese.effetEcart;
+  assert.strictEqual(typeof g12.niveauAttenduL, 'number', 'le stock attendu du GNR est présent dans la synthèse');
+  assert.ok(g12.chaineSurNiveauAttendu && typeof g12.chaineSurNiveauAttendu.ecartMargeVsAffiche === 'number', 'et l\'effet de la différence sur la marge');
+  assert.ok(!/stock attendu/.test(T.ligneTableau(ligne(calc, '2026-12', 'go')).ecart));
+});
+
 const MUTANTS = [
   ['connexion ajoutée', 'const path = require(\'path\');', 'const path = require(\'path\'); const http = require(\'http\');', [1]],
   ['format non vérifié', 'if (o.format !== FORMAT)', 'if (false)', [2]],
@@ -198,6 +221,8 @@ const MUTANTS = [
   ['visites annulées comptées', 'STATUTS_VISITE_EXCLUS.indexOf(r.statut) < 0', 'true', [7]],
   ['tarif du mois : le plus ancien', '(a.date_effet < b.date_effet ? 1 : a.date_effet > b.date_effet ? -1', '(a.date_effet > b.date_effet ? 1 : a.date_effet < b.date_effet ? -1', [7]],
   ['chaîne rompue ignorée', '} else etat[c] = { couchesFin: null, couchesFinEnregistrees: null, chaineEnregistreeComplete: false, historique: etat[c].historique, interruptionMois: etat[c].interruptionMois || mois };', '}', [12]],
+  ['GNR : stock attendu non affiché', "l.carburant === 'gnr' && typeof ee.niveauAttenduL === 'number'", 'false', [14]],
+  ['stock attendu affiché aussi pour le GO', "l.carburant === 'gnr' && typeof ee.niveauAttenduL === 'number'", "typeof ee.niveauAttenduL === 'number'", [14]],
   ['chaîne interrompue : tarif du mois courant au lieu du mois précédent', 'tarifDuMois(o, c, moisPrecedent(mois))', 'tarifDuMois(o, c, mois)', [12]],
   ['chaîne interrompue : mois de rupture oublié (le mois repris se donne pour la rupture)', 'mois: etat.interruptionMois || mois,', 'mois: mois,', [12]],
   ['heure de la mesure ignorée', 'mesureLe: rel.mesure_le || rel.created_at || null', 'mesureLe: null', [6]],

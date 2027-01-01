@@ -75,7 +75,8 @@ const LIBELLE_GROS_MAXIMAL = 'Prix de gros maximal, tant que la facture de cette
 const LIBELLES_SOURCE_TARIF = Object.freeze({
   gros_maximal_lettre: LIBELLE_GROS_MAXIMAL,
   gros_maximal_bareme: LIBELLE_GROS_MAXIMAL,
-  facture_fournisseur: 'Facture fournisseur',
+  facture_fournisseur: 'Facture fournisseur',   // réservé à UNE LIGNE dont la trace dit « facture » (jamais un tarif)
+  origine_a_confirmer: 'Origine du prix à confirmer',
   saisie_non_etablie: 'Saisie manager : source non établie',
   non_etablie: 'Source non établie',
 });
@@ -84,6 +85,7 @@ const LIBELLES_CAUSES = Object.freeze({
   prix_achat_manquant: LIBELLE_PRIX_ACHAT_MANQUANT,
   repartition_estimee: 'Répartition estimée entre l\'ancien et le nouveau stock : un jour de ventes manque',
   livraison_dans_le_quart: 'livraison reçue pendant le même quart que la vente (ordre inconnu)',
+  origine_prix_a_confirmer: 'Origine du prix à confirmer',
   ventes_manquantes: 'Marge partielle : des jours de ventes manquent',
   quart_du_point_zero: 'Ventes du quart en cours lors de la mesure du point zéro (ou d\'heure inconnue) : écartées du coût, intervalle donné lorsque l\'heure de mesure est connue',
   point_zero_sans_heure: 'Point zéro sans heure de mesure : la livraison et les ventes du jour du point zéro sont écartées. Fournir pointZero.mesure_le',
@@ -231,7 +233,7 @@ function sourceDuTarif(t) {
   else if (ts === 'correction_tarif' && ref !== '') code = 'gros_maximal_lettre';
   else if (ts === 'retour' || ts === 'non_precise') code = 'non_etablie';
   else if (st === 'bareme') code = 'gros_maximal_bareme';
-  else if (st === 'facture_fournisseur') code = 'facture_fournisseur';
+  else if (st === 'facture_fournisseur') code = 'origine_a_confirmer';   // « facture » par défaut, sans trace de lettre ni de pièce identifiée : jamais présenté comme confirmé (décision du gérant du 01/01, question 16)
   else if (st === 'saisie_manager') code = 'saisie_non_etablie';
   else code = 'non_etablie';
   return { code, libelle: LIBELLES_SOURCE_TARIF[code] };
@@ -568,6 +570,7 @@ function coutDesVentesDuMois(e) {
     });
     const coutEurExact = sommeFr(parCouche.map((c) => c.exact.coutEur));
     const coutRef = litresVendusConnus.fois(tarif.prixFr);
+    if (src.code === 'origine_a_confirmer' && !coutEurExact.egal(ZERO)) causes.add('origine_prix_a_confirmer');   // le montant reste dans le calcul ; le mois n'est plus « calculé »
     effetTarif = { disponible: true, sourceTarif: src, coutEur: coutEurExact.euros(), margeEur: coutEurExact.oppose().euros(), parCouche, exact: { coutEur: coutEurExact, margeEur: coutEurExact.oppose(), coutReference: coutRef } };
   }
 

@@ -205,7 +205,8 @@ function ligneTableau(l) {
   let ecart = 'aucun écart calculé';
   if (ee && ee.disponible) {
     if (ee.intervalle) ecart = 'écart entre ' + fL(ee.ecartL.min) + ' et ' + fL(ee.ecartL.max) + (ee.phrase ? ' ; ' + ee.phrase.texte : '');
-    else ecart = fL(ee.ecartL) + ' (' + (ee.ecartPct === null ? 'n. d.' : String(ee.ecartPct).replace('.', ',') + ' %') + ')' + (ee.jaugeageAVerifier ? ' ; ' + C.LIBELLE_JAUGEAGE : '') + (ee.phrase ? ' ; ' + ee.phrase.texte : '');
+    else ecart = fL(ee.ecartL) + ' (' + (ee.ecartPct === null ? 'n. d.' : String(ee.ecartPct).replace('.', ',') + ' %') + ')' + (ee.jaugeageAVerifier ? ' ; ' + C.LIBELLE_JAUGEAGE : '') + (ee.phrase ? ' ; ' + ee.phrase.texte : '')
+      + (l.carburant === 'gnr' && typeof ee.niveauAttenduL === 'number' ? ' ; stock attendu ' + fL(ee.niveauAttenduL) + ' pour un niveau mesuré de ' + fL(ee.niveauMesureL) : '');   // GNR (décision du gérant du 01/01, question 19) : le stock attendu s\'affiche à côté du calcul sur le niveau mesuré
   } else if (ee && ee.motif) ecart = 'écart non déterminé (' + ee.motif + ')';
   return {
     mois: l.mois, carburant: NOMS[l.carburant], etat: ETATS[s.etat], motifs: motifs.join(' ; ') || '-', couvert,

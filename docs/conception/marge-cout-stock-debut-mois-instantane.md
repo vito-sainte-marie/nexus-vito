@@ -42,6 +42,17 @@ Exemple fictif (Station A, `fuseau` = `America/Martinique`, soit UTC moins 4 h t
 
 Quand un mois est non calculable (par exemple relevé du 1er absent), la chaîne des coûts est interrompue. Le mois suivant repart du **relevé mesuré de son 1er**, valorisé au **tarif d'achat du mois précédent**, et reste **estimé** avec le motif « Chaîne des coûts interrompue au MM/AAAA » (le mois où la chaîne s'est rompue). Un 1er non travaillé fournit sa valeur dérivée par `niveaux_derives`. Sans relevé ni valeur dérivée, ce mois reste non calculable : l'absence n'est jamais lue comme un niveau nul.
 
+## Ce que la trace change à l'affichage (décision du gérant du 01/01, question 16)
+
+La trace `traces` sert à nommer l'origine d'un prix, jamais à le retirer du calcul : **le montant reste toujours dans le calcul**.
+
+- Trace du tarif qui identifie la lettre du fournisseur (ou correction avec une référence de pièce), ou tarif de source `bareme` : **« Prix de gros maximal, tant que la facture de cette livraison ne confirme pas le coût »**.
+- Trace d'une **ligne de réception** dont la source est `facture` : **« Facture fournisseur » pour cette ligne uniquement**. La facture d'une ligne ne confirme jamais une autre ligne ni le tarif.
+- Tarif enregistré par défaut comme `facture_fournisseur` **sans trace**, ou correction dont la référence ne permet pas d'identifier la pièce : **« Origine du prix à confirmer »**. Le mois passe à **« estimé »** (cause « Origine du prix à confirmer ») quand l'effet de tarif n'est pas nul. Un tarif n'affiche donc plus jamais « Facture fournisseur » : ce libellé est réservé à une ligne.
+- Un tarif de source `saisie_manager` sans lettre reste « Saisie manager : source non établie » (jamais un prix de gros maximal).
+
+**GNR (question 19)** : le calcul part du niveau mesuré du 1er, ajoute les réceptions précédentes et déduit les ventes depuis le relevé. La colonne de l'écart ajoute « stock attendu X L pour un niveau mesuré de Y L », à côté de la phrase qui dit l'effet de la différence sur la marge. Le **jaugeage fait juste avant la livraison** (`jaugeage_avant_l`) n'est **pas dans l'instantané** : le contrôle qu'il permet n'est donc pas calculé ici, et il n'est pas simulé.
+
 ## Ce que l'instantané ne porte pas (et donc ce que le tableau ne dit pas)
 
 - **Les déclarations d'origine d'un écart** : le bouton appartient au lot suivant. Le tableau calcule avec `E = 0` : le « solde à expliquer » reste entier.
