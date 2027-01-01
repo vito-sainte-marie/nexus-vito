@@ -33,7 +33,7 @@ function violations(sources) {
   const c = corpsAnalyserMarge(sources['nexus-carburant-marge.js']);
   if (!c.length) v.push('analyserMarge introuvable');
   INTERDITS_APPEL.concat(['stockInitialValide', '0000-01-01', 'etatCoutLigne(', 'entrees.livraisons', 'entrees.stocksInitiaux', 'livsNoyau']).forEach((m) => { if (c.indexOf(m) >= 0) v.push('analyserMarge contient « ' + m + ' »'); });
-  if (c.indexOf('coutsParVente(') < 0 || c.indexOf('analyserExact(') < 0) v.push('analyserMarge ne passe plus par coutsParVente et analyserExact');
+  if (c.indexOf('const cp = coutsParVente(calcul, cle);') < 0 || c.indexOf('analyserExact(') < 0) v.push('analyserMarge ne passe plus par coutsParVente et analyserExact');
   // 2. les lecteurs de marge n'appellent aucun ancien chemin
   lecteursDeMarge(sources).forEach((f) => INTERDITS_APPEL.forEach((m) => { if (sources[f].indexOf(m) >= 0) v.push(f + ' appelle « ' + m + ' »'); }));
   // 3. les lecteurs exclus : seul calculerCmpProgressif est toléré

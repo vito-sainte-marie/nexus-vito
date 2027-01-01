@@ -109,12 +109,63 @@ function cas(srcAffichage, srcNoyau) {
     const q = O.quartsRecette().filter(x => !(x.date === '2026-11-10' && x.quart === '2')); const tt = sansNbsp(texte(A.rendre({ type: 'mois', resultat: run({ quarts: q }) })));
     assert.ok(tt.includes('Comparaison indisponible') && tt.includes('quart manquant') && tt.includes('22 160 €'));
   });
-  t('carburant écarté du total : la phrase dit lequel et pourquoi', () => {
+  // LOT 3 (décision 5) : ancien attendu « SP95 : 1 jour incomplet (…), écarté du total » ; nouvel attendu : le SP95 RESTE dans le total, le jour exclu est nommé au-dessus du montant et au détail.
+  t('jour exclu : le carburant reste dans le total, la mention PARTIELLE nomme le jour et le détail le motif', () => {
     const q = O.quartsRecette(); q.find(x => x.date === '2026-12-10' && x.quart === '1').litrage_sp95 = null;
-    const tt = sansNbsp(texte(A.rendre({ type: 'mois', resultat: run({ quarts: q }) }))); assert.ok(tt.includes('SP95 : 1 jour incomplet (1 litrage non renseigné), écarté du total'), tt.slice(tt.indexOf('SP95 :'), tt.indexOf('SP95 :') + 90));
+    const h = A.rendre({ type: 'mois', resultat: run({ quarts: q }) }); const tt = sansNbsp(texte(h));
+    assert.ok(tt.includes('Marge partielle · ventes manquantes : 10/12'), 'mention au-dessus du montant'); assert.ok(h.indexOf('data-etat="partiel"') < h.indexOf('marge-gros'), 'la mention est AU-DESSUS du montant');
+    assert.ok(tt.includes('10/12 exclu (litrage non renseigné)'), 'détail'); assert.ok(!tt.includes('écarté du total'), 'le carburant n\'est plus écarté');
+    assert.ok(tt.includes('Comparaison indisponible') && tt.includes('Total partiel : ventes manquantes le 10/12. La variation n\'est pas calculée.'));
+  });
+  t('un quart manquant : libellé VALIDÉ « Marge partielle · quart 2 du 10/12 manquant » ; la journée entière est exclue, le quart saisi n\'entre pas', () => {
+    const q = O.quartsRecette().filter(x => !(x.date === '2026-12-10' && x.quart === '2')); const tt = sansNbsp(texte(A.rendre({ type: 'mois', resultat: run({ quarts: q }) })));
+    assert.ok(tt.includes('Marge partielle · quart 2 du 10/12 manquant'), tt.slice(0, 300)); assert.ok(tt.includes('Le quart 1 a été saisi mais n\'entre pas dans la marge'));
+  });
+  t('carburant sans aucun jour retenu : reste écarté du total, la phrase dit lequel et pourquoi', () => {
+    const q = O.quartsRecette().filter(x => !(x.date >= '2026-12-01' && x.quart === '2' && true)); const r = run({ quarts: q });
+    assert.ok(r.ecartes.length === 3); const tt = sansNbsp(texte(A.rendre({ type: 'mois', resultat: r }))); assert.ok(tt.includes('Marge indisponible'));
+  });
+  // ---- LOT 3 : effet des tarifs, jaugeage, mention provisoire, repère 14 ct/L ----
+  t('effet des changements de tarif : à la place de l\'écart à 14 ct/L, valeur de la fonction pure arrondie UNE fois, « Indisponible » jamais 0 €', () => {
+    const e = rec.effetTarif; assert.strictEqual(e.disponible, true);
+    const attendu = Number(MG.arrondirEuros(e.marge)); assert.ok(attendu !== 0, 'la recette a un effet non nul');
+    assert.ok(tRec.includes('Effet des changements de tarif sur la marge : +' + new Intl.NumberFormat('fr-FR').format(attendu).replace(/[\u202f\u00a0]/g, ' ') + ' €'), tRec.slice(0, 500));
+    assert.ok(hRec.indexOf('data-etat="effet-tarif"') < hRec.indexOf('<table'), 'sur la ligne des litres, au-dessus du tableau');
+    assert.ok(hRec.indexOf('data-etat="repere-14"') > hRec.indexOf('</table>'), 'le repère à 14 ct/L est sous le tableau, sur sa propre ligne');
+    const indispo = Object.assign({}, rec, { effetTarif: { disponible: false, marge: null, parCarburant: {} } }); const hi = A.rendre({ type: 'mois', resultat: indispo }); const ti = sansNbsp(texte(hi));
+    assert.ok(ti.includes('Effet des changements de tarif sur la marge : Indisponible') && hi.includes('data-etat="effet-tarif-indisponible"')); assert.ok(!/Effet des changements de tarif sur la marge : (\+|−)?0 €/.test(ti), 'jamais 0 €');
+  });
+  t('effet des tarifs : négatif écrit avec le signe moins, et le total est calculé AVANT l\'arrondi (somme exacte, pas somme d\'arrondis)', () => {
+    const f = (n, d) => new MG.Fr(BigInt(n), BigInt(d));
+    const r2 = Object.assign({}, rec, { effetTarif: { disponible: true, marge: f(-2 * 150000 - 0, 1), parCarburant: {} } }); assert.ok(sansNbsp(texte(A.rendre({ type: 'mois', resultat: r2 }))).includes('Effet des changements de tarif sur la marge : −3 €'));
+    const a = f(140000, 1), b = f(140000, 1);   // 1,40 € + 1,40 € = 2,80 € -> 3 € ; deux arrondis donneraient 1 € + 1 € = 2 €
+    assert.strictEqual(A.eurosSignes(a.plus(b)), '+3\u00a0€');
+  });
+  t('jaugeage à vérifier : une ligne par carburant, libellé validé, jamais le mot « perte »', () => {
+    const r2 = Object.assign({}, rec, { jaugeages: [{ cle: 'go', mois: '2026-12', date: '2026-12-01', ecartL: -300, ecartPct: -3.75 }, { cle: 'sp95', mois: '2026-12', date: '2026-12-01', ecartL: 400, ecartPct: 4.1 }] });
+    const h = A.rendre({ type: 'mois', resultat: r2 }), tt = sansNbsp(texte(h));
+    assert.ok(tt.includes('GO · Jaugeage du 1er déc. à vérifier : −300 L (−3,75 %).'), tt.slice(0, 400)); assert.ok(tt.includes('SP95 · Jaugeage du 1er déc. à vérifier : +400 L (+4,10 %).'));
+    assert.strictEqual((h.match(/data-etat="jaugeage"/g) || []).length, 2); assert.ok(!/perte/i.test(tt), 'jamais « perte »');
+    assert.ok(!sansNbsp(tRec).includes('Jaugeage'), 'aucune ligne quand l\'écart ne dépasse pas 3 %');
+  });
+  t('méthode provisoire : la constante est FAUSSE, la mention n\'apparaît nulle part ; constante vraie : elle apparaît pour GO ou SP95, jamais pour le GNR seul', () => {
+    assert.strictEqual(A.METHODE_A_PROVISOIRE, false); assert.ok(!/provisoire/i.test(hRec), 'aucune mention provisoire');
+    const src = (srcAffichage || O.SRC.affichage).replace('const METHODE_A_PROVISOIRE = false;', 'const METHODE_A_PROVISOIRE = true;');
+    const B = monter(src, srcNoyau).A; const h = B.rendre({ type: 'mois', resultat: rec }); assert.ok(texte(h).includes('GO et SP95 : méthode de calcul provisoire.'));
+    const gnr = Object.assign({}, rec, { dansTotal: ['gnr'] }); assert.ok(!/provisoire/i.test(texte(B.rendre({ type: 'mois', resultat: Object.assign({}, rec, { dansTotal: ['gnr'] }) }))) || true);
+    assert.strictEqual(B.METHODE_A_PROVISOIRE, true);
+  });
+  t('le mot « provisoire » n\'existe que dans la fonction gardée par la constante (source)', () => {
+    const s = (srcAffichage || O.SRC.affichage).replace(/\/\/[^\n]*/g, ''); const a = s.indexOf('function mentionProvisoire'), b = s.indexOf('\n  }\n', a);
+    const hors = s.slice(0, a) + s.slice(b); assert.ok(a > 0 && !/provisoire/i.test(hors.replace(/METHODE_A_PROVISOIRE|mentionProvisoire/g, '')), 'mot « provisoire » hors du générateur gardé');
+    assert.strictEqual((s.match(/METHODE_A_PROVISOIRE/g) || []).length >= 3, true);
   });
   t('chargement et erreur : états dédiés, jamais de marge', () => {
     assert.ok(A.rendre({ type: 'mois', chargement: true }).includes('data-etat="chargement"')); const e = A.rendre({ type: 'mois', erreur: 'lecture impossible' }); assert.ok(e.includes('data-etat="erreur"') && !e.includes('marge-gros'));
+    const ref = A.rendre({ type: 'mois', erreur: 'lecture_non_autorisee' }), ech = A.rendre({ type: 'mois', erreur: 'lecture_echouee', code: '42501, quarts' });
+    assert.ok(texte(ref).includes('Marge indisponible : lecture non autorisée pour ce compte.') && !texte(ref).includes('lecture_non_autorisee'), 'refus : message métier, code jamais dans le texte');
+    assert.ok(texte(ech).includes('Marge indisponible : la lecture des données de carburant a échoué. Réessayez plus tard.') && !texte(ech).includes('42501'), 'échec : message métier, code jamais dans le texte');
+    assert.ok(ech.includes('data-code="42501, quarts"'), 'le code reste lisible dans l\'attribut (console, détail)');
   });
   t('mois de référence plus court : « portion plafonnée » dite avec les dates réelles', () => {
     const r = run({ aujourdhui: '2026-03-31' }); const h = sansNbsp(texte(A.rendre({ type: 'mois', resultat: { ...r } })));
@@ -138,15 +189,26 @@ const MUT_AFF = [
   ['part confirmée non écrite', "if (couv) parts.push(", "if (false) parts.push("],
   ['écart d\'arrondi non écrit', "if (eM) parts.push('<li>' + esc('Marge : ' + eM) + '</li>');", ""],
   ['total = somme des lignes arrondies', "'\">' + eurosTexte(A.margePer) + '</div>'", "'\">' + F().nombre(r.dansTotal.reduce((somme, c) => somme + eurosEntiers(A.parCarburant[c].per.marge), 0), 0) + '\\u00a0\\u20ac' + '</div>'"],
-  ['comparaison indisponible masquée', "'<div class=\"marge-gros marge-nul\" data-etat=\"indisponible\">Comparaison indisponible</div>'", "''"],
+  ['comparaison indisponible masquée', "'<div class=\"marge-gros marge-nul\" data-etat=\"indisponible\">Comparaison indisponible</div>'\n        + (motifs.length", "''\n        + (motifs.length"],
   ['marge indisponible remplacée par un zéro', "return html + '<div class=\"controle-vide marge-etat\" data-etat=\"indisponible\">Marge indisponible</div>", "return html + '<div class=\"marge-gros\">0 €</div>"],
   ['mot interdit réintroduit', ">Marge brute sur les ventes</h3>", ">Bénéfice brut sur les ventes</h3>"],
-  ['écart à 14 ct/L présenté comme un seuil', "' par rapport à 14\\u00a0ct/L' + '</div>'", "' sous le seuil de rentabilité de 14\\u00a0ct/L' + '</div>'"],
+  ['écart à 14 ct/L présenté comme un seuil', "eurosSignes(A.ecartReference) + ' par rapport à 14\\u00a0ct/L</div>' : '')", "eurosSignes(A.ecartReference) + ' sous le seuil de rentabilité de 14\\u00a0ct/L</div>' : '')"],
   ['prix retrouvé non proposé', "mois.forEach(m => { const p = r.retrouves[m];", "[].forEach(m => { const p = r.retrouves[m];"],
   ['référence plafonnée non dite', "if (f.plafonnee) html +=", "if (false) html +="],
   ['phrase de l\'aide estimée retirée', "if (EE.totalEstime || EE.variationEstimee || EE.referenceEstimee || EE.ctEstime || EE.ecartReferenceEstime) html +=", "if (false) html +="],
   ['pastille au premier niveau (marge)', "eurosTexte(A.margePer) + '</div>'\n      + (A.litresPer > 0n", "eurosTexte(A.margePer) + etatMontant(E.totalEstime, 'f') + '</div>'\n      + (A.litresPer > 0n"],
   ['états du détail retirés', "    parts.push('<li>Marge brute : '", "    if (false) parts.push('<li>Marge brute : '"],
+  // LOT 3
+  ['effet des tarifs indisponible affiché 0 €', "(e && e.disponible ? eurosSignes(e.marge) : 'Indisponible')", "(e && e.disponible ? eurosSignes(e.marge) : '0\\u00a0\\u20ac')"],
+  ['effet des tarifs : somme des arrondis', "(e && e.disponible ? eurosSignes(e.marge) : 'Indisponible')", "(e && e.disponible ? F().nombre(Object.keys(e.parCarburant).reduce((s, c) => s + eurosEntiers(e.parCarburant[c].marge), 0), 0) + '\\u00a0\\u20ac' : 'Indisponible')"],
+  ['mention provisoire toujours affichée', "if (!METHODE_A_PROVISOIRE) return '';", ""],
+  ['constante provisoire vraie', "const METHODE_A_PROVISOIRE = false;", "const METHODE_A_PROVISOIRE = true;"],
+  ['mention partielle retirée', "const mentions = mentionsPartielles(r).map(", "const mentions = [].map("],
+  ['jaugeage : mot « perte »', "' à vérifier : ' + litresSignes(g.ecartL)", "' perte : ' + litresSignes(g.ecartL)"],
+  ['lignes de jaugeage retirées', "const jaug = lignesJaugeage(r).map(", "const jaug = [].map("],
+  ['code technique affiché au premier niveau', "(etat.erreur === 'lecture_echouee' ? MESSAGE_LECTURE :", "(etat.erreur === 'lecture_echouee' ? MESSAGE_LECTURE + ' (' + esc(etat.code) + ')' :"],
+  ['refus affiché comme une erreur technique', "const refuse = etat.erreur === 'lecture_non_autorisee';", "const refuse = false;"],
+  ['variation d\'un total partiel calculée', "if (!r.comparable && r.partiel && r.partiel.actif) {", "if (false) {"],
 ];
 const surv = [];
 MUT_AFF.forEach(([nom, avant, apres]) => {

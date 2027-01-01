@@ -33,7 +33,9 @@ const ep = (nom, f) => EPREUVES.push([nom, f]);
 ep('1 : sans fermeture déclarée, un jour sans caisse reste un quart manquant (la situation de départ est bien le défaut)', (src) => {
   const { r, I, inst } = scene(src, { fermetures: null });
   CLES.forEach((c) => { assert.deepStrictEqual(r.parCarburant[c].jours.per.motifs, { quart_manquant: 1 }, c); assert.strictEqual(r.parCarburant[c].jours.per.total, 28); });
-  assert.deepStrictEqual(r.dansTotal, [], 'marge partielle : aucun carburant n\'entre dans le total');
+  // LOT 3 (décision 5) : ancien attendu « aucun carburant n'entre dans le total » ; nouvel attendu : les trois restent, le jour est exclu, le total est PARTIEL et non comparable.
+  assert.deepStrictEqual(r.dansTotal, ['go', 'sp95', 'gnr'], 'le total reste affiché'); assert.strictEqual(r.partiel.actif, true); assert.strictEqual(r.comparable, false);
+  assert.deepStrictEqual(r.partiel.jours.map((j) => j.date + '/' + j.motif + '/' + j.quarts.join()), ['2026-12-25/quart_manquant/1,2', '2026-12-25/quart_manquant/1,2', '2026-12-25/quart_manquant/1,2']);
   assert.deepStrictEqual(decembre(I, inst, 'go').synthese.ventesManquantes.jours, ['2026-12-25']);
   assert.deepStrictEqual(r.joursFermes, []); assert.deepStrictEqual(r.contradictions, []);
 });

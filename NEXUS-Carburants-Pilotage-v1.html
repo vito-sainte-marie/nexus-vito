@@ -587,6 +587,10 @@
   .marge-ct{font-size:14px; color:var(--text-mid); font-variant-numeric:tabular-nums; white-space:nowrap;}
   .marge-ligne-bas{display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; column-gap:12px;}
   .marge-gros, .marge-ecart{white-space:nowrap;}
+  .marge-gros[data-etat="indisponible"]{white-space:normal;}   /* « Comparaison indisponible » passe à la ligne à 320 px au lieu de déborder */
+  .marge-mention-partielle{font-size:12px; font-weight:600; color:var(--amber); margin:0 0 6px; line-height:1.35; white-space:normal;}
+  .marge-jaugeage{color:var(--amber); white-space:normal;}
+  .marge-effet-tarif{white-space:normal;}
   .marge-gros{font-size:26px; font-weight:700; font-variant-numeric:tabular-nums; line-height:1.2;}
   .marge-ligne{font-size:12px; color:var(--text-mid); margin-top:4px; font-variant-numeric:tabular-nums;}
   .marge-pos{color:var(--green);} .marge-neg{color:var(--red-texte);} .marge-nul{color:var(--text);} .marge-ambre{color:var(--amber);}
@@ -5782,14 +5786,14 @@ function htmlEtatCommande(cle, opts) {
       const fenetre = NexusCarburantMarge.fenetres(type, aujourdhui);
       const cles = NexusCarburantMoteur.CLES_CARBURANT.filter(cle => !CUVES_CONFIG || !CUVES_CONFIG[cle] || CUVES_CONFIG[cle].actif);
       // La base refuse EN SILENCE (0 ligne) les ventes à un compte qui n'est ni gérant ni manager du site lu : le rôle est vérifié AVANT toute lecture, jamais déduit d'une absence de ventes.
-      if (!NexusCarburantCoutChargement.lectureAutorisee(MANAGER_COURANT, SITE_ID)) { zone.innerHTML = R.rendre({ type, erreur: 'lecture impossible (lecture_non_autorisee), réessayez plus tard.' }); return; }
+      if (!NexusCarburantCoutChargement.lectureAutorisee(MANAGER_COURANT, SITE_ID)) { zone.innerHTML = R.rendre({ type, erreur: 'lecture_non_autorisee' }); return; }
       const d = await NexusCarburantMargeDonnees.chargerDonneesMarge(nexusClient, SITE_ID, fenetre);
       if (seq !== MARGE_SEQ) return;
-      if (d.erreurs.length) { zone.innerHTML = R.rendre({ type, erreur: 'lecture impossible (' + d.erreurs.join(', ') + '), réessayez plus tard.' }); return; }
+      if (d.erreurs.length) { console.warn('Marge et stock carburant : lecture échouée (' + d.erreurs.join(', ') + ')'); zone.innerHTML = R.rendre({ type, erreur: 'lecture_echouee', code: d.erreurs.join(', ') }); return; }
       // Le coût des ventes vient du stock du 1er du mois (instantané lu avec la session du compte, filtré par site), par la fonction pure partagée avec l'outil de lecture seule.
       const inst = await NexusCarburantCoutChargement.chargerInstantane(nexusClient, SITE_ID, { jusquAu: fenetre.fin, moteur: NexusCarburantMoteur, compte: MANAGER_COURANT });
       if (seq !== MARGE_SEQ) return;
-      if (!inst.instantane) { zone.innerHTML = R.rendre({ type, erreur: 'lecture impossible (' + inst.erreurs.join(', ') + '), réessayez plus tard.' }); return; }
+      if (!inst.instantane) { console.warn('Marge et stock carburant : lecture échouée (' + inst.erreurs.join(', ') + ')'); zone.innerHTML = R.rendre({ type, erreur: 'lecture_echouee', code: inst.erreurs.join(', ') }); return; }
       const resultat = NexusCarburantMarge.analyserMarge({ aujourdhui, type, quarts: d.quarts, quartsAttendus: d.quartsAttendus, tarifs: d.tarifs, instantane: inst.instantane, I: NexusCarburantCoutInstantane, cles, M: NexusCarburantMoteur, Q: NexusCarburantsQualification });
       zone.innerHTML = R.rendre({ type, resultat, avertissement: (d.tronque || inst.tronque) ? 'Lecture tronquée : certaines lignes n\'ont pas pu être lues, la marge peut être incomplète.' : null });
     } catch (e) {
