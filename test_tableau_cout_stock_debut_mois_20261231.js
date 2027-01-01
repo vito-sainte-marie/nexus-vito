@@ -152,6 +152,25 @@ ep('10 : le format est documenté : chaque champ lu par l\'outil figure dans la 
   assert.ok(/station-a/.test(ex));
   assert.ok(!/\u2014|\u2013/.test(doc));
 });
+ep('11 : point zéro daté du 1er et mesuré le matin : la livraison de l\'après-midi du même jour est comptée, celle d\'avant la mesure non ; sans mesure_le : écartée et signalée', (T) => {
+  const base = () => { const o = exemple(); o.mois = ['2026-11']; o.ventes.push({ date: '2026-11-01', quart: '1', litrage_gazole: 200, litrage_sp95: null, litrage_gnr: 0 }); return o; };   // mesure 05 h 00 locale : le quart 1 (05 h à 13 h) commence à la mesure
+  const av = (o, h) => { o.receptions.push({ id: 'lr-go-p', date_visite: '2026-11-01', heure_debut: h, statut: 'terminee', carburant: 'go', quantite_mesuree_l: 5000, cout_achat_par_litre: 1.1 }); return o; };
+  const fin = (o) => { const r = ligne(T.calculer(o), '2026-11', 'go').resultat; return { r, litres: r.couchesFin.reduce((a, c) => a + require('./nexus-carburant-cout-couches.js').fr(c.litres).nombre(), 0) }; };
+  const apres = fin(av(base(), '14:00')), avant = fin(av(base(), '04:00')), egal = fin(av(base(), '05:00')), sans = fin(av(base(), null));
+  assert.strictEqual(apres.r.synthese.litresVendusConnus, 22200, 'les 200 L du quart 1 du 1er (commencé à la mesure) comptent');
+  assert.strictEqual(apres.litres, 10000 + 25000 - 22200, 'livraison de 14 h comptée une fois');
+  assert.strictEqual(avant.litres, 10000 + 20000 - 22200, 'livraison de 04 h : déjà dans le stock mesuré');
+  assert.strictEqual(egal.litres, apres.litres, 'borne : une livraison à l\'instant exact de la mesure est postérieure');
+  assert.strictEqual(sans.litres, avant.litres); assert.ok(sans.r.synthese.causesEstime.indexOf('livraison_du_point_zero') >= 0);
+  assert.strictEqual(apres.r.synthese.etat, 'calcule');
+  const z = base(); delete z.pointZero.mesure_le; av(z, '14:00');
+  const rz = ligne(T.calculer(z), '2026-11', 'go').resultat.synthese;
+  assert.strictEqual(rz.etat, 'estime'); assert.ok(rz.causesEstime.indexOf('point_zero_sans_heure') >= 0); assert.ok(rz.causesEstime.indexOf('livraison_du_point_zero') >= 0);
+  const m = mem({ 'i.json': JSON.stringify(Object.assign(base(), { pointZero: Object.assign(base().pointZero, { mesure_le: '2026-11-03T09:00:00Z' }) })) });
+  assert.strictEqual(T.main(['i.json'], m.io), 2); assert.ok(/pointZero\.mesure_le/.test(m.erreurs.join('')), m.erreurs.join(''));
+  const h = mem({ 'i.json': JSON.stringify((() => { const o = base(); av(o, '2h'); return o; })()) });
+  assert.strictEqual(T.main(['i.json'], h.io), 2); assert.ok(/heure_debut/.test(h.erreurs.join('')));
+});
 
 function jouer(T, texte) { const echecs = []; for (const [nom, f] of EPREUVES) { try { f(T, texte); } catch (e) { echecs.push([nom, e]); } } return echecs; }
 const MUTANTS = [
@@ -169,6 +188,10 @@ const MUTANTS = [
   ['sortie écrasant l\'entrée', 'path.resolve(opts[k]) === path.resolve(entree)', 'false', [9]],
   ['jours attendus non bornés', 'const jusqu = o.jusqu_au || \'9999-12-31\';', 'const jusqu = \'9999-12-31\';', [8]],
   ['niveau dérivé ignoré', 'const derive = (o.niveaux_derives || []).find((r) => r.date === premier && r[c] != null);', 'const derive = null;', [5]],
+  ['borne de la livraison : à l\'instant de la mesure, avant', 'return h >= m ? \'apres\' : \'avant\';', 'return h > m ? \'apres\' : \'avant\';', [11]],
+  ['comparaison des instants inversée', 'return h >= m ? \'apres\' : \'avant\';', 'return h <= m ? \'apres\' : \'avant\';', [11]],
+  ['mesure_le du point zéro ignorée', 'mesureLe: o.pointZero.mesure_le || null, dateReleve: graine.date', 'mesureLe: null, dateReleve: graine.date', [11]],
+  ['point zéro : heure comptée présente sans mesure_le', 'avecHeure: !!(o.pointZero.mesure_le)', 'avecHeure: true', [11]],
   ['trace de ligne perdue', 'tracesLignes[k] = tracesLignes[k].source; });', 'tracesLignes[k] = null; });', [4]],
 ];
 const echecsRef = jouer(charger(SRC), SRC);

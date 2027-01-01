@@ -85,7 +85,8 @@ const LIBELLES_CAUSES = Object.freeze({
   repartition_estimee: 'Répartition estimée entre l\'ancien et le nouveau stock : un jour de ventes manque',
   livraison_dans_le_quart: 'livraison reçue pendant le même quart que la vente (ordre inconnu)',
   ventes_manquantes: 'Marge partielle : des jours de ventes manquent',
-  quart_du_point_zero: 'Ventes de la date du point zéro écartées : l\'heure de la mesure du point zéro est inconnue',
+  quart_du_point_zero: 'Ventes du quart en cours lors de la mesure du point zéro (ou d\'heure inconnue) : écartées du coût, intervalle donné lorsque l\'heure de mesure est connue',
+  point_zero_sans_heure: 'Point zéro sans heure de mesure : la livraison et les ventes du jour du point zéro sont écartées. Fournir pointZero.mesure_le',
   livraison_du_point_zero: 'Livraison de la date du point zéro écartée : le stock du point zéro la contient déjà',
   ecart_non_determine: 'Écart de jauge non déterminé : des ventes manquent avant l\'heure de la mesure',
 });
@@ -276,7 +277,7 @@ function coutDesVentesDuMois(e) {
   e = e || {};
   const carburant = e.carburant, mois = e.mois, methode = e.methode;
   const nom = { go: 'Gazole', sp95: 'Sans plomb 95', gnr: 'GNR' }[carburant] || carburant;
-  const graine = e.grainePointZero ? { date: e.grainePointZero.date, litres: fr(e.grainePointZero.litres), cout: fr(e.grainePointZero.cout) } : null;
+  const graine = e.grainePointZero ? { date: e.grainePointZero.date, litres: fr(e.grainePointZero.litres), cout: fr(e.grainePointZero.cout), avecHeure: !!e.grainePointZero.avecHeure } : null;
   const tarif = e.tarifDuMois && !estNul(e.tarifDuMois.prix) ? Object.assign({}, e.tarifDuMois, { prixFr: fr(e.tarifDuMois.prix) }) : null;
   const traces = e.tracesLignes || {};
 
@@ -342,9 +343,11 @@ function coutDesVentesDuMois(e) {
   } else return refus('stock_initial_absent');
 
   // livraisons du mois (hors point zéro si premier mois)
-  const livraisonsBrutes = (e.livraisons || []).map((l) => ({ date: l.date, litres: fr(l.litres), cout: estNul(l.cout) ? null : fr(l.cout), cas: l.cas || (l.etat && l.etat !== 'confirme' ? l.etat : null) || null, ligneId: l.ligneId || null }));
-  const livraisonDuPointZero = graine ? livraisonsBrutes.some((l) => l.date <= graine.date) : false;
-  const livraisons = livraisonsBrutes.filter((l) => !(graine && l.date <= graine.date)).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const livraisonsBrutes = (e.livraisons || []).map((l) => ({ date: l.date, litres: fr(l.litres), cout: estNul(l.cout) ? null : fr(l.cout), cas: l.cas || (l.etat && l.etat !== 'confirme' ? l.etat : null) || null, ligneId: l.ligneId || null, position: l.position || null }));
+  // Point zéro (3.9) : une livraison POSTÉRIEURE à la mesure du point zéro compte ; une livraison d'avant la mesure est déjà dans le stock mesuré ; sans heure, elle est écartée et signalée.
+  const livraisonComptee = (l) => !graine || l.date > graine.date || (l.date === graine.date && l.position === 'apres');
+  const livraisonDuPointZero = graine ? livraisonsBrutes.some((l) => l.date === graine.date && l.position !== 'apres' && l.position !== 'avant') : false;
+  const livraisons = livraisonsBrutes.filter(livraisonComptee).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 
   // relevé du 1er
   const T = litresDe(attendues);
@@ -376,7 +379,7 @@ function coutDesVentesDuMois(e) {
   // ----- 5. valorisation -----
   const litresLivres = sommeFr(livraisons.map((l) => l.litres));
   let sansCouche = ZERO;
-  let valAffichee, valPile, scen = null, ventesSortie, coutTotal, pileAffichee, pileEnr, alt = null, cas = new Set(), coutFinalPmp = null;
+  let quartPZ = null, valAffichee, valPile, scen = null, ventesSortie, coutTotal, pileAffichee, pileEnr, alt = null, cas = new Set(), coutFinalPmp = null;
 
   // livraisons -> couches
   const pileLivraisons = (pileDepart) => {
@@ -414,6 +417,13 @@ function coutDesVentesDuMois(e) {
     }
     if (valAffichee.coutInconnu || valPile.coutInconnu) return refus('cout_livraison_inconnu');
     sansCouche = valAffichee.sansCouche;
+    // quart en cours au moment de la mesure du point zéro : la part vendue avant la mesure est inconnue ; on donne l'INTERVALLE du coût (aucun quart compté / tout le quart compté)
+    const quartsPZ = exclues.filter((v) => v.motif === 'quart_du_point_zero' && v.litres !== null && v.position === 'en_cours');
+    if (graine && quartsPZ.length) {
+      const tous = incluses.concat(quartsPZ).sort(ordreVentes), vt = valoriser(pileAffichee, tous);
+      const a = valAffichee.total, b = vt.total;
+      quartPZ = { litres: sommeFr(quartsPZ.map((v) => v.litres)).nombre(), intervalleCoutEur: { de: minFr(a, b).euros(), a: maxFr(a, b).euros() } };
+    }
     // mention : répartition estimée après un jour manquant (question 7)
     if (premierManquant) {
       valAffichee.ventes.forEach((v) => {
@@ -452,6 +462,7 @@ function coutDesVentesDuMois(e) {
   livraisons.forEach((l) => { if (l.cout === null) cas.add('livraison_sans_cout'); });
   if (quartPointZeroEcarte) causes.add('quart_du_point_zero');
   if (livraisonDuPointZero) causes.add('livraison_du_point_zero');
+  if (graine && !graine.avecHeure && (livraisonDuPointZero || quartPointZeroEcarte)) causes.add('point_zero_sans_heure');
   if (joursManquants.length) causes.add('ventes_manquantes');
   [...cas].forEach((c) => { causes.add(c === 'livraison_sans_cout' ? 'prix_achat_manquant' : c); });
 
@@ -582,7 +593,7 @@ function coutDesVentesDuMois(e) {
     etat, motifs: [], causesEstime: causesListe, libellesCauses: causesListe.map((c) => LIBELLES_CAUSES[c] || c), couverture,
     litresVendusConnus: litresVendusConnus.nombre(), litresNonCouverts: litresHorsCalcul.nombre(),
     coutReference: coutReference ? coutReference.euros() : null, coutCalcule: coutTotal.euros(),
-    effetTarif, effetEcart, soldeAExpliquer: solde,
+    effetTarif, effetEcart, soldeAExpliquer: solde, quartDuPointZero: quartPZ,
     ventesManquantes: { jours: joursManquants, marginePartielle: joursManquants.length > 0 },
     exact: { coutCalcule: coutTotal, coutReference },
   });
@@ -620,7 +631,7 @@ function phraseEcart(ev, k) {
   return { texte: 'Si les ' + N + ' L manquants provenaient de l\'ancien stock, la marge serait ' + sens(o) + ' de ' + fmtEur(o) + ' au plus.', borne: o.euros(), sens: o.signe() > 0 ? 'superieure' : 'inferieure', auPlus: true };
 }
 
-const API = { coutDesVentesDuMois, classerVentes, sourceDuTarif, sortir, retirer, METHODES_COUT_CARBURANT, LIBELLES_SOURCE_TARIF, LIBELLES_CAUSES, LIBELLE_PRIX_ACHAT_MANQUANT, LIBELLE_JAUGEAGE, libelleMotif, Fr, fr, UNITE, SEUIL_ECART_PCT, MOIS_NOMS };
+const API = { coutDesVentesDuMois, classerVentes, heureLocale, minutesDe, sourceDuTarif, sortir, retirer, METHODES_COUT_CARBURANT, LIBELLES_SOURCE_TARIF, LIBELLES_CAUSES, LIBELLE_PRIX_ACHAT_MANQUANT, LIBELLE_JAUGEAGE, libelleMotif, Fr, fr, UNITE, SEUIL_ECART_PCT, MOIS_NOMS };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 global.NexusCarburantCoutCouches = API;
 })(typeof window !== 'undefined' ? window : globalThis);

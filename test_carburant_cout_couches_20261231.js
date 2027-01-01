@@ -445,6 +445,41 @@ ep('30 : GNR : une vente le jour d\'une livraison est estimée (ordre inconnu) ;
   assert.strictEqual(gnrDecembre(M).synthese.etat, 'calcule', 'les lignes à 0 L du jour de la livraison n\'estiment rien');
 });
 
+// Point zéro daté du 1er, mesuré au petit matin (06 h 00 locale), AVANT une livraison du même jour (données fictives)
+const QUARTS_PZ = { 1: { debut: '04:00', fin: '06:00' }, 2: { debut: '06:00', fin: '14:00' }, 3: { debut: '05:00', fin: '08:00' } };
+const MESURE_PZ = '2026-11-01T10:00:00Z';   // 06 h 00 à America/Martinique
+function novPointZero(M, plus) {
+  const brutes = [{ id: 'q1', date: '2026-11-01', quart: '1', litres: 100 }, { id: 'q2', date: '2026-11-01', quart: '2', litres: 200 }, { id: 'n2', date: '2026-11-02', quart: '1', litres: 300 }];
+  const cl = M.classerVentes(brutes, { mesureLe: (plus && 'mesureLe' in plus) ? plus.mesureLe : MESURE_PZ, dateReleve: '2026-11-01', fuseau: 'America/Martinique', quarts: QUARTS_PZ });
+  const o = { carburant: 'go', mois: '2026-11', methode: M.METHODES_COUT_CARBURANT.go, grainePointZero: { date: '2026-11-01', litres: 10000, cout: 1.0, avecHeure: !(plus && plus.mesureLe === null) },
+    livraisons: [{ date: '2026-11-01', litres: 5000, cout: 1.1, position: 'apres', ligneId: 'p1' }, { date: '2026-11-01', litres: 777, cout: 9, position: 'avant', ligneId: 'p0' }],
+    ventes: cl.ventes, joursAttendus: ['2026-11-02'], tarifDuMois: { prix: 1.1, sourceType: 'facture_fournisseur' } };
+  if (plus) Object.keys(plus).forEach((k) => { if (k !== 'mesureLe') o[k] = plus[k]; });
+  return M.coutDesVentesDuMois(o);
+}
+ep('31 : point zéro le matin, livraison l\'après-midi du même jour : la livraison est comptée, les ventes avant la mesure non, les ventes après oui, la livraison d\'avant la mesure est déjà dans le stock', (M) => {
+  const cl = M.classerVentes([{ id: 'a', date: '2026-11-01', quart: '1', litres: 1 }, { id: 'b', date: '2026-11-01', quart: '2', litres: 1 }, { id: 'c', date: '2026-11-01', quart: '3', litres: 1 }], { mesureLe: MESURE_PZ, dateReleve: '2026-11-01', fuseau: 'America/Martinique', quarts: QUARTS_PZ });
+  assert.deepStrictEqual(cl.ventes.map((v) => v.position), ['avant', 'apres', 'en_cours'], 'borne : un quart qui finit à l\'instant de la mesure est avant, un quart qui commence à cet instant est après');
+  const r = novPointZero(M, { ventes: cl.ventes.slice(0, 2).map((v, i) => Object.assign({}, v, { litres: [100, 200][i] })).concat([{ id: 'n2', date: '2026-11-02', quart: '1', litres: 300, position: 'apres' }]) });
+  assert.strictEqual(r.statut, 'ok');
+  assert.strictEqual(r.synthese.litresVendusConnus, 500, 'les 200 L du quart 2 (après la mesure) et les 300 L du 2 comptent');
+  assert.strictEqual(r.synthese.litresNonCouverts, 100, 'les 100 L du quart 1 étaient déjà sortis du stock mesuré');
+  assert.deepStrictEqual(r.couchesFin.map((c) => [M.fr(c.litres).nombre(), M.fr(c.cout).nombre()]), [[9500, 1], [5000, 1.1]], 'la livraison de 5 000 L est comptée UNE fois, celle de 777 L (avant la mesure) ne l\'est pas');
+  assert.strictEqual(r.synthese.etat, 'calcule'); assert.strictEqual(r.synthese.coutCalcule, 500);
+});
+ep('32 : point zéro : quart en cours lors de la mesure = intervalle ; sans heure de mesure : comportement actuel (écarte, signale) avec un motif clair', (M) => {
+  const ventes = [{ id: 'q3', date: '2026-11-01', quart: '3', litres: 400, position: 'en_cours' }, { id: 'n2', date: '2026-11-02', quart: '1', litres: 500, position: 'apres' }];
+  const r = novPointZero(M, { ventes });
+  assert.strictEqual(r.synthese.coutCalcule, 500); assert.strictEqual(r.synthese.etat, 'estime'); assert.ok(r.synthese.causesEstime.indexOf('quart_du_point_zero') >= 0);
+  assert.deepStrictEqual(r.synthese.quartDuPointZero, { litres: 400, intervalleCoutEur: { de: 500, a: 900 } }, 'aucun quart compté : 500 ; tout le quart compté : 900');
+  assert.ok(r.synthese.causesEstime.indexOf('point_zero_sans_heure') < 0);
+  // sans mesure_le : ni la livraison ni les ventes du jour ne sont comptées, et le motif le dit
+  const s = novPointZero(M, { mesureLe: null, livraisons: [{ date: '2026-11-01', litres: 5000, cout: 1.1, ligneId: 'p1' }] });
+  assert.strictEqual(s.synthese.etat, 'estime'); assert.ok(s.synthese.causesEstime.indexOf('livraison_du_point_zero') >= 0); assert.ok(s.synthese.causesEstime.indexOf('point_zero_sans_heure') >= 0);
+  assert.ok(/Fournir pointZero\.mesure_le/.test(s.synthese.libellesCauses.join(' ')));
+  assert.strictEqual(s.synthese.quartDuPointZero, null); assert.deepStrictEqual(s.couchesFin.map((c) => M.fr(c.litres).nombre()), [9700], 'la livraison n\'est pas comptée : 10 000 - 300');
+});
+
 // ---------- exécution ----------
 function jouer(M, texte) {
   const echecs = [];
@@ -483,7 +518,7 @@ const MUTANTS = [
   ['signe de margeEur inversé', 'margeEur: coutEurExact.oppose().euros(),', 'margeEur: coutEurExact.euros(),', [6, 24, 25]],
   ['effet de l\'écart ajouté à l\'effet tarif', 'const coutEurExact = sommeFr(parCouche.map((c) => c.exact.coutEur));', 'const coutEurExact = sommeFr(parCouche.map((c) => c.exact.coutEur)).plus(ecart.disponible ? ecart.ecartMin : ZERO);', [24]],
   ['dates manquantes absentes', 'const couverture = { de: joursCouverts[0] || null, a: joursCouverts[joursCouverts.length - 1] || null, joursAttendus: jours.length, joursCouverts: joursCouverts.length, joursManquants, horsPeriode };', 'const couverture = { de: joursCouverts[0] || null, a: joursCouverts[joursCouverts.length - 1] || null, joursAttendus: jours.length, joursCouverts: joursCouverts.length, joursManquants: [], horsPeriode };', [26]],
-  ['total présenté comme complet', 'soldeAExpliquer: solde,\n    ventesManquantes: { jours: joursManquants, marginePartielle: joursManquants.length > 0 },', 'soldeAExpliquer: solde,\n    ventesManquantes: { jours: joursManquants, marginePartielle: false },', [24, 26]],
+  ['total présenté comme complet', 'soldeAExpliquer: solde, quartDuPointZero: quartPZ,\n    ventesManquantes: { jours: joursManquants, marginePartielle: joursManquants.length > 0 },', 'soldeAExpliquer: solde, quartDuPointZero: quartPZ,\n    ventesManquantes: { jours: joursManquants, marginePartielle: false },', [24, 26]],
   ['répartition estimée absente après un jour manquant', 'if (apres && coutsDistinctsApres(pileAffichee, v.debut)) { v.cas.push(\'repartition_estimee\'); }', '', [26]],
   ['ventes antérieures au point zéro comptées', 'if (graine && v.date < graine.date) {', 'if (false) {', [23]],
   ['quart du point zéro compté', 'if (graine && v.date === graine.date && v.position !== \'apres\') {', 'if (false) {', [23]],
@@ -493,6 +528,14 @@ const MUTANTS = [
   ['écart en intervalle traité comme un chiffre unique', 'intervalle: Sflou.signe() > 0,', 'intervalle: false,', [14]],
   ['prix moyen remplacé par le coût de la dernière livraison', 'stock.fois(cout).plus(l.litres.fois(cl)).sur(nouveauStock)', 'cl', [6, 7]],
   ['vente à 0 L le jour d\'une livraison estimée', 'const cas = v.litres.signe() > 0 && ordre.some', 'const cas = ordre.some', [30]],
+  ['borne de fin de quart : un quart qui finit à la mesure est en cours', 'else if (f <= minutesMesure) position = \'avant\';', 'else if (f < minutesMesure) position = \'avant\';', [31]],
+  ['borne de début de quart : un quart qui commence à la mesure est en cours', 'else if (d >= minutesMesure) position = \'apres\';', 'else if (d > minutesMesure) position = \'apres\';', [31]],
+  ['comparaison des instants : date du jour de la mesure mal comparée', 'if (v.date < dateMesure) position = \'avant\';', 'if (v.date <= dateMesure) position = \'avant\';', [31]],
+  ['livraison d\'avant la mesure comptée deux fois', '(l.date === graine.date && l.position === \'apres\')', '(l.date === graine.date && l.position !== null)', [31]],
+  ['livraison de l\'après-midi écartée', '(l.date === graine.date && l.position === \'apres\')', '(false)', [31]],
+  ['quart en cours compté comme vendu avant la mesure sans intervalle', 'if (graine && quartsPZ.length) {', 'if (false) {', [32]],
+  ['sans heure : livraison du jour comptée en silence', 'const livraisonDuPointZero = graine ? livraisonsBrutes.some((l) => l.date === graine.date && l.position !== \'apres\' && l.position !== \'avant\') : false;', 'const livraisonDuPointZero = false;', [32]],
+  ['sans heure : motif absent', 'if (graine && !graine.avecHeure && (livraisonDuPointZero || quartPointZeroEcarte)) causes.add(\'point_zero_sans_heure\');', '', [32]],
   ['horloge ajoutée', 'const UNITE = 100000;', 'const UNITE = 100000; const _maintenant = Date.now();', [28]],
 ];
 function epreuveNumero(nom) { return Number(nom.split(' ')[0]); }

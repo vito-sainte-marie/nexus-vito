@@ -48,6 +48,10 @@ function validerInstantane(o) {
   }
   if (o.pointZero !== undefined && o.pointZero !== null) {
     if (!o.pointZero || !dateValide(o.pointZero.date)) pose('pointZero.date', 'une date AAAA-MM-JJ');
+    else if (o.pointZero.mesure_le !== undefined && o.pointZero.mesure_le !== null) {
+      if (!instantValide(o.pointZero.mesure_le)) pose('pointZero.mesure_le', 'instant ISO 8601 en UTC, ou null');
+      else if (typeof o.fuseau === 'string' && fuseauValide(o.fuseau) && C.heureLocale(o.pointZero.mesure_le, o.fuseau).date !== o.pointZero.date) err.push('champ « pointZero.mesure_le » : en heure locale (' + o.fuseau + ') cet instant tombe le ' + C.heureLocale(o.pointZero.mesure_le, o.fuseau).date + ', pas le ' + o.pointZero.date + ' (date du point zéro)');
+    }
     const carbs = Array.isArray(o.carburants) ? o.carburants : CARBURANTS;
     carbs.forEach((c) => { const l = o.pointZero && o.pointZero.lignes && o.pointZero.lignes[c]; if (l && (!nombreValide(l.litres) || !nombreValide(l.cout))) pose('pointZero.lignes.' + c, '{ "litres": nombre, "cout": nombre en euros par litre }'); });
   }
@@ -72,6 +76,7 @@ function validerInstantane(o) {
   liste('receptions', (r, ch) => {
     if (typeof r.id !== 'string' || !r.id) pose(ch + '.id', 'identifiant de la ligne de réception, texte');
     if (!dateValide(r.date_visite)) pose(ch + '.date_visite', 'AAAA-MM-JJ');
+    if (r.heure_debut != null && !RE_HEURE.test(String(r.heure_debut))) pose(ch + '.heure_debut', 'HH:MM en heure locale, ou null');
     if (CARBURANTS.indexOf(r.carburant) < 0) pose(ch + '.carburant', 'go, sp95 ou gnr');
     if (!nombreValide(r.quantite_mesuree_l)) pose(ch + '.quantite_mesuree_l', 'nombre de litres');
     if (r.cout_achat_par_litre != null && !nombreValide(r.cout_achat_par_litre)) pose(ch + '.cout_achat_par_litre', 'nombre en euros par litre, ou null (livraison sans coût)');
@@ -121,10 +126,16 @@ function tarifDuMois(o, c, mois) {
   const trace = plusRecent(o.traces.filter((t) => t.cible_type === 'tarif_achat' && t.tarif_id === meilleure.id), 'created_at');
   return { prix: meilleure.prix_achat_par_litre, sourceType: meilleure.source_type, traceSource: trace ? trace.source : null, referenceTarif: (trace && trace.reference_tarif) || meilleure.reference_tarif || null };
 }
+// Livraison du jour du point zéro : comparée à l'instant de la mesure (borne incluse : une livraison à l'instant exact de la mesure est postérieure). Sans heure de mesure ou sans heure de livraison : inconnue.
+function positionLivraison(o, graine, r) {
+  if (!graine || r.date_visite !== graine.date || !o.pointZero.mesure_le || r.heure_debut == null) return null;
+  const m = C.heureLocale(o.pointZero.mesure_le, o.fuseau).minutes, h = C.minutesDe(r.heure_debut);
+  return h >= m ? 'apres' : 'avant';
+}
 function entreesDuMois(o, c, mois, etat) {
   const fuseau = o.fuseau, premier = mois + '-01';
   const pz = o.pointZero && o.pointZero.lignes && o.pointZero.lignes[c] ? { date: o.pointZero.date, litres: o.pointZero.lignes[c].litres, cout: o.pointZero.lignes[c].cout } : null;
-  const graine = pz && pz.date.slice(0, 7) === mois ? pz : null;
+  const graine = pz && pz.date.slice(0, 7) === mois ? Object.assign({}, pz, { avecHeure: !!(o.pointZero.mesure_le) }) : null;
   const jusqu = o.jusqu_au || '9999-12-31';
   const joursAttendus = joursDuMois(mois).filter((d) => d <= jusqu);
   // relevé du 1er : le plus récent enregistré à cette date ; à défaut, le niveau dérivé d'un jour non travaillé (valeur fournie, aucun instant de mesure)
@@ -133,7 +144,7 @@ function entreesDuMois(o, c, mois, etat) {
   const derive = (o.niveaux_derives || []).find((r) => r.date === premier && r[c] != null);
   let releve = null, classement;
   const lignesVentes = (o.ventes || []).filter((r) => r.date.slice(0, 7) === mois).map((r) => ({ id: r.date + '#' + r.quart, date: r.date, quart: String(r.quart), litres: r[COLONNE_VENTES[c]] == null ? null : r[COLONNE_VENTES[c]] }));
-  if (graine) classement = C.classerVentes(lignesVentes, { mesureLe: null, dateReleve: graine.date, fuseau, quarts: o.quarts });
+  if (graine) classement = C.classerVentes(lignesVentes, { mesureLe: o.pointZero.mesure_le || null, dateReleve: graine.date, fuseau, quarts: o.quarts });
   else if (rel) {
     releve = { litres: niveauDuReleve(rel, c), date: rel.date };
     classement = C.classerVentes(lignesVentes, { mesureLe: rel.mesure_le || rel.created_at || null, dateReleve: rel.date, fuseau, quarts: o.quarts });
@@ -152,7 +163,7 @@ function entreesDuMois(o, c, mois, etat) {
     chaineEnregistreeComplete: etat.chaineEnregistreeComplete, historiqueSoldes: etat.historique || [],
     releveDu1er: releve ? { litres: releve.litres, date: releve.date, dateMesure: releve.dateMesure } : null,
     grainePointZero: graine,
-    livraisons: receptions.map((r) => ({ date: r.date_visite, litres: r.quantite_mesuree_l, cout: r.cout_achat_par_litre == null ? null : r.cout_achat_par_litre, cas: r.cas || null, ligneId: r.id })),
+    livraisons: receptions.map((r) => ({ date: r.date_visite, litres: r.quantite_mesuree_l, cout: r.cout_achat_par_litre == null ? null : r.cout_achat_par_litre, cas: r.cas || null, ligneId: r.id, position: positionLivraison(o, graine, r) })),
     ventes: classement.ventes, tracesLignes, joursAttendus, tarifDuMois: tarifDuMois(o, c, mois),
   };
 }
