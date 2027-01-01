@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="sombre">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NEXUS Pulse : maquettes haute fidélité (PULSE-01)</title>
+<!-- Maquette de conception, aucune implémentation : aucune donnée réelle, aucun accès réseau hors polices. Toutes les valeurs sont ILLUSTRATIVES.
+     Réutilise sans les modifier : nexus-entete.css (classes .nx-entete, .nx-entete--standard, .nx-surtitre, .nx-titre, .nx-signature, .nx-champs, .nx-champ),
+     les jetons de nexus-theme.js (Sombre et Jour, valeurs recopiées) et les icônes assets/icones/v2. Seules les classes préfixées mq- sont propres à la maquette (cadre et mise en page). -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Manrope:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../nexus-entete.css">
+<style>
+:root{
+  --bg:#0B0F14; --panel:#141B22; --panel-raised:#1A222C; --hairline:#242E38; --text:#EDF1F5; --text-mid:#8A96A5; --text-dim:#57626F;
+  --cyan:#4FC3D9; --green:#34D399; --green-dim:#153629; --amber:#F5A623; --amber-dim:#3A2E14; --red:#F0575A; --red-dim:#3A1D1F; --on-cyan:#04141A;
+  --panel-hover:rgba(255,255,255,.05); --veil:rgba(0,0,0,.55);
+  --sans:'IBM Plex Sans',system-ui,sans-serif; --mono:'IBM Plex Mono',ui-monospace,monospace;
+}
+:root[data-theme="jour"]{
+  --bg:#F4F6F8; --panel:#FFFFFF; --panel-raised:#EEF2F5; --hairline:#D5DCE3; --text:#0F172A; --text-mid:#475569; --text-dim:#56657A;
+  --cyan:#0B7285; --green:#047857; --green-dim:#D1FAE5; --amber:#B45309; --amber-dim:#FEF3C7; --red:#B91C1C; --red-dim:#FEE2E2; --on-cyan:#FFFFFF;
+  --panel-hover:rgba(15,23,42,.05); --veil:rgba(15,23,42,.45);
+}
+*{box-sizing:border-box} html,body{margin:0}
+body{background:#0a0d11; color:var(--text); font-family:var(--sans); font-size:14px}
+:root[data-theme="jour"] body{background:#dfe4e9}
+.mq-barre{position:sticky; top:0; z-index:50; display:flex; flex-wrap:wrap; gap:14px 22px; align-items:center; padding:10px 16px; background:#05070a; color:#EDF1F5; border-bottom:1px solid #242E38; font-size:13px}
+.mq-barre b{font-weight:600} .mq-groupe{display:flex; gap:4px; align-items:center; flex-wrap:wrap}
+.mq-barre button{font:inherit; color:#EDF1F5; background:#141B22; border:1px solid #2c3845; border-radius:8px; padding:6px 10px; cursor:pointer}
+.mq-barre button[aria-pressed="true"]{background:#4FC3D9; color:#04141A; border-color:#4FC3D9; font-weight:600}
+.mq-note{padding:8px 16px; background:#3A2E14; color:#F5A623; font-size:12.5px}
+.mq-scene{padding:20px; overflow:auto}
+.mq-cadre-boite{margin:0 auto; position:relative}
+.mq-cadre{position:absolute; left:0; top:0; transform-origin:0 0; background:var(--bg); color:var(--text); overflow:hidden; border:1px solid var(--hairline); border-radius:14px; container-type:inline-size; container-name:mq; display:flex; box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.mq-legende{max-width:1100px; margin:18px auto 40px; color:var(--text-mid); font-size:13px; line-height:1.55}
+:root[data-theme="jour"] .mq-legende{color:#334155}
+.mq-legende h2{font-size:15px; color:inherit; margin:16px 0 6px}
+.mq-legende code{font-family:var(--mono); font-size:12px}
+/* ---- coquille de l'application ---- */
+.mq-app{flex:1; min-width:0; display:flex; flex-direction:column; height:100%}
+.mq-corps{flex:1; min-height:0; overflow:auto; padding:12px 12px 24px}
+.mq-lat{display:none; flex:0 0 232px; flex-direction:column; background:var(--panel); border-right:1px solid var(--hairline); height:100%}
+.mq-lat.reduit{flex-basis:64px}
+@container mq (min-width:760px){ .mq-lat{display:flex} .mq-lat:not(.reduit){flex-basis:64px} .mq-lat:not(.reduit) .mq-lib{display:none} }
+@container mq (min-width:1100px){ .mq-lat:not(.reduit){flex-basis:232px} .mq-lat:not(.reduit) .mq-lib{display:revert} }
+.mq-marque{display:flex; align-items:center; gap:10px; padding:14px 14px 10px; font-weight:700; letter-spacing:.12em; font-size:13px}
+.mq-marque i{width:22px; height:22px; border-radius:6px; background:var(--cyan); display:inline-block; flex:0 0 auto}
+.mq-lat nav{flex:1; overflow:auto; padding:4px 8px}
+.mq-it{display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:8px; color:var(--text-mid); font-size:13.5px; border:1px solid transparent; min-height:36px; white-space:nowrap}
+.mq-it:hover{background:var(--panel-hover); border-color:var(--hairline)}
+.mq-it.actif{color:var(--text); background:color-mix(in srgb,var(--cyan) 12%,var(--panel)); border-color:color-mix(in srgb,var(--cyan) 45%,var(--hairline))}
+.mq-it img{width:20px; height:20px; flex:0 0 auto}
+.mq-cat{display:flex; align-items:center; justify-content:space-between; padding:9px 10px 5px; margin-top:6px; font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:var(--text-dim); font-weight:600}
+.mq-cat .mq-chev{font-family:var(--mono); font-size:11px}
+.mq-sous{margin-left:6px; border-left:1px solid var(--hairline); padding-left:6px}
+.mq-lat footer{border-top:1px solid var(--hairline); padding:8px}
+.mq-tip{position:relative}
+.mq-tip .mq-bulle{position:absolute; left:58px; top:4px; background:var(--panel-raised); border:1px solid var(--hairline); border-radius:8px; padding:5px 9px; font-size:12px; color:var(--text); white-space:nowrap; z-index:5}
+/* ---- en-tête permanent ---- */
+.mq-top{display:flex; align-items:center; gap:10px; padding:8px 12px; border-bottom:1px solid var(--hairline); background:var(--panel); min-height:52px}
+.mq-station{font-weight:600; font-size:14px} .mq-station small{display:block; font-weight:400; font-size:11.5px; color:var(--text-mid)}
+.mq-rech{flex:1; max-width:480px; margin-left:auto; margin-right:auto; display:flex; align-items:center; gap:8px; padding:0 12px; height:36px; border:1px solid var(--hairline); border-radius:8px; background:var(--bg); color:var(--text-mid); font-size:13px}
+.mq-rech kbd{margin-left:auto; font-family:var(--mono); font-size:11px; border:1px solid var(--hairline); border-radius:5px; padding:1px 6px; color:var(--text-mid)}
+.mq-btn-i{width:44px; height:44px; display:inline-flex; align-items:center; justify-content:center; border-radius:10px; border:1px solid transparent; color:var(--text-mid); background:transparent; position:relative}
+@container mq (min-width:760px){ .mq-btn-i{width:36px; height:36px} }
+.mq-btn-i:hover{background:var(--panel-hover); border-color:var(--hairline)}
+.mq-avatar{width:32px; height:32px; border-radius:50%; background:var(--panel-raised); border:1px solid var(--hairline); display:inline-flex; align-items:center; justify-content:center; font-weight:600; font-size:12px; color:var(--text)}
+.mq-manq{width:20px; height:20px; border:1.5px dashed var(--text-dim); border-radius:6px; display:inline-block}
+.mq-masque-bureau{display:none} @container mq (min-width:760px){ .mq-masque-bureau{display:revert} .mq-masque-mobile{display:none !important} }
+/* ---- bandeau (classes Brief et Tempo, jamais redéfinies) ---- */
+.mq-bandeau{position:relative}
+.mq-bandeau .nx-entete{margin:0; min-height:0}
+.mq-photo{position:absolute; right:0; top:0; bottom:0; width:38%; z-index:-1; background:url("../../../assets/accueil/accueil-station-vito-800.webp") center/cover; opacity:.55; -webkit-mask-image:linear-gradient(90deg,transparent,#000 55%); mask-image:linear-gradient(90deg,transparent,#000 55%)}
+:root[data-theme="jour"] .mq-photo{background-image:url("../../../assets/accueil/accueil-station-vito-800.webp"); opacity:.5}
+.mq-photo.nuit{background-image:url("../../../assets/accueil/accueil-station-vito-nuit-800.webp")}
+.mq-entete-ligne{display:flex; align-items:flex-end; gap:16px; flex-wrap:wrap}
+.mq-service{margin-left:auto; min-height:44px; padding:0 18px; border-radius:8px; border:1px solid var(--cyan); background:var(--cyan); color:var(--on-cyan); font:600 14px var(--sans); display:inline-flex; align-items:center; gap:8px; cursor:pointer}
+.mq-service.sec{background:transparent; color:var(--cyan)}
+.mq-fraich{display:inline-flex; align-items:center; gap:6px; font-size:12px; color:var(--text-mid)}
+.mq-fraich b{font-weight:500; color:var(--text)}
+/* ---- grille de composition ---- */
+.mq-titre{font-size:12px; letter-spacing:.1em; text-transform:uppercase; color:var(--text-mid); font-weight:600; margin:16px 2px 8px; display:flex; align-items:center; justify-content:space-between}
+.mq-titre a{font-size:12px; text-transform:none; letter-spacing:0; color:var(--cyan); font-weight:500}
+.mq-etats{display:grid; grid-template-columns:repeat(3,1fr); gap:8px}
+@container mq (min-width:1100px){ .mq-etats{grid-template-columns:repeat(6,1fr); gap:10px} }
+.mq-carte{background:var(--panel); border:1px solid var(--hairline); border-radius:12px; padding:10px; display:flex; flex-direction:column; gap:6px; min-height:104px; transition:transform .18s, border-color .18s}
+.mq-carte:hover{transform:translateY(-1px); border-color:color-mix(in srgb,var(--cyan) 40%,var(--hairline))}
+.mq-carte .nom{display:flex; align-items:center; gap:7px; font-size:13px; font-weight:600; line-height:1.2; min-height:32px}
+.mq-carte .nom img{width:22px; height:22px; flex:0 0 auto}
+.mq-badge{display:inline-flex; align-items:center; gap:5px; align-self:flex-start; font-size:11.5px; font-weight:600; padding:2px 8px; border-radius:8px; border:1px solid currentColor; line-height:1.3}
+.mq-badge svg{width:9px; height:9px; flex:0 0 auto}
+.mq-ok{color:var(--green); background:var(--green-dim)} .mq-vig{color:var(--amber); background:var(--amber-dim)} .mq-crit{color:var(--red); background:var(--red-dim)} .mq-ind{color:var(--text-mid); background:var(--panel-raised)}
+.mq-val{margin-top:auto; font-family:var(--mono); font-size:15px; font-weight:500; min-height:20px}
+.mq-val small{font-size:11px; color:var(--text-mid); font-family:var(--sans); margin-left:4px}
+.mq-deux{display:grid; grid-template-columns:1fr; gap:12px}
+@container mq (min-width:1100px){ .mq-deux{grid-template-columns:1.25fr 1fr} }
+.mq-bloc{background:var(--panel); border:1px solid var(--hairline); border-radius:12px; overflow:hidden}
+.mq-prio{display:flex; align-items:center; gap:10px; padding:10px 12px; min-height:52px; border-top:1px solid var(--hairline)}
+.mq-prio:first-child{border-top:0} .mq-prio:hover{background:var(--panel-hover)}
+.mq-prio img{width:24px; height:24px; flex:0 0 auto}
+.mq-prio .t{flex:1; min-width:0; font-size:13.5px; line-height:1.3} .mq-prio .t small{display:block; color:var(--text-mid); font-size:11.5px}
+.mq-prio .n{font-family:var(--mono); font-size:13px}
+.mq-chev{color:var(--text-dim); font-family:var(--mono)}
+.mq-pil{display:grid; grid-template-columns:repeat(2,1fr)}
+.mq-pil .c{display:flex; align-items:center; gap:10px; padding:12px; border-top:1px solid var(--hairline); border-left:1px solid var(--hairline); min-height:56px; font-size:13.5px; font-weight:600}
+.mq-pil .c:nth-child(-n+2){border-top:0} .mq-pil .c:nth-child(odd){border-left:0}
+.mq-pil .c img{width:28px; height:28px} .mq-pil small{display:block; font-weight:400; color:var(--text-mid); font-size:11.5px}
+.mq-outils{display:grid; grid-template-columns:repeat(4,1fr); gap:6px; padding:10px}
+@container mq (min-width:760px){ .mq-outils{grid-template-columns:repeat(8,1fr)} }
+.mq-o{display:flex; flex-direction:column; align-items:center; gap:4px; padding:8px 4px; border-radius:10px; font-size:11.5px; text-align:center; line-height:1.2; min-height:70px; border:1px solid transparent; position:relative}
+.mq-o:hover{background:var(--panel-hover); border-color:var(--hairline)} .mq-o img{width:32px; height:32px}
+.mq-o .pt{position:absolute; top:4px; right:10px; font-family:var(--mono); font-size:10.5px; color:var(--amber)}
+.mq-vide{padding:22px 16px; text-align:center; color:var(--text-mid)} .mq-vide b{display:block; color:var(--text); font-size:15px; margin-bottom:6px}
+.mq-bt{display:inline-flex; align-items:center; margin-top:10px; min-height:44px; padding:0 16px; border-radius:8px; border:1px solid var(--cyan); color:var(--cyan); font-weight:600; background:transparent}
+.mq-reprise{display:flex; align-items:center; gap:10px; padding:10px 12px; border-top:1px dashed var(--hairline); font-size:13px}
+.mq-reprise:first-of-type{border-top:0}
+.mq-sq{background:linear-gradient(90deg,var(--panel-raised),var(--hairline),var(--panel-raised)); border-radius:6px; height:14px; width:60%}
+/* ---- barre inférieure mobile ---- */
+.mq-bas{display:flex; border-top:1px solid var(--hairline); background:var(--panel); padding-bottom:env(safe-area-inset-bottom,0); flex:0 0 auto}
+.mq-bas a{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-height:56px; font-size:11px; color:var(--text-mid)}
+.mq-bas a.actif{color:var(--cyan); font-weight:600} .mq-bas img{width:24px; height:24px}
+.mq-bas .secu{height:0}
+.mq-voile{position:absolute; inset:0; background:var(--veil); display:flex; align-items:flex-end}
+.mq-feuille{background:var(--panel); border-radius:16px 16px 0 0; width:100%; max-height:86%; overflow:auto; padding:14px}
+/* ---- paramètres, favoris ---- */
+.mq-param{display:grid; gap:12px; grid-template-columns:1fr}
+@container mq (min-width:1100px){ .mq-param{grid-template-columns:1fr 1fr} }
+.mq-ligne{display:flex; align-items:center; gap:10px; padding:8px 12px; min-height:48px; border-top:1px solid var(--hairline); font-size:13.5px}
+.mq-ligne:first-child{border-top:0}
+.mq-ligne img{width:24px; height:24px} .mq-ligne .t{flex:1}
+.mq-b{min-width:44px; min-height:36px; border-radius:8px; border:1px solid var(--hairline); background:var(--panel-raised); color:var(--text); font:500 13px var(--sans); display:inline-flex; align-items:center; justify-content:center; padding:0 10px}
+.mq-b.p{border-color:var(--cyan); color:var(--cyan)} .mq-poignee{color:var(--text-dim); font-family:var(--mono); cursor:grab}
+.mq-champ{display:flex; align-items:center; gap:8px; margin:10px 12px; padding:0 12px; height:40px; border:1px solid var(--hairline); border-radius:8px; background:var(--bg); color:var(--text-mid); font-size:13px}
+.mq-fil{font-size:12px; color:var(--text-mid); padding:12px 4px 0}
+.mq-focus{outline:2px solid var(--cyan); outline-offset:2px}
+@media (prefers-reduced-motion:reduce){ .mq-carte{transition:none} }
+</style>
+</head>
+<body>
+<div class="mq-barre" role="toolbar" aria-label="Commandes de la maquette">
+  <b>NEXUS Pulse · PULSE-01</b>
+  <span class="mq-groupe">Thème <button data-k="theme" data-v="sombre">Nuit</button><button data-k="theme" data-v="jour">Jour</button></span>
+  <span class="mq-groupe">Écran
+    <button data-k="ecran" data-v="pulse">Pulse</button><button data-k="ecran" data-v="menu">Menu déployé</button><button data-k="ecran" data-v="reduit">Menu réduit</button>
+    <button data-k="ecran" data-v="favoris">Paramètres : Mes favoris</button><button data-k="ecran" data-v="vide">Sans favoris</button>
+  </span>
+  <span class="mq-groupe">État <button data-k="etat" data-v="normal">Normal</button><button data-k="etat" data-v="charge">Chargement</button><button data-k="etat" data-v="indispo">Données indisponibles</button></span>
+  <span class="mq-groupe">Format
+    <button data-k="fmt" data-v="1440x900">Bureau 1440 x 900</button><button data-k="fmt" data-v="1280x720">Bureau 1280 x 720</button><button data-k="fmt" data-v="1536x864">1536 x 864</button><button data-k="fmt" data-v="1920x1080">1920 x 1080</button>
+    <button data-k="fmt" data-v="1024x768">Tablette 1024</button><button data-k="fmt" data-v="768x1024">Tablette 768</button>
+    <button data-k="fmt" data-v="430x932">Mobile 430</button><button data-k="fmt" data-v="390x844">Mobile 390</button><button data-k="fmt" data-v="375x812">Mobile 375</button><button data-k="fmt" data-v="320x640">Mobile 320</button>
+  </span>
+  <span id="mq-echelle" style="color:#8A96A5"></span>
+</div>
+<div class="mq-note">Données ILLUSTRATIVES : aucune valeur ci-dessous ne vient d'un moteur ni de Production. Les sources réelles de chaque carte et de chaque priorité sont dans <code>audit-pulse-00.md</code>, section 3. Les cadres en pointillés signalent une icône à produire ou une fonction à valider.</div>
+<div class="mq-scene"><div class="mq-cadre-boite" id="mq-boite"><div class="mq-cadre" id="mq-cadre"></div></div></div>
+<div class="mq-legende">
+  <h2>Lecture de la maquette</h2>
+  Le bandeau réutilise <code>.nx-entete.nx-entete--standard</code> (variante du Brief) avec <code>.nx-surtitre</code>, <code>.nx-titre</code> (Manrope 500, 40 px bureau, 32 px mobile, espacement -0,035 em) et <code>.nx-signature</code>, exactement comme Brief et Tempo.
+  Aucune nouvelle classe de titre, aucun logo ni pictogramme propre à Pulse. Les classes <code>mq-</code> ne servent qu'à cadrer et disposer la maquette.
+  <h2>États métier</h2>
+  Chaque état est écrit en toutes lettres avec une forme (rond, triangle, carré, tiret) en plus de la couleur. Les mots sont ceux des moteurs existants (Sous contrôle, À surveiller, À actualiser, À corriger, Maîtrise non mesurée, Non noté, Données insuffisantes) ; la maquette n'en invente aucun. Le gris dit « indéterminé », jamais « normal ».
+</div>
+<script>
+(function(){
+'use strict';
+var S={theme:'sombre',ecran:'pulse',etat:'normal',fmt:'1440x900'};
+var ICO='../../../assets/icones/v2/';
+function ico(id,t){return '<img alt="" aria-hidden="true" src="'+ICO+id+'/'+id+(t&&t<=24?'-24.svg':'@1x.webp')+'">';}
+function manq(){return '<span class="mq-manq" title="Icône à produire"></span>';}
+var FORME={ok:'<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="currentColor"/></svg>',vig:'<svg viewBox="0 0 10 10"><path d="M5 1 9.2 9H.8z" fill="currentColor"/></svg>',crit:'<svg viewBox="0 0 10 10"><rect x="1" y="1" width="8" height="8" fill="currentColor"/></svg>',ind:'<svg viewBox="0 0 10 10"><rect x="1" y="4.2" width="8" height="1.6" fill="currentColor"/></svg>'};
+function badge(c,txt){return '<span class="mq-badge mq-'+c+'">'+FORME[c]+txt+'</span>';}
+var ETATS=[['mod-carburants','Carburants','ok','Sous contrôle','14 820','L hier'],['mod-produits','Commerce','ind','Maîtrise non mesurée','',''],['mod-capital','Marge','vig','À surveiller','31,2','%'],['mod-fdj','FDJ','vig','À actualiser','4','écarts'],['mod-verify','Opérations','crit','À corriger','2','retards'],['mod-evaluations','Équipe','ind','Non noté','','']];
+var PRIO=[['mod-verify','Contrôles Verify à effectuer','2 sur 2 du jour','2','Immédiate','aujourd’hui'],['mod-fdj-operations','Écarts FDJ à examiner','3 validés sur 7 jours','3','Moyenne',''],['mod-dates-courtes','Tournée Dates courtes à certifier','Rayon boissons','1','Moyenne','cette semaine'],['mod-controle-inventaire','Contrôle inventaire en attente','','1','Faible',''],['mod-imports','Import à traiter','Ventes du 12/12','1','Immédiate','']];
+var PIL=[['mod-cockpit','Cockpit','Leviers et décisions',1],['mod-brief','Brief NEXUS','Résultats périodiques',1],['mod-rapport','Rapport NEXUS','Rapport de direction',1],['mod-tempo','Tempo','Objectifs et projections',1]];
+var FAV=[['mod-verify','Verify','2'],['mod-fdj','FDJ',''],['mod-inventaire','Inventaire',''],['mod-dates-courtes','Dates courtes','1'],['mod-missions','Missions','3'],['mod-produits','Produits',''],['mod-carburants','Carburants',''],['mod-planning','Planning','']];
+var MENU=[['Piloter',[['mod-cockpit','Cockpit'],['mod-brief','Brief NEXUS'],['mod-rapport','Rapport NEXUS'],['mod-tempo','Tempo'],['mod-radar','Radar du Manager']]],['Performer',[['mod-produits','Produits'],['mod-carburants-performance','Carburants Performance'],['mod-fdj-performance','FDJ Performance']]],['Exécuter',[['mod-verify','Verify'],['mod-inventaire','Inventaire'],['mod-dates-courtes','Dates courtes'],['mod-missions','Missions']]],['Équipe',[['mod-evaluations','Évaluations'],['mod-resultats','Résultats'],['mod-paye','Paye']]],['Comptes clients',[['mod-comptes-clients','Comptes clients']]],['Aide',[['mod-aide','Aide'],['mod-journal','Journal']]],['Administrer',[['mod-parametres','Paramètres'],['mod-imports','Imports']]]];
+function dims(){var p=S.fmt.split('x');return {w:+p[0],h:+p[1]};}
+function etatsHtml(){
+  if(S.etat==='charge')return ETATS.map(function(){return '<div class="mq-carte" aria-busy="true"><div class="mq-sq" style="width:70%"></div><div class="mq-sq" style="width:45%"></div><div class="mq-sq" style="margin-top:auto;width:35%"></div></div>';}).join('');
+  return ETATS.map(function(e){var etat=S.etat==='indispo'?['ind','Données insuffisantes','','']:[e[2],e[3],e[4],e[5]];
+    var v=S.etat==='indispo'?'<span style="color:var(--text-mid)">Données indisponibles</span>':(e[2]==='ind'?'<span style="color:var(--text-mid);font-size:12px;font-family:var(--sans)">Aucune mesure</span>':(e[4]+(e[5]?'<small>'+e[5]+'</small>':'')));
+    if(e[1]==='Commerce'&&S.etat!=='indispo')v='<span style="font-family:var(--sans);font-size:12px;color:var(--text-mid)">Aucune mesure de maîtrise</span>';
+    return '<a class="mq-carte" tabindex="0">'+'<span class="nom">'+ico(e[0],24)+e[1]+'</span>'+badge(etat[0],etat[1])+'<span class="mq-val">'+v+'</span></a>';}).join('');}
+function prioHtml(){
+  if(S.etat==='charge')return [1,2,3,4].map(function(){return '<div class="mq-prio"><div class="mq-sq" style="width:24px;height:24px"></div><div class="mq-sq" style="flex:1"></div></div>';}).join('');
+  if(S.etat==='indispo')return '<div class="mq-vide"><b>Priorités indisponibles</b>La lecture a échoué. Aucune priorité n’est supposée : réessayez.<br><span class="mq-bt">Réessayer</span></div>';
+  var max=S.fmt.split('x')[0]<760?4:5;
+  return PRIO.slice(0,max).map(function(p){var c=p[4]==='Immédiate'?'crit':p[4]==='Moyenne'?'vig':'ind';return '<a class="mq-prio" tabindex="0">'+ico(p[0],24)+'<span class="t">'+p[1]+'<small>'+(p[2]||'')+(p[5]?(p[2]?' · ':'')+'échéance '+p[5]:'')+'</small></span>'+badge(c,p[4])+'<span class="n">'+p[3]+'</span><span class="mq-chev">›</span></a>';}).join('')+'<div class="mq-prio" style="min-height:44px"><a style="color:var(--cyan);font-weight:500;font-size:13px">Voir toutes les priorités (12) ›</a></div>';}
+function outilsHtml(){
+  if(S.ecran==='vide')return '<div class="mq-vide"><b>Personnalisez votre espace de travail.</b>Aucun favori n’est choisi : NEXUS n’en impose aucun.<br><span class="mq-bt">Configurer mes favoris</span></div>';
+  if(S.etat==='charge')return '<div class="mq-outils">'+FAV.map(function(){return '<div class="mq-o"><div class="mq-sq" style="width:32px;height:32px"></div><div class="mq-sq" style="width:70%"></div></div>';}).join('')+'</div>';
+  return '<div class="mq-outils">'+FAV.map(function(f){return '<a class="mq-o" tabindex="0">'+(f[2]?'<span class="pt">'+f[2]+'</span>':'')+ico(f[0],32)+'<span>'+f[1]+'</span></a>';}).join('')+'</div>';}
+function bandeau(mob){
+  var jour=S.theme==='jour';
+  return '<div class="mq-bandeau"><header class="nx-entete nx-entete--standard"><div class="mq-photo'+(jour?'':' nuit')+'" aria-hidden="true"></div>'
+  +'<p class="nx-surtitre">NEXUS · Piloter</p><h1 class="nx-titre">Pulse</h1>'
+  +'<p class="nx-signature">Bonjour Camille. <span>Samedi 13 décembre.</span></p>'
+  +'<div class="mq-entete-ligne" style="margin-top:8px"><span class="nx-champs" style="margin:0"><span class="nx-champ"><span class="nx-etiq">Station</span><span class="nx-val">Station illustrative</span></span></span>'
+  +'<span class="mq-fraich">'+badge(S.etat==='indispo'?'ind':'ok',S.etat==='indispo'?'Fraîcheur inconnue':'À jour')+'<span>Données au <b>12/12, 23 h 40</b></span></span>'
+  +'<a class="mq-service" tabindex="0">'+(mob?'Reprendre mon service':'Accéder à mon service en cours')+'</a></div>'
+  +'</header></div>';}
+function top(mob){
+  return '<div class="mq-top">'+(mob?ico('mod-accueil',24)+'<span class="mq-station">Station illustrative</span><span style="flex:1"></span><a class="mq-btn-i" aria-label="Rechercher">'+manq()+'</a><a class="mq-btn-i" aria-label="Notifications (à valider)">'+manq()+'</a>':
+   '<span class="mq-station">Station illustrative<small>Manager</small></span><div class="mq-rech">'+manq()+'Rechercher un module, une fonction…<kbd>⌘ K</kbd></div><a class="mq-btn-i" aria-label="Notifications (à valider)">'+manq()+'</a>')
+   +'<a class="mq-avatar" aria-label="Profil et déconnexion">CM</a></div>';}
+function lateral(red,ouvert){
+  var h='<aside class="mq-lat'+(red?' reduit':'')+'"><div class="mq-marque"><i></i><span class="mq-lib">NEXUS</span></div><nav>';
+  h+='<a class="mq-it actif mq-tip">'+ico('mod-accueil',24)+'<span class="mq-lib">Pulse</span>'+(red?'<span class="mq-bulle">Pulse</span>':'')+'</a>';
+  h+='<div class="mq-cat"><span class="mq-lib">Mes favoris</span></div>';
+  if(S.ecran==='vide')h+='<div class="mq-it mq-lib" style="font-size:12px;color:var(--text-dim);white-space:normal">Aucun favori. Configurez-les dans les Paramètres.</div>';
+  else FAV.slice(0,4).forEach(function(f){h+='<a class="mq-it">'+ico(f[0],24)+'<span class="mq-lib">'+f[1]+'</span></a>';});
+  MENU.forEach(function(c,i){var o=(ouvert===undefined?i===0:ouvert===i);
+    h+='<div class="mq-cat"><span class="mq-lib">'+c[0]+'</span><span class="mq-chev mq-lib">'+(o?'−':'+')+'</span></div>';
+    if(o)h+='<div class="'+(red?'':'mq-sous')+'">'+c[1].map(function(m){return '<a class="mq-it">'+ico(m[0],24)+'<span class="mq-lib">'+m[1]+'</span></a>';}).join('')+'</div>';});
+  h+='</nav><footer><a class="mq-it">'+ico('mod-parametres',24)+'<span class="mq-lib">Paramètres</span></a><a class="mq-it"><span class="mq-avatar" style="width:24px;height:24px;font-size:10px">CM</span><span class="mq-lib">Profil</span></a></footer></aside>';
+  return h;}
+function bas(w,actif){
+  var it=[['mod-accueil','Pulse'],['mod-cockpit','Cockpit'],['mod-tempo','Tempo'],[null,'Équipe'],[null,'Menu']];
+  return '<nav class="mq-bas mq-masque-bureau" aria-label="Navigation principale">'+it.map(function(x){return '<a class="'+(x[1]===actif?'actif':'')+'">'+(x[0]?ico(x[0],24):manq())+'<span>'+x[1]+'</span></a>';}).join('')+'</nav>';}
+function pulseCorps(mob){
+  return bandeau(mob)
+  +'<div class="mq-titre">État de la station</div><div class="mq-etats">'+etatsHtml()+'</div>'
+  +'<div class="mq-deux"><div><div class="mq-titre">Mes priorités</div><div class="mq-bloc">'+prioHtml()+'</div></div>'
+  +'<div class="mq-masque-mobile"><div class="mq-titre">Pilotage</div><div class="mq-bloc"><div class="mq-pil">'+PIL.map(function(p){return '<a class="c" tabindex="0">'+ico(p[0],32)+'<span>'+p[1]+'<small>'+p[2]+'</small></span></a>';}).join('')+'</div></div></div></div>'
+  +'<div class="mq-titre">Mes outils<a>Configurer</a></div><div class="mq-bloc">'+outilsHtml()+'</div>'
+  +'<div class="mq-titre">Reprendre mon activité <span style="text-transform:none;letter-spacing:0;font-weight:400;color:var(--amber)">à valider (PULSE-05)</span></div><div class="mq-bloc">'
+  +'<div class="mq-reprise">'+ico('mod-inventaire',24)+'<span style="flex:1">Inventaire en cours, rayon boissons</span><span class="mq-chev">›</span></div>'
+  +'<div class="mq-reprise">'+ico('mod-fdj',24)+'<span style="flex:1">Brouillon FDJ du quart du matin</span><span class="mq-chev">›</span></div></div>';}
+function favorisCorps(){
+  var cat=MENU.reduce(function(a,c){return a.concat(c[1]);},[]).filter(function(m){return FAV.every(function(f){return f[0]!==m[0];});}).slice(0,6);
+  return '<div class="mq-fil">Paramètres › Personnalisation › <b style="color:var(--text)">Mes favoris</b></div><div class="mq-titre" style="margin-top:6px">Mes favoris</div><div class="mq-param"><div class="mq-bloc"><div class="mq-titre" style="margin:12px 12px 0">Mes favoris · '+FAV.length+' sur 12</div>'
+  +(S.ecran==='vide'?'<div class="mq-vide"><b>Aucun favori.</b>Ajoutez des modules depuis le catalogue.</div>':FAV.map(function(f,i){return '<div class="mq-ligne"><span class="mq-poignee mq-masque-mobile" aria-label="Glisser pour réordonner">⋮⋮</span>'+ico(f[0],24)+'<span class="t">'+f[1]+'</span><a class="mq-b" aria-label="Monter">↑</a><a class="mq-b" aria-label="Descendre">↓</a><a class="mq-b" aria-label="Retirer">Retirer</a></div>';}).join(''))
+  +'<div class="mq-ligne" style="gap:8px"><a class="mq-b p">Enregistrer</a><a class="mq-b">Réinitialiser</a></div></div>'
+  +'<div class="mq-bloc"><div class="mq-titre" style="margin:12px 12px 0">Catalogue (modules autorisés)</div><div class="mq-champ">'+manq()+'Rechercher un module</div>'
+  +cat.map(function(m){return '<div class="mq-ligne">'+ico(m[0],24)+'<span class="t">'+m[1]+'</span><a class="mq-b p">Ajouter</a></div>';}).join('')
+  +'<div class="mq-ligne" style="color:var(--text-mid);font-size:12px">Seuls les modules auxquels vous avez accès sont proposés. Un favori devenu inaccessible est masqué, jamais supprimé.</div></div></div>';}
+function feuilleMenu(){
+  return '<div class="mq-voile"><div class="mq-feuille"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b style="font-size:16px">Menu</b><a class="mq-b">Fermer</a></div>'
+  +'<div class="mq-champ" style="margin:0 0 8px">'+manq()+'Rechercher un module</div><div class="mq-cat"><span>Mes favoris</span></div><div class="mq-outils" style="padding:4px 0">'+FAV.slice(0,4).map(function(f){return '<a class="mq-o">'+ico(f[0],32)+'<span>'+f[1]+'</span></a>';}).join('')+'</div>'
+  +MENU.map(function(c,i){return '<div class="mq-cat"><span>'+c[0]+'</span><span class="mq-chev">'+(i===0?'−':'+')+'</span></div>'+(i===0?c[1].map(function(m){return '<a class="mq-it" style="min-height:44px">'+ico(m[0],24)+'<span>'+m[1]+'</span></a>';}).join(''):'');}).join('')+'</div></div>';}
+function rendre(){
+  var d=dims(), mob=d.w<760;
+  document.documentElement.dataset.theme=S.theme;
+  var cad=document.getElementById('mq-cadre'), boite=document.getElementById('mq-boite');
+  cad.style.width=d.w+'px'; cad.style.height=d.h+'px';
+  var dispo=document.documentElement.clientWidth-40, s=Math.min(1,dispo/d.w);
+  cad.style.transform='scale('+s+')'; boite.style.width=(d.w*s)+'px'; boite.style.height=(d.h*s)+'px';
+  document.getElementById('mq-echelle').textContent=d.w+' x '+d.h+' px CSS · échelle d’affichage '+Math.round(s*100)+' %';
+  var corps;
+  if(S.ecran==='favoris'||S.ecran==='vide'&&false)corps=favorisCorps();else corps=pulseCorps(mob);
+  if(S.ecran==='favoris')corps=favorisCorps();
+  var reduit=S.ecran==='reduit', ouvertSpecial=S.ecran==='menu'?undefined:undefined;
+  cad.innerHTML=(mob?'':lateral(reduit,S.ecran==='menu'?1:undefined))
+    +'<div class="mq-app">'+top(mob)+'<div class="mq-corps">'+corps+'</div>'+(mob?bas(d.w,'Pulse'):'')
+    +(mob&&S.ecran==='menu'?feuilleMenu():'')+'</div>';
+  document.querySelectorAll('.mq-barre button').forEach(function(b){b.setAttribute('aria-pressed',String(S[b.dataset.k]===b.dataset.v));});
+}
+document.querySelector('.mq-barre').addEventListener('click',function(e){var b=e.target.closest('button'); if(!b)return; S[b.dataset.k]=b.dataset.v; if(b.dataset.k==='fmt'&&+b.dataset.v.split('x')[0]<760&&S.ecran==='reduit')S.ecran='pulse'; rendre();});
+window.addEventListener('resize',rendre);
+var q=new URLSearchParams(location.search); ['theme','ecran','etat','fmt'].forEach(function(k){if(q.get(k))S[k]=q.get(k);});
+rendre();
+})();
+</script>
+</body>
+</html>

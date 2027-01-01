@@ -1,0 +1,29 @@
+### Fiche de conception : PULSE-03b, Mes favoris, table `preferences_utilisateur`, barre inférieure mobile
+Référentiel appliqué : NEXUS-REFERENTIEL-CONCEPTION v1.1 ; skill `nexus-design-experience`. Décisions du gérant du 13/12/2026 (audit-pulse-00.md, section 13). Fiche courte : **aucun code avant l'accord de Guardian**. La migration est appliquée sur Test d'abord ; Production sur le GO du gérant pour Pulse, après contrôle de Guardian.
+
+1. **Utilisateur cible** : manager, gérant et créateur (gestion). L'employé n'est pas touché.
+2. **Besoin principal** : retrouver en un geste ses modules habituels depuis Pulse (favoris personnels, valables sur tous les appareils) et, sur mobile, naviguer au pouce sans ouvrir le menu.
+3. **Trois informations à comprendre en premier** : (1) ce sont MES favoris, pas ceux de la station ; (2) comment les choisir (« Configurer mes favoris ») ; (3) ce qui m'est interdit par le forfait est visible, grisé, avec la mention déjà en place.
+4. **Actions possibles** : ajouter, retirer, réordonner mes favoris (Paramètres, section « Mes favoris ») ; ouvrir un favori depuis Pulse ; sur mobile, ouvrir Pulse, Cockpit, Tempo, Équipe (Planning) ou le menu depuis la barre inférieure.
+5. **Canevas** : D navigation et actions (barre inférieure) et C paramétrage (Mes favoris). Une seule entrée « Mes favoris » dans les Paramètres, avec retour.
+6. **Composants réutilisés** : le registre `nexus-navigation.js` (identifiants `mod-*`, libellés, forfaits, accès) ; `NexusRaccourcisCatalogue` dérivé du registre (icônes, descriptions) ; `NexusRecherche.etatEntree` et la mention « Disponible avec le forfait Professional » pour le grisé ; la coquille de `nexus-desktop.js` (bouton Menu de la barre = menu existant). Aucun nouveau moteur métier.
+7. **Réservé aux détails** : la description d'un module (infobulle) ; l'ordre fin des favoris (écran de réglage).
+8. **Premier écran** : Pulse, bloc « Mes favoris » : état vide « Configurer mes favoris » (bouton vers les Paramètres) pour tout le monde au premier passage (décision : aucun import de `station_config.raccourcis`). 1280 x 800 : un rang de cartes ; 375 x 812 : deux colonnes, barre inférieure de cinq entrées (Pulse, Cockpit, Tempo, Équipe, Menu), cibles de 48 px, zone de sécurité de l'appareil respectée.
+9. **États** : vide ; chargement (squelette, jamais de favori inventé) ; erreur de lecture (« Vos favoris sont indisponibles », bouton Réessayer, le reste de Pulse fonctionne) ; module désormais interdit (rôle ou forfait) : grisé avec la mention, jamais supprimé en silence ; limite atteinte (message clair, pas de coupure muette). Tempo grisé dans la barre sur un site Essential (même règle que la Paye).
+10. **Exceptions à la charte** : aucune prévue.
+11. **Maquette** : `maquette-pulse.html` à compléter (bloc favoris vide et rempli, barre mobile), si Guardian le demande avant le code.
+
+#### Table `preferences_utilisateur` (migration sur Test, retour arrière par `drop`)
+- Colonnes : `user_id uuid primary key references auth.users(id) on delete cascade` (le même identifiant que `employees.id`) ; `favoris jsonb not null default '[]'` ; `maj_le timestamptz not null default now()`.
+- Contrainte : `jsonb_typeof(favoris) = 'array'` et `jsonb_array_length(favoris) <= 6` (limite à valider, voir plus bas). Aucune fonction dans le `CHECK` (un `CHECK` exige `EXECUTE` de l'écrivain). Le contenu (chaque valeur est un `mod-*` connu et autorisé) est validé côté client à l'écriture et filtré à la lecture : un identifiant inconnu est ignoré et signalé, jamais affiché.
+- RLS activée, **propriétaire strict** : une politique par commande (`select`, `insert`, `update`, `delete`), `to authenticated`, `using` et `with check` `user_id = auth.uid()`. Aucun accès par site, aucun accès créateur.
+- Droits : `revoke all on table ... from public, anon, authenticated` puis `grant select, insert, update, delete ... to authenticated` ; `TRUNCATE`, `REFERENCES`, `TRIGGER` non accordés (les privilèges par défaut du schéma sont revérifiés après création, `revoke from public` ne ferme pas `anon`). Épreuve de droits : `anon` ne lit ni n'écrit ; un utilisateur ne lit pas la ligne d'un autre (mutant : politique élargie à `true`).
+- Ordre : la migration d'abord (Test), le code ensuite ; le code tolère l'absence de table (état « indisponible »), il ne l'exige pas.
+- `station_config.raccourcis` : la **lecture est retirée du code** de Pulse et des Paramètres Station (réglage « Accueil et raccourcis » retiré) ; la colonne reste en base jusqu'à un lot de nettoyage distinct. Aucun import.
+
+#### Limites et questions pour Guardian
+1. **Nombre maximal de favoris** : je propose **6** (deux rangs de trois à 1280 px, trois rangs de deux sur mobile). La station en avait 4. À valider.
+2. **Qui peut être favori** : tout module du registre accessible au rôle (acces `gestion` ou `tous`), Professional compris (grisé sur Essential). Les entrées créateur seulement pour le créateur.
+3. **Barre inférieure** : visible seulement en vue mobile de la gestion ; absente sur les écrans de saisie plein écran et sur la connexion (liste à établir avant le code). « Équipe » mène à `NEXUS-Planning-v1.html`.
+4. **Paramètres** : « Mes favoris » vit dans `NEXUS-Parametres-Station-v1.html` (seule page de réglages), clairement séparé des réglages de la station (titre « Mes favoris, personnels »). Si Guardian préfère une page propre, c'est un lot de plus.
+5. **Épreuves prévues** : droits et RLS (anon, autre utilisateur, mutants), contrainte de taille, lecture tolérante à un identifiant inconnu, état vide, grisé Essential, limite atteinte, barre mobile (cinq entrées, Tempo grisé sur Essential), absence de lecture de `station_config.raccourcis`, aucune lecture réseau ajoutée à Pulse hors la lecture d'une ligne `preferences_utilisateur`.
