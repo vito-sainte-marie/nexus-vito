@@ -1,0 +1,105 @@
+'use strict';
+// MARGE-COUT-STOCK-DEBUT-MOIS, lot 2 : CHARGEMENT EN MÉMOIRE de l'équivalent de l'instantané, avec la SESSION du compte connecté.
+// LECTURE SEULE : uniquement des SELECT, jamais d'écriture, jamais de rpc, JAMAIS de clé de service (le client reçu est celui de la page).
+// Droits et isolation multisite INCHANGÉS : chaque lecture est filtrée par site ET soumise aux politiques (RLS) du compte. Aucun privilège nouveau.
+// Tables lues : audits_caisse, carburant_releves, carburant_reception_visites, carburant_reception_visite_lignes, carburant_reception_mesures,
+// carburant_tarifs_achat, carburant_cout_revalorisations (trace du lot D : lecture_manager_gerant_meme_site), carburant_stock_references(+_lignes), station_config.
+// Deux parties : construireInstantane (PURE : des lignes lues vers l'instantané, même format que l'outil) et chargerInstantane (les lectures).
+// L'instantané construit est validé par le MÊME module que l'outil (nexus-carburant-cout-instantane.js) : l'écran et l'outil ne peuvent pas diverger.
+(function (global) {
+const I = (typeof module !== 'undefined' && module.exports && typeof require === 'function') ? require('./nexus-carburant-cout-instantane.js') : global.NexusCarburantCoutInstantane;
+const STATUTS_VISITE_EXCLUS = ['en_cours', 'annulee_doublon'];
+const PAGE = 1000, MAX_PAGES = 60, LOT_IDS = 100;
+
+// heure locale « HH:MM[:SS] » (colonne time de la base) vers « HH:MM », ou null
+const heureCourte = (h) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(h == null ? '' : h)); return m ? m[1].padStart(2, '0') + ':' + m[2] : null; };
+// date locale + heure locale + fuseau vers l'instant UTC (ISO). Aucun décalage fixe : la règle du fuseau à cette date.
+function instantDepuisHeureLocale(date, heure, fuseau) {
+  const h = heureCourte(heure); if (!h) return null;
+  const [a, mo, j] = date.split('-').map(Number), [hh, mm] = h.split(':').map(Number);
+  const voulu = Date.UTC(a, mo - 1, j, hh, mm);
+  const local = (t) => { const p = new Intl.DateTimeFormat('en-CA', { timeZone: fuseau, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(t)).reduce((o, x) => { o[x.type] = x.value; return o; }, {}); return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute); };
+  let t = voulu; for (let k = 0; k < 2; k++) t += voulu - local(t);
+  return new Date(t).toISOString().replace('.000Z', 'Z');
+}
+const moisDe = (d) => d.slice(0, 7);
+function moisEntre(debut, fin) { const o = []; let [a, m] = debut.split('-').map(Number); const [fa, fm] = fin.split('-').map(Number); while (a < fa || (a === fa && m <= fm)) { o.push(a + '-' + String(m).padStart(2, '0')); m++; if (m > 12) { m = 1; a++; } } return o; }
+
+// lignes : { site, fuseau, jusquAu, quarts, references: [{id,date,heure,created_at,statut?}], referenceLignes: [{reference_id,carburant,stock_reel,cout_initial_par_litre}],
+//            releves, ventes, visites: [{id,date_visite,statut,heure_debut}], lignesReception: [{id,visite_id,carburant,quantite_mesuree_l,cout_achat_par_litre}],
+//            mesures: [{visite_id,carburant,jaugeage_avant_l}], tarifs, traces }
+function construireInstantane(l) {
+  const refs = (l.references || []).filter((r) => !r.statut || r.statut === 'valide' || r.statut === 'actif');
+  const lignesParRef = {}; (l.referenceLignes || []).forEach((x) => { (lignesParRef[x.reference_id] = lignesParRef[x.reference_id] || []).push(x); });
+  // point zéro actif : la référence valide la plus récente qui porte une valeur initiale (coût) ; une seule, comme pour les lecteurs existants
+  const candidates = refs.filter((r) => (lignesParRef[r.id] || []).some((x) => x.cout_initial_par_litre != null)).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  let pointZero = null;
+  if (candidates.length) {
+    const r = candidates[0], lignes = {};
+    (lignesParRef[r.id] || []).forEach((x) => { if (x.cout_initial_par_litre != null && ['go', 'sp95', 'gnr'].indexOf(x.carburant) >= 0) lignes[x.carburant] = { litres: Number(x.stock_reel), cout: Number(x.cout_initial_par_litre) }; });
+    // heure de la mesure : la colonne heure (locale) avec sa date, sinon created_at s'il tombe le même jour local ; sinon inconnue (jamais inventée)
+    let mesure = r.heure ? instantDepuisHeureLocale(r.date, r.heure, l.fuseau) : null;
+    pointZero = { date: r.date, lignes };
+    if (mesure) pointZero.mesure_le = mesure;
+  }
+  const mesParVisite = {}; (l.mesures || []).forEach((m) => { if (m.jaugeage_avant_l == null) return; const k = m.visite_id + '|' + m.carburant; mesParVisite[k] = (mesParVisite[k] || 0) + Number(m.jaugeage_avant_l); });
+  const visites = {}; (l.visites || []).forEach((v) => { visites[v.id] = v; });
+  const receptions = [];
+  (l.lignesReception || []).forEach((x) => {
+    const v = visites[x.visite_id]; if (!v || STATUTS_VISITE_EXCLUS.indexOf(v.statut) >= 0) return;
+    const r = { id: x.id, date_visite: v.date_visite, statut: v.statut, carburant: x.carburant, quantite_mesuree_l: x.quantite_mesuree_l == null ? 0 : Number(x.quantite_mesuree_l), cout_achat_par_litre: x.cout_achat_par_litre == null ? null : Number(x.cout_achat_par_litre) };
+    const h = heureCourte(v.heure_debut); if (h) r.heure_debut = h;
+    const j = mesParVisite[x.visite_id + '|' + x.carburant]; if (j != null && x.carburant === 'gnr') r.jaugeage_avant_l = j;
+    receptions.push(r);
+  });
+  const debut = pointZero ? moisDe(pointZero.date) : moisDe((l.ventes || []).map((v) => v.date).sort()[0] || l.jusquAu);
+  const o = {
+    format: I.FORMAT, site: l.site, fuseau: l.fuseau, carburants: l.carburants || ['go', 'sp95', 'gnr'], mois: moisEntre(debut, moisDe(l.jusquAu)),
+    jusqu_au: l.jusquAu, pointZero, releves: l.releves || [], ventes: l.ventes || [], receptions, tarifs: l.tarifs || [], traces: l.traces || [],
+  };
+  if (l.quarts) o.quarts = l.quarts;
+  return o;
+}
+
+// ---------- lectures (session du compte, filtrées par site) ----------
+async function lirePages(construire) {
+  const out = [];
+  for (let p = 0; p < MAX_PAGES; p++) {
+    const { data, error } = await construire().range(p * PAGE, p * PAGE + PAGE - 1);
+    if (error) return { data: out, erreur: error, tronque: false };
+    const l = data || []; out.push.apply(out, l);
+    if (l.length < PAGE) return { data: out, erreur: null, tronque: false };
+  }
+  return { data: out, erreur: null, tronque: true };
+}
+async function lireParLots(ids, lire) {
+  const out = [];
+  for (let i = 0; i < ids.length; i += LOT_IDS) { const { data, error } = await lire(ids.slice(i, i + LOT_IDS)); if (error) return { data: out, erreur: error }; out.push.apply(out, data || []); }
+  return { data: out, erreur: null };
+}
+// options : { jusquAu: 'AAAA-MM-JJ' (jour de la station, jour en cours EXCLU par l'appelant), fuseau, quarts (facultatif), carburants (facultatif : les trois par défaut) }
+async function chargerInstantane(client, siteId, options) {
+  const { jusquAu, fuseau } = options;
+  const erreurs = []; let tronque = false;
+  const lire = async (nom, p) => { const r = await p; if (r.erreur) erreurs.push(nom); if (r.tronque) tronque = true; return r.data || []; };
+  const references = await lire('references', lirePages(() => client.from('carburant_stock_references').select('id,date,heure,statut').eq('site', siteId).order('date', { ascending: true }).order('id', { ascending: true })));
+  const referenceLignes = await lire('lignes_references', lirePages(() => client.from('carburant_stock_reference_lignes').select('id,reference_id,carburant,stock_reel,cout_initial_par_litre').eq('site', siteId).order('id', { ascending: true })));
+  const visites = await lire('visites', lirePages(() => STATUTS_VISITE_EXCLUS.reduce((q, st) => q.neq('statut', st), client.from('carburant_reception_visites').select('id,date_visite,statut,heure_debut').eq('site', siteId).lte('date_visite', jusquAu)).order('date_visite', { ascending: true }).order('id', { ascending: true })));
+  const ids = visites.map((v) => v.id);
+  const lignesReception = await lire('lignes_reception', lireParLots(ids, (lot) => client.from('carburant_reception_visite_lignes').select('id,visite_id,carburant,quantite_mesuree_l,cout_achat_par_litre').in('visite_id', lot)));
+  const mesures = await lire('mesures', lireParLots(ids, (lot) => client.from('carburant_reception_mesures').select('visite_id,carburant,jaugeage_avant_l').in('visite_id', lot)));
+  const releves = await lire('releves', lirePages(() => client.from('carburant_releves').select('date,mesure_le,created_at,stock_reel_go_cuve1,stock_reel_go_cuve2,stock_reel_sp95,stock_reel_gnr').eq('site', siteId).lte('date', jusquAu).order('date', { ascending: true })));
+  const ventes = await lire('ventes', lirePages(() => client.from('audits_caisse').select('date,quart,litrage_gazole,litrage_sp95,litrage_gnr').eq('site', siteId).lte('date', jusquAu).order('date', { ascending: true }).order('quart', { ascending: true })));
+  const tarifs = await lire('tarifs', lirePages(() => client.from('carburant_tarifs_achat').select('id,carburant,date_effet,date_fin,source_type,prix_achat_par_litre,created_at').eq('site', siteId).order('date_effet', { ascending: true }).order('id', { ascending: true })));
+  const traces = await lire('traces', lirePages(() => client.from('carburant_cout_revalorisations').select('cible_type,tarif_id,ligne_id,source,reference_tarif,created_at').eq('site', siteId).order('created_at', { ascending: true })));
+  if (erreurs.length) return { instantane: null, erreurs, tronque };
+  const instantane = construireInstantane({ site: siteId, fuseau, jusquAu, carburants: options.carburants || null, quarts: options.quarts || null, references, referenceLignes, releves, ventes, visites, lignesReception, mesures, tarifs, traces });
+  const verdict = I.lireInstantane(JSON.stringify(instantane));
+  if (!verdict.ok) return { instantane: null, erreurs: ['instantané refusé : ' + verdict.erreurs.slice(0, 3).join(' ; ')], tronque };
+  return { instantane: verdict.instantane, erreurs: [], tronque };
+}
+
+const API = { construireInstantane, chargerInstantane, instantDepuisHeureLocale, heureCourte, moisEntre };
+if (typeof module !== 'undefined' && module.exports) module.exports = API;
+global.NexusCarburantCoutChargement = API;
+})(typeof window !== 'undefined' ? window : globalThis);
