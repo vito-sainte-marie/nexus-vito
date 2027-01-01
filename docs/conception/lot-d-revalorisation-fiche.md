@@ -241,6 +241,42 @@ Trois sortes de lignes (colonne `cible`), traitées **dans cet ordre** dans la t
 - **Auteur** : `auteur_libelle = 'Opérateur : Guardian'`, `auteur_id` nul, `lot` du fichier.
 - Aucun secret : le script ne lit **aucune** valeur dans le dépôt ; il ne journalise **aucun** prix dans la sortie de CI (jamais lancé en CI).
 
+### d.2 bis Mode `--sql` : le script GÉNÈRE le SQL, Guardian l'exécute (ajouté le 01/01, GO du gérant)
+
+Il n'existe pas de document de procédure de déploiement propre au lot D dans `docs/deploiement/` : cette section, dans la fiche du lot qui décrit déjà le script (d.2), en tient lieu. Aucun nouveau document n'a été créé.
+
+**Pourquoi.** Guardian n'a pas, et ne doit pas avoir, le secret `NEXUS_REVALORISATION_DATABASE_URL`. L'écriture réelle passe par un SQL généré par l'outil, que Guardian lit, essaie sur Test, puis exécute en Production sur GO écrit du gérant (comme les outils de reprise).
+
+**Usage** (aucune connexion : ni `pg`, ni client Supabase, ni réseau, ni commande ; lecture de deux fichiers, impression d'un texte) :
+
+```
+node outils/revaloriser-couts-carburant.js --sql --fichier <csv hors dépôt> --instantane <json hors dépôt> --site <site_id> [--essai]
+node outils/revaloriser-couts-carburant.js --sql --retour <lot> --instantane <json hors dépôt> --site <site_id> [--essai]
+```
+
+- Le CSV est celui du script. L'**instantané** est un JSON `{ "<table>": [lignes] }`, même format que `lireTables(site)`, produit par Guardian en lecture filtrée par site : `carburant_reception_visites`, `carburant_reception_visite_lignes`, `carburant_tarifs_achat`, `carburant_stock_references`, `carburant_stock_reference_lignes` et `carburant_cout_revalorisations` (les autres tables sont facultatives). Une ligne d'un autre site est refusée. Les `numeric` rendus en texte et les dates en date-heure ISO sont normalisés.
+- Planification : exactement celle du script (`lireCsv`, `planifier`, mêmes refus, même empreinte du CSV). Les arguments des appels sont ceux que reçoit le port en mémoire pour le même plan : l'outil rejoue `appliquer()` sur le port en mémoire avec un enregistreur. Un seul lot par fichier.
+- Sortie : par défaut le SQL sur la sortie standard et le plan sur la sortie d'erreur ; `--essai` donne le **plan en clair SANS SQL**. `--ecrire`, `--empreinte` et `--lignes` n'existent pas dans ce mode (refusés). CSV et instantané restent hors du dépôt.
+
+**Ce que fait le SQL** (un seul bloc `begin` ... `commit`, aucune écriture directe dans une table : seuls écrivains, les trois fonctions d'opérateur et les déclencheurs de trace) :
+1. Contrôles AVANT (lecture seule, à rejouer) : traces du lot, lignes, tarifs et points zéro visés.
+2. Gardes en tête : le site existe ; aucune trace du lot (idempotence par identifiant de lot) ; chaque ligne visée existe encore avec la MÊME référence de bon, le MÊME coût, la même source et la même surcharge qu'à l'instantané ; chaque couple (carburant, date d'effet) visé a le même nombre de tarifs et le même tarif courant ; chaque ligne du point zéro a la même valeur. Sinon exception avec un message clair, rien n'est écrit.
+3. Les appels `carburant_poser_tarif_lot`, `carburant_revaloriser_ligne`, `carburant_poser_stock_initial`, dans l'ordre du script (tarifs, lignes, stocks), arguments positionnels dans l'ordre de `PARAMETRES` (celui de l'adaptateur réel). Après chaque appel, le statut rendu doit être celui que prévoit le plan (`applique` ou `egal`).
+4. L'identifiant du tarif auquel une ligne se lie ne peut pas être écrit en dur quand le tarif est posé par le lot lui-même : il est résolu à l'exécution par la règle du script (tarif applicable à la date de la visite, lié seulement si son prix égale le coût) puis COMPARÉ à ce que le plan attend ; écart = arrêt.
+5. Vérification en fin : nombre de traces du lot égal au nombre de changements du plan (un appel `egal` n'écrit pas de trace), coûts, tarifs et valeurs de point zéro posés égaux au plan.
+6. Contrôles APRÈS (les mêmes requêtes).
+
+**`--retour <lot>`** est possible, parce que le retour existant rejoue la trace du lot à l'envers par les mêmes fonctions (lot `retour-<lot>`, source `retour`) : le SQL reprend les opérations de `operationsDeRetour` calculées sur l'instantané (qui doit donc contenir les traces du lot). Gardes : les traces du lot à défaire sont toujours aussi nombreuses qu'à l'instantané, le lot de retour est absent, chaque cible est inchangée. Comme dans le script, un tarif NEUF (sans prédécesseur) ne se retire pas : il est rappelé en commentaire `RESTE` et n'est pas défait par ce SQL ; s'il ne reste aucune opération, l'outil refuse.
+
+**Rôle d'exécution et identité de service (lu dans `20261230200000_carburant_cout_revalorisations.sql`).**
+- Les trois fonctions d'opérateur sont `security invoker` : elles n'ajoutent aucun droit à l'appelant. Le SQL doit donc tourner sous un rôle qui a `EXECUTE` sur elles ET les droits `UPDATE` / `INSERT` sur les tables touchées.
+- `EXECUTE` est révoqué par rôle pour `public`, `anon`, `authenticated` et `service_role` (aucun `grant`) : seul le **propriétaire** (le rôle `postgres`, comme `psql`) les appelle. Le SQL doit tourner sous le rôle propriétaire, celui que l'exécuteur SQL de Guardian utilise s'il se connecte en `postgres` (à confirmer par Guardian avec `select current_user, session_user` avant de lancer ; l'outil ne peut pas le savoir).
+- **Aucune identité de service n'est nécessaire, et elle n'aiderait pas.** Les trois fonctions ne lisent ni `auth.role()` ni `request.jwt.claims` (aucune garde de rôle interne : leurs gardes portent sur les valeurs, le lot, l'auteur, le motif, la source). Poser `request.jwt.claims` à `service_role` ne donnerait aucun droit d'exécution, puisque `service_role` est révoqué : il ne changerait que `auth.uid()` / `auth.role()`, jamais le rôle SQL. Le SQL généré ne pose donc aucune identité de service.
+- La trace est écrite par des déclencheurs `security definer` : `auth.uid()` reste vide sans session authentifiée, `session_user` est enregistré ; l'auteur du lot (`Opérateur : Guardian`) est celui du script, posé par la fonction dans `nexus.revalorisation_*`.
+- Lu : aucun déclencheur des trois tables ne teste un rôle ou un JWT (les déclencheurs existants sont le snapshot de prix à l'insertion d'une ligne, non déclenché par un `update`, et les trois déclencheurs de trace). Je ne peux pas prouver sans base que l'exécuteur de Guardian se connecte bien en propriétaire, ni que PostgreSQL accepte les gardes telles qu'écrites (comparaison `is not distinct from` sur `numeric` depuis des littéraux, `select ... into` sans ligne qui rend NULL) : c'est la mesure sur Test.
+
+**Limites déclarées.** L'instantané est une photo : le SQL refuse si l'état a bougé, il ne réconcilie rien. L'ordre de départage de deux tarifs créés dans la même transaction n'est pas garanti identique à celui du port (même `created_at`) : la comparaison à l'exécution du tarif applicable l'arrête si un écart apparaît.
+
 ### d.3 Comparaison
 
 | | Option A (écran) | Option B (script) |

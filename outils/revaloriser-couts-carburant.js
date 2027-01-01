@@ -7,6 +7,7 @@
 //   node outils/revaloriser-couts-carburant.js --fichier <csv> --site <site_id> --ecrire \
 //        --empreinte <sha256 du fichier> --lignes <nombre de lignes de données>                        ÉCRITURE : une seule transaction, les deux valeurs retapées doivent être exactes
 //   node outils/revaloriser-couts-carburant.js --retour <lot> --site <site_id> [--ecrire --empreinte <sha256 de la trace du lot> --lignes <n>]
+//   node outils/revaloriser-couts-carburant.js --sql --fichier <csv> --instantane <json> --site <site_id> [--essai]      MODE --sql : GÉNÈRE un SQL (aucune connexion), voir revaloriser-couts-carburant-sql.js et la fiche d.2 bis
 //
 // Connexion (écriture ou lecture réelle) : variable d'environnement NEXUS_REVALORISATION_DATABASE_URL (jamais en argument, jamais affichée, jamais dans le dépôt).
 // Le module `pg` n'est PAS une dépendance du dépôt : l'adaptateur le charge à la demande ; absent, le script le dit et s'arrête. La logique ci-dessous est éprouvée contre un PORT EN MÉMOIRE.
@@ -344,7 +345,7 @@ async function executerRetour(options) {
 
 // ---------- ligne de commande ----------
 function lireArgs(argv) {
-  const a = { ecrire: false }; for (let i = 0; i < argv.length; i++) { const k = argv[i]; if (k === '--ecrire') a.ecrire = true; else if (['--fichier', '--site', '--empreinte', '--lignes', '--retour'].indexOf(k) >= 0) a[k.slice(2)] = argv[++i]; else throw new ErreurRevalorisation('option_inconnue', k); }
+  const a = { ecrire: false }; for (let i = 0; i < argv.length; i++) { const k = argv[i]; if (k === '--ecrire') a.ecrire = true; else if (k === '--sql') a.sql = true; else if (k === '--essai') a.essai = true; else if (['--fichier', '--site', '--empreinte', '--lignes', '--retour', '--instantane'].indexOf(k) >= 0) a[k.slice(2)] = argv[++i]; else throw new ErreurRevalorisation('option_inconnue', k); }
   return a;
 }
 async function main(argv, env, io) {
@@ -353,6 +354,8 @@ async function main(argv, env, io) {
   if (!a.fichier && !a.retour) { sortie.err('usage : --fichier <csv> --site <id> [--ecrire --empreinte <sha256> --lignes <n>] | --retour <lot> --site <id> [...]'); return 2; }
   if (a.fichier && a.retour) { sortie.err('--fichier et --retour s\'excluent'); return 2; }
   if (a.fichier && path.resolve(a.fichier).startsWith(path.resolve(path.join(__dirname, '..')) + path.sep)) { sortie.err('le fichier CSV doit rester HORS du dépôt'); return 2; }
+  if (a.sql) return require('./revaloriser-couts-carburant-sql.js').mainSql(a, io);   // mode --sql : AUCUNE connexion, lecture de fichiers seulement
+  if (a.essai || a.instantane) { sortie.err('--essai et --instantane n\'existent qu\'avec --sql'); return 2; }
   const url = env.NEXUS_REVALORISATION_DATABASE_URL;
   if (!url) { sortie.err('NEXUS_REVALORISATION_DATABASE_URL absente (jamais en argument, jamais dans le dépôt)'); return 2; }
   let port; try { port = adaptateurPg(url); } catch (e) { sortie.err(e.message); return 2; }
@@ -366,5 +369,5 @@ async function main(argv, env, io) {
   sortie.log(r.mode === 'simulation' ? 'SIMULATION réussie : rien n\'a été écrit.' : 'ÉCRITURE validée.');
   return 0;
 }
-module.exports = { AUTEUR, COLONNES, PARAMETRES, ErreurRevalorisation, empreinte, lireCsv, appliquerOperation, portMemoire, adaptateurPg, planifier, tarifApplicable, rapportMarge, formaterRapport, moisConcernes, executer, operationsDeRetour, executerRetour, lireArgs, main };
+module.exports = { AUTEUR, COLONNES, PARAMETRES, ErreurRevalorisation, empreinte, lireCsv, appliquerOperation, portMemoire, adaptateurPg, planifier, tarifApplicable, rapportMarge, formaterRapport, moisConcernes, executer, operationsDeRetour, executerRetour, appliquer, STATUTS_OK_EXPORT: STATUTS_OK, lireArgs, main };
 if (require.main === module) main(process.argv.slice(2), process.env).then((c) => process.exit(c), (e) => { console.error('ERREUR : ' + e.message); process.exit(1); });
