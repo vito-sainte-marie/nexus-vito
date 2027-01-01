@@ -14,6 +14,12 @@ Relevé fait dans `origin/production` (tête `9691001c`), par recherche de `calc
 | `nexus-carburant-moteur.js` : `calculerCmpApresLivraison`, `calculerCmpProgressif`, `libelleCmp` | règles de commande et coût moyen du stock | **LAISSÉ INTACT** | ne sert plus à aucun coût de vente une fois `cmpAuxVentes` retiré ; les lecteurs du stock (ci-dessus) l'utilisent encore |
 | `nexus-brief-donnees.js`, autres modules qui lisent `jaugeage_avant_l` | contrôle de la chaîne de stock (commande) | **LAISSÉS** | pas un coût de vente |
 
+## Précisions de la revue (01/01)
+- `nexus-rapport-mensuel.js` ne contient **aucun calcul de coût** (taux de marge boutique et marqueur `margeCarburant` non disponible) : rien à retirer, rien à alimenter ici (question n° 8 de la fiche de conception).
+- La ligne « Économie carburant » du Rapport de direction et du Brief (`NEXUS-Rapport-v1.html`, `nexus-rapport-direction-moteur.js`) est un **effet potentiel sur le stock en cuve**, pas la marge : **laissée**, son sens changerait (arbitrage du gérant).
+- Le pied de Pilotage « Tarifs et coût moyen du stock » (`calculerCmpProgressif`, l. ~5693) est une seconde voix : sa refonte est la question n° 7 de la fiche de conception, **non tranchée ici**. Retirer `cmpAuxVentes` et `analyserMarge` **ne l'oblige pas à y toucher** : `calculerCmpProgressif` reste dans le moteur.
+- **Limite de la fonction pure** : elle rend les couches de **fin de mois**, pas celles du **jour en cours**. Un écran qui voudrait les couches d'aujourd'hui (pied de Pilotage refondu) ne les a pas : à dire au moment de la refonte, rien n'est inventé ici.
+
 ## Découpage proposé
 1. **Lot 1 (cette PR)** : `jaugeage_avant_l` dans l'instantané et l'outil (contrôle GNR, épreuve, mutants), documentation, procédure et script du test de rôles, ce relevé. Aucun écran touché.
 2. **Lot 2** : module de chargement en mémoire (instantané construit dans le navigateur avec la session du compte, filtré par site), `analyserMarge` reconstruit sur `coutDesVentesDuMois` **avec la même forme de résultat** pour le rendu, retrait de `cmpAuxVentes` et de la graine `'0000-01-01'`, épreuve de non-régression (écran = outil sur le même instantané) et épreuve « aucun ancien chemin ne subsiste ».
