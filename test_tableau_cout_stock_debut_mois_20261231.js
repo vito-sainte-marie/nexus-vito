@@ -10,9 +10,17 @@ const Module = require('module');
 
 const FICHIER = path.join(__dirname, 'outils', 'tableau-cout-stock-debut-mois.js');
 const SRC = fs.readFileSync(FICHIER, 'utf8');
+// L'assemblage (validation, entrées d'un mois, série de mois) est un module PUR PARTAGÉ avec le chargement en mémoire de l'écran : les mutants visent les DEUX fichiers.
+const FICHIER_I = path.join(__dirname, 'nexus-carburant-cout-instantane.js');
+const SRC_I = fs.readFileSync(FICHIER_I, 'utf8');
+let INST_COURANT = SRC_I;
 const EXEMPLE = path.join(__dirname, 'docs', 'conception', 'marge-cout-stock-debut-mois-exemple-fictif.json');
 const DOC = path.join(__dirname, 'docs', 'conception', 'marge-cout-stock-debut-mois-instantane.md');
-function charger(texte) { const m = new Module(FICHIER, module); m.filename = FICHIER; m.paths = Module._nodeModulePaths(path.dirname(FICHIER)); m._compile(texte, FICHIER); return m.exports; }
+function chargerInstantane(texteI) {
+  const mi = new Module(FICHIER_I, module); mi.filename = FICHIER_I; mi.paths = Module._nodeModulePaths(path.dirname(FICHIER_I)); mi._compile(texteI, FICHIER_I); mi.loaded = true;
+  require.cache[FICHIER_I] = mi; INST_COURANT = texteI;
+}
+function charger(texte, texteI) { chargerInstantane(texteI === undefined ? SRC_I : texteI); const m = new Module(FICHIER, module); m.filename = FICHIER; m.paths = Module._nodeModulePaths(path.dirname(FICHIER)); m._compile(texte, FICHIER); return m.exports; }
 const copie = (x) => JSON.parse(JSON.stringify(x));
 const exemple = () => copie(JSON.parse(fs.readFileSync(EXEMPLE, 'utf8')));
 const ligne = (calc, mois, c) => calc.lignes.find((l) => l.mois === mois && l.carburant === c);
@@ -27,7 +35,10 @@ const ep = (nom, f) => EPREUVES.push([nom, f]);
 ep('1 : aucune connexion : ni base, ni client, ni réseau, ni commande exécutée', (T, texte) => {
   const sans = texte.replace(/\/\/[^\n]*/g, '');
   const requis = [...sans.matchAll(/require\(\s*['"]([^'"]+)['"]\s*\)/g)].map((m) => m[1]).sort();
-  assert.deepStrictEqual(requis, ['../nexus-carburant-cout-couches.js', 'fs', 'path'], 'seuls fs, path et le module pur sont chargés');
+  assert.deepStrictEqual(requis, ['../nexus-carburant-cout-couches.js', '../nexus-carburant-cout-instantane.js', 'fs', 'path'], 'seuls fs, path et les deux modules purs sont chargés');
+  const sansI = INST_COURANT.replace(/\/\/[^\n]*/g, '');
+  assert.deepStrictEqual([...sansI.matchAll(/require\(\s*['"]([^'"]+)['"]\s*\)/g)].map((m) => m[1]), ['./nexus-carburant-cout-couches.js'], 'le module partagé ne charge que la fonction pure : ni fs, ni réseau');
+  assert.ok(!/\bfetch\s*\(|XMLHttpRequest|child_process|process\.env|@supabase|createClient|\.rpc\(|\.from\(|\bfs\./.test(sansI), 'le module partagé n\'a aucun accès interdit');
   assert.ok(!/\bfetch\s*\(|XMLHttpRequest|child_process|\bspawn\b|\bexec(Sync)?\b|process\.env|\bhttps?:\/\/|@supabase|\bpg\b|createClient|\.rpc\(|\.from\(/.test(sans), 'aucun accès interdit');
 });
 ep('2 : un instantané mal formé est refusé en entier, avec un message clair par erreur, sans rien calculer ni écrire', (T) => {
@@ -255,16 +266,16 @@ const MUTANTS = [
   ['point zéro : heure comptée présente sans mesure_le', 'avecHeure: !!(o.pointZero.mesure_le)', 'avecHeure: true', [11]],
   ['trace de ligne perdue', 'tracesLignes[k] = tracesLignes[k].source; });', 'tracesLignes[k] = null; });', [4]],
 ];
-const echecsRef = jouer(charger(SRC), SRC);
+const echecsRef = jouer(charger(SRC, SRC_I), SRC);
 let rouges = 0;
 EPREUVES.forEach(([nom]) => { const e = echecsRef.find((x) => x[0] === nom); if (e) { rouges++; console.log('✗ ' + nom + '\n    ' + String(e[1] && e[1].stack || e[1]).split('\n').slice(0, 4).join('\n    ')); } else console.log('✓ ' + nom); });
 if (rouges) { console.log('\n' + rouges + ' épreuve(s) en échec : les mutants ne sont pas joués.'); process.exit(1); }
 let non = 0;
 for (const [nom, de, vers, attendues] of MUTANTS) {
-  const n = SRC.split(de).length - 1;
+  const nO = SRC.split(de).length - 1, nI = SRC_I.split(de).length - 1, n = nO + nI;
   if (n !== 1) { console.log('✗ mutant « ' + nom + ' » : le texte à remplacer apparaît ' + n + ' fois (attendu : 1)'); non++; continue; }
-  const texte = SRC.replace(de, () => vers); let echecs;
-  try { echecs = jouer(charger(texte), texte); } catch (e) { echecs = [['chargement', e]]; }
+  const dansI = nI === 1, texte = dansI ? SRC : SRC.replace(de, () => vers), texteI = dansI ? SRC_I.replace(de, () => vers) : SRC_I; let echecs;
+  try { echecs = jouer(charger(texte, texteI), texte); } catch (e) { echecs = [['chargement', e]]; }
   const numeros = echecs.map((x) => Number(x[0].split(' ')[0])), manquants = (attendues || []).filter((k) => numeros.indexOf(k) < 0);
   if (!echecs.length) { non++; console.log('✗ mutant SURVIVANT « ' + nom + ' »'); }
   else if (manquants.length) { non++; console.log('✗ mutant « ' + nom + ' » tué, mais pas par les épreuves ' + manquants.join(', ') + ' (tué par : ' + numeros.join(', ') + ')'); }
