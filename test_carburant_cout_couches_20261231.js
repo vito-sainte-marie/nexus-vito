@@ -534,6 +534,22 @@ ep('35 : tarif « facture » par défaut sans trace : « Origine du prix à conf
   if (nul.synthese.effetTarif.coutEur === 0) assert.strictEqual(nul.synthese.causesEstime.indexOf('origine_prix_a_confirmer'), -1);
 });
 
+ep('36 : GNR : le jaugeage juste avant la livraison CONTRÔLE la chaîne (écart signé, jamais dans le coût) ; absent : aucun contrôle, jamais un zéro ; GO : aucun contrôle', (M) => {
+  const sans = gnrDecembre(M);
+  const avec = gnrDecembre(M, { livraisons: [{ date: '2026-12-10', litres: 5000, cout: 1.15, jaugeAvantL: 2480 }] });
+  assert.deepStrictEqual(sans.synthese.controleJaugeAvantLivraison, [], 'pas de jaugeage : pas de contrôle');
+  const k = avec.synthese.controleJaugeAvantLivraison;
+  assert.strictEqual(k.length, 1); assert.strictEqual(k[0].stockChaineL, 2500); assert.strictEqual(k[0].jaugeAvantL, 2480); assert.strictEqual(k[0].ecartL, -20); assert.strictEqual(k[0].approximatif, false);
+  assert.strictEqual(avec.synthese.coutCalcule, sans.synthese.coutCalcule, 'le jaugeage avant livraison n\'entre jamais dans le coût');
+  assert.strictEqual(avec.synthese.etat, sans.synthese.etat);
+  const zero = gnrDecembre(M, { livraisons: [{ date: '2026-12-10', litres: 5000, cout: 1.15, jaugeAvantL: 0 }] }).synthese.controleJaugeAvantLivraison;
+  assert.strictEqual(zero.length, 1); assert.strictEqual(zero[0].ecartL, -2500, 'un jaugeage de 0 L est une mesure, pas une absence');
+  const jourLiv = gnrDecembre(M, { livraisons: [{ date: '2026-12-12', litres: 5000, cout: 1.15, jaugeAvantL: 2500 }] }).synthese.controleJaugeAvantLivraison;
+  assert.strictEqual(jourLiv[0].approximatif, true, 'des ventes le jour de la livraison : ordre inconnu');
+  const go = decembre311(M, { livraisons: [{ date: '2026-12-03', litres: 15000, cout: 1.2, jaugeAvantL: 8000 }] });
+  assert.deepStrictEqual(go.synthese.controleJaugeAvantLivraison, [], 'le contrôle ne vaut que pour le GNR');
+});
+
 // ---------- exécution ----------
 function jouer(M, texte) {
   const echecs = [];
@@ -572,7 +588,7 @@ const MUTANTS = [
   ['signe de margeEur inversé', 'margeEur: coutEurExact.oppose().euros(),', 'margeEur: coutEurExact.euros(),', [6, 24, 25]],
   ['effet de l\'écart ajouté à l\'effet tarif', 'const coutEurExact = sommeFr(parCouche.map((c) => c.exact.coutEur));', 'const coutEurExact = sommeFr(parCouche.map((c) => c.exact.coutEur)).plus(ecart.disponible ? ecart.ecartMin : ZERO);', [24]],
   ['dates manquantes absentes', 'const couverture = { de: joursCouverts[0] || null, a: joursCouverts[joursCouverts.length - 1] || null, joursAttendus: jours.length, joursCouverts: joursCouverts.length, joursManquants, horsPeriode };', 'const couverture = { de: joursCouverts[0] || null, a: joursCouverts[joursCouverts.length - 1] || null, joursAttendus: jours.length, joursCouverts: joursCouverts.length, joursManquants: [], horsPeriode };', [26]],
-  ['total présenté comme complet', 'soldeAExpliquer: solde, quartDuPointZero: quartPZ,\n    ventesManquantes: { jours: joursManquants, marginePartielle: joursManquants.length > 0 },', 'soldeAExpliquer: solde, quartDuPointZero: quartPZ,\n    ventesManquantes: { jours: joursManquants, marginePartielle: false },', [24, 26]],
+  ['total présenté comme complet', 'soldeAExpliquer: solde, quartDuPointZero: quartPZ, controleJaugeAvantLivraison: controleJauge,\n    ventesManquantes: { jours: joursManquants, marginePartielle: joursManquants.length > 0 },', 'soldeAExpliquer: solde, quartDuPointZero: quartPZ, controleJaugeAvantLivraison: controleJauge,\n    ventesManquantes: { jours: joursManquants, marginePartielle: false },', [24, 26]],
   ['répartition estimée absente après un jour manquant', 'if (apres && coutsDistinctsApres(pileAffichee, v.debut)) { v.cas.push(\'repartition_estimee\'); }', '', [26]],
   ['ventes antérieures au point zéro comptées', 'if (graine && v.date < graine.date) {', 'if (false) {', [23]],
   ['quart du point zéro compté', 'if (graine && v.date === graine.date && v.position !== \'apres\') {', 'if (false) {', [23]],
@@ -603,6 +619,10 @@ const MUTANTS = [
   ['facture d\'une AUTRE ligne appliquée à celle-ci', "traces[c.ligneId] === 'facture'", "Object.keys(traces).some((k) => traces[k] === 'facture')", [35]],
   ['montant retiré du calcul quand l\'origine est à confirmer', "if (src.code === 'origine_a_confirmer' && !coutEurExact.egal(ZERO)) causes.add('origine_prix_a_confirmer');", "if (src.code === 'origine_a_confirmer' && !coutEurExact.egal(ZERO)) { causes.add('origine_prix_a_confirmer'); coutEurExact.litresRetires = 1; return { statut: 'non_calculable', motif: 'origine_prix_a_confirmer', synthese: { etat: 'non_calculable', coutCalcule: null } }; }", [35]],
   ['origine à confirmer sans effet sur l\'état du mois', "causes.add('origine_prix_a_confirmer');", "void 0;", [35]],
+  ['jaugeage avant livraison utilisé dans le calcul', 'const nouveauStock = stock.plus(l.litres);', 'const nouveauStock = (l.jaugeAvantL !== null ? l.jaugeAvantL : stock).plus(l.litres);', [36]],
+  ['écart du contrôle de signe inversé', 'ecartL: l.jaugeAvantL.moins(stock).nombre()', 'ecartL: stock.moins(l.jaugeAvantL).nombre()', [36]],
+  ['jaugeage absent lu comme zéro', 'jaugeAvantL: estNul(l.jaugeAvantL) ? null : fr(l.jaugeAvantL) }));', 'jaugeAvantL: fr(l.jaugeAvantL || 0) }));', [36]],
+  ['contrôle jamais marqué approximatif', 'approximatif: memeJour }', 'approximatif: false }', [36]],
   ['horloge ajoutée', 'const UNITE = 100000;', 'const UNITE = 100000; const _maintenant = Date.now();', [28]],
 ];
 function epreuveNumero(nom) { return Number(nom.split(' ')[0]); }

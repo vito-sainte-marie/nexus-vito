@@ -244,7 +244,7 @@ function sourceDuTarif(t) {
 function chaineGnr(ctx, stockBase, coutInitial) {
   const livs = ctx.livraisons, ventes = ctx.ventes;
   let cout = coutInitial, stock = stockBase;
-  const res = [], casGlobaux = new Set(); let total = ZERO;
+  const res = [], casGlobaux = new Set(), controles = []; let total = ZERO;
   const ordre = livs.slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   let iv = 0;
   const sortirVentesJusqua = (date) => {
@@ -266,6 +266,11 @@ function chaineGnr(ctx, stockBase, coutInitial) {
     const manquant = ctx.manquantes.filter((m) => m.date >= ctx.dateMesure && m.date <= l.date);
     if (flou || manquant.length) return { ok: false, motif: 'stock_avant_livraison_inconnu', dateLivraison: l.date, datesManquantes: manquant.map((m) => m.date) };
     if (stock.signe() < 0) return { ok: false, motif: 'ventes_superieures_au_stock', dateLivraison: l.date };
+    // CONTRÔLE (décision du gérant du 01/01, question 19) : le jaugeage pris juste avant la livraison est COMPARÉ au stock de la chaîne ; il n'entre JAMAIS dans le calcul du coût.
+    if (l.jaugeAvantL !== null && l.jaugeAvantL !== undefined) {
+      const memeJour = ventes.some((v) => v.date === l.date && v.litres.signe() > 0);
+      controles.push({ date: l.date, ligneId: l.ligneId, stockChaineL: stock.nombre(), jaugeAvantL: l.jaugeAvantL.nombre(), ecartL: l.jaugeAvantL.moins(stock).nombre(), approximatif: memeJour });
+    }
     let cl = l.cout;
     if (cl === null) { if (cout === null) return { ok: false, motif: 'cout_livraison_inconnu', dateLivraison: l.date }; cl = cout; casGlobaux.add('livraison_sans_cout'); }
     else if (l.cas) casGlobaux.add(l.cas);
@@ -274,7 +279,7 @@ function chaineGnr(ctx, stockBase, coutInitial) {
     stock = nouveauStock;
   }
   const r = sortirVentesJusqua('9999-12-31'); if (!r.ok) return r;
-  return { ok: true, ventes: res, total, coutFinal: cout, cas: [...casGlobaux] };
+  return { ok: true, ventes: res, total, coutFinal: cout, cas: [...casGlobaux], controles };
 }
 
 // ---------- la fonction ----------
@@ -338,7 +343,7 @@ function coutDesVentesDuMois(e) {
 
   // ----- 2. pile de départ -----
   const relv = e.releveDu1er && !estNul(e.releveDu1er.litres) ? { litres: fr(e.releveDu1er.litres), date: e.releveDu1er.date || null, dateMesure: e.releveDu1er.dateMesure || e.releveDu1er.date || null } : null;
-  let attendues, enregistrees, repriseChaine = false;
+  let attendues, enregistrees, repriseChaine = false, controleJauge = [];
   if (graine) {
     attendues = [{ litres: graine.litres, cout: graine.cout, cas: null, origine: 'stock_du_1er', ligneId: null }];
     enregistrees = copierPile(attendues);
@@ -357,7 +362,7 @@ function coutDesVentesDuMois(e) {
   } else return refus('stock_initial_absent');
 
   // livraisons du mois (hors point zéro si premier mois)
-  const livraisonsBrutes = (e.livraisons || []).map((l) => ({ date: l.date, litres: fr(l.litres), cout: estNul(l.cout) ? null : fr(l.cout), cas: l.cas || (l.etat && l.etat !== 'confirme' ? l.etat : null) || null, ligneId: l.ligneId || null, position: l.position || null }));
+  const livraisonsBrutes = (e.livraisons || []).map((l) => ({ date: l.date, litres: fr(l.litres), cout: estNul(l.cout) ? null : fr(l.cout), cas: l.cas || (l.etat && l.etat !== 'confirme' ? l.etat : null) || null, ligneId: l.ligneId || null, position: l.position || null, jaugeAvantL: estNul(l.jaugeAvantL) ? null : fr(l.jaugeAvantL) }));
   // Point zéro (3.9) : une livraison POSTÉRIEURE à la mesure du point zéro compte ; une livraison d'avant la mesure est déjà dans le stock mesuré ; sans heure, elle est écartée et signalée.
   const livraisonComptee = (l) => !graine || l.date > graine.date || (l.date === graine.date && l.position === 'apres');
   const livraisonDuPointZero = graine ? livraisonsBrutes.some((l) => l.date === graine.date && l.position !== 'apres' && l.position !== 'avant') : false;
@@ -454,7 +459,7 @@ function coutDesVentesDuMois(e) {
     const chaine = chaineGnr(ctxGnr, depart, coutInit);
     if (!chaine.ok) return refus(chaine.motif, { ctx: { dateLivraison: chaine.dateLivraison } });
     (chaine.cas || []).forEach((c) => cas.add(c));
-    ventesSortie = chaine.ventes; coutTotal = chaine.total; coutFinalPmp = chaine.coutFinal;
+    ventesSortie = chaine.ventes; coutTotal = chaine.total; coutFinalPmp = chaine.coutFinal; controleJauge = chaine.controles;
     const total = litresDe(attendues).plus(litresLivres);
     if (litresVendusConnus.cmp(total) > 0) sansCouche = litresVendusConnus.moins(total);
     // la chaîne calculée sur le niveau ATTENDU (A) sert à mesurer l'effet de l'écart : même routine, autre point de départ
@@ -615,7 +620,7 @@ function coutDesVentesDuMois(e) {
     etat, motifs: [], causesEstime: causesListe, libellesCauses: causesListe.map((c) => (c === 'chaine_interrompue' ? libelleChaineInterrompue(moisInterrompu) : (LIBELLES_CAUSES[c] || c))), couverture,
     litresVendusConnus: litresVendusConnus.nombre(), litresNonCouverts: litresHorsCalcul.nombre(),
     coutReference: coutReference ? coutReference.euros() : null, coutCalcule: coutTotal.euros(),
-    effetTarif, effetEcart, soldeAExpliquer: solde, quartDuPointZero: quartPZ,
+    effetTarif, effetEcart, soldeAExpliquer: solde, quartDuPointZero: quartPZ, controleJaugeAvantLivraison: controleJauge,
     ventesManquantes: { jours: joursManquants, marginePartielle: joursManquants.length > 0 },
     exact: { coutCalcule: coutTotal, coutReference },
   });
