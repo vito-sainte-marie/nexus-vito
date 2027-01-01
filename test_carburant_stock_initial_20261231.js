@@ -8,6 +8,7 @@
 //   5  le lecteur du point zéro : la plus récente par carburant, filtré par site ; colonnes absentes (migration non posée) = « indisponible », sans casser
 const assert = require('assert');
 const O = require('./marge-outils-epreuves.js');
+global.NexusCarburantsQualification = O.chargerMoteurEtQualification().Q;   // le chargeur lit la qualification des journées sur l'objet global, comme la page
 const { clientLecture } = require('./outils/client-lecture-memoire.js');
 const { M, Q } = O.chargerMoteurEtQualification();
 const NOYAU = O.SRC.noyau, DONNEES = O.SRC.donnees;

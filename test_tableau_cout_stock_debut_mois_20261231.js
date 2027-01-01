@@ -35,7 +35,7 @@ const ep = (nom, f) => EPREUVES.push([nom, f]);
 ep('1 : aucune connexion : ni base, ni client, ni réseau, ni commande exécutée', (T, texte) => {
   const sans = texte.replace(/\/\/[^\n]*/g, '');
   const requis = [...sans.matchAll(/require\(\s*['"]([^'"]+)['"]\s*\)/g)].map((m) => m[1]).sort();
-  assert.deepStrictEqual(requis, ['../nexus-carburant-cout-couches.js', '../nexus-carburant-cout-instantane.js', 'fs', 'path'], 'seuls fs, path et les deux modules purs sont chargés');
+  assert.deepStrictEqual(requis, ['../nexus-carburant-cout-couches.js', '../nexus-carburant-cout-instantane.js', 'fs', 'path', 'vm'], 'seuls fs, path, vm (bac à sable de la qualification des journées, sans réseau) et les deux modules purs sont chargés');
   const sansI = INST_COURANT.replace(/\/\/[^\n]*/g, '');
   assert.deepStrictEqual([...sansI.matchAll(/require\(\s*['"]([^'"]+)['"]\s*\)/g)].map((m) => m[1]), ['./nexus-carburant-cout-couches.js'], 'le module partagé ne charge que la fonction pure : ni fs, ni réseau');
   assert.ok(!/\bfetch\s*\(|XMLHttpRequest|child_process|process\.env|@supabase|createClient|\.rpc\(|\.from\(|\bfs\./.test(sansI), 'le module partagé n\'a aucun accès interdit');
@@ -265,7 +265,7 @@ const MUTANTS = [
   ['heure de la mesure ignorée', 'mesureLe: rel.mesure_le || rel.created_at || null', 'mesureLe: null', [6]],
   ['cumul non cumulé', 'cumuls[c].coutEur = cumuls[c].coutEur.plus(et.exact.coutEur);', 'cumuls[c].coutEur = et.exact.coutEur;', [3, 9]],
   ['mois avant le point zéro calculés', 'if (pzMois && mois < pzMois)', 'if (false)', [7]],
-  ['litrage non renseigné compté zéro', 'litres: r[COLONNE_VENTES[c]] == null ? null : r[COLONNE_VENTES[c]] }', 'litres: r[COLONNE_VENTES[c]] == null ? 0 : r[COLONNE_VENTES[c]] }', [8]],
+  ['litrage non renseigné compté zéro', 'litres: jourEcarte[r.date] || r[COLONNE_VENTES[c]] == null ? null : r[COLONNE_VENTES[c]] }', 'litres: jourEcarte[r.date] || r[COLONNE_VENTES[c]] == null ? 0 : r[COLONNE_VENTES[c]] }', [8]],
   ['sortie écrasant l\'entrée', 'path.resolve(opts[k]) === path.resolve(entree)', 'false', [9]],
   ['jours attendus non bornés', 'const jusqu = o.jusqu_au || \'9999-12-31\';', 'const jusqu = \'9999-12-31\';', [8]],
   ['niveau dérivé ignoré', 'const derive = (o.niveaux_derives || []).find((r) => r.date === premier && r[c] != null);', 'const derive = null;', [5]],

@@ -7,6 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const Module = require('module');
 const O = require('./marge-outils-epreuves.js');
+global.NexusCarburantsQualification = O.chargerMoteurEtQualification().Q;   // le chargeur lit la qualification des journées sur l'objet global, comme la page
 const ORACLE = require('./marge-cout-oracle-independant.js');
 const CHARGEMENT = require('./nexus-carburant-cout-chargement.js');
 const { clientLecture } = require('./outils/client-lecture-memoire.js');

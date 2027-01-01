@@ -28,6 +28,7 @@ function validerInstantane(o) {
   else if (o.mois.some((m, i) => i > 0 && m <= o.mois[i - 1])) err.push('champ « mois » : les mois doivent être strictement croissants, sans doublon');
   if (o.carburants !== undefined && (!Array.isArray(o.carburants) || !o.carburants.length || !o.carburants.every((c) => CARBURANTS.indexOf(c) >= 0))) pose('carburants', 'sous-liste de go, sp95, gnr');
   if (o.jusqu_au !== undefined && !dateValide(o.jusqu_au)) pose('jusqu_au', 'une date AAAA-MM-JJ');
+  if (o.quarts_attendus !== undefined && (!Array.isArray(o.quarts_attendus) || !o.quarts_attendus.length || !o.quarts_attendus.every((q) => typeof q === 'string' && /^\d+$/.test(q)))) pose('quarts_attendus', 'liste non vide de numéros de quart en texte, par exemple ["1", "2"]');
   if (o.fermetures !== undefined) {   // FERMETURES DÉCLARÉES (table station_fermetures, lignes non annulées), facultatif : [{ du, au, motif }]
     if (!Array.isArray(o.fermetures)) pose('fermetures', 'liste de { "du": "AAAA-MM-JJ", "au": "AAAA-MM-JJ", "motif": "ferie" }');
     else o.fermetures.forEach((f, i) => { if (!f || !dateValide(f.du) || !dateValide(f.au) || f.du > f.au || typeof f.motif !== 'string' || !f.motif.trim()) pose('fermetures.' + i, '{ "du": "AAAA-MM-JJ", "au": "AAAA-MM-JJ" (au moins du), "motif": texte }'); });
@@ -133,7 +134,16 @@ function joursFermes(o) {
   return out;
 }
 const stockDepartIncoherentLigne = (l) => !nombreValide(l.litres) || !nombreValide(l.cout) || C.fr(l.litres).signe() <= 0 || C.fr(l.cout).signe() < 0;
-function entreesDuMois(o, c, mois, etat) {
+// QUARTS ATTENDUS (décision du gérant du 01/01 : « Marge partielle » tant que le quart n'est pas justifié, journée exclue avec le premier quart saisi mais HORS marge, dans l'écran ET dans l'outil).
+// La règle est CELLE DE L'ÉCRAN, par le MÊME code : qualifierJourVentes (nexus-carburants-p0-fixes.js), reçu en paramètre. Une journée que cette qualification écarte pour un carburant
+// (quart attendu absent ou en double, litrage absent, deux quarts identiques) ne fournit AUCUNE vente de ce carburant : elle devient « ventes manquantes », jamais des ventes reconstituées.
+function qualificationDesJournees(o, options) {
+  if (!o.quarts_attendus) return null;
+  const q = (options && options.qualifier) || (global.NexusCarburantsQualification && global.NexusCarburantsQualification.qualifierJourVentes) || null;
+  if (!q) throw new Error('quarts_attendus présent : la qualification des journées (nexus-carburants-p0-fixes.js) est requise, la même que celle de l\'écran');
+  return q;
+}
+function entreesDuMois(o, c, mois, etat, qualifier) {
   const fuseau = o.fuseau, premier = mois + '-01';
   const pzBrut = o.pointZero && o.pointZero.lignes && o.pointZero.lignes[c] ? o.pointZero.lignes[c] : null;
   const stockDepartIncoherent = !!pzBrut && stockDepartIncoherentLigne(pzBrut) && !!o.pointZero.date && o.pointZero.date.slice(0, 7) === mois;   // le refus ne vaut QUE pour le mois du point zéro : la chaîne est interrompue là, la Q18 reprend aux mois suivants
@@ -147,7 +157,9 @@ function entreesDuMois(o, c, mois, etat) {
   const rel = plusRecent(relevesDuJour, 'mesure_le') || plusRecent(relevesDuJour, 'created_at');
   const derive = (o.niveaux_derives || []).find((r) => r.date === premier && r[c] != null);
   let releve = null, classement;
-  const lignesVentes = (o.ventes || []).filter((r) => r.date.slice(0, 7) === mois).map((r) => ({ id: r.date + '#' + r.quart, date: r.date, quart: String(r.quart), litres: r[COLONNE_VENTES[c]] == null ? null : r[COLONNE_VENTES[c]] }));
+  const ventesDuMois = (o.ventes || []).filter((r) => r.date.slice(0, 7) === mois), jourEcarte = {};
+  if (qualifier) { const parDate = {}; ventesDuMois.forEach((r) => { (parDate[r.date] = parDate[r.date] || []).push(r); }); Object.keys(parDate).forEach((d) => { if (qualifier(parDate[d], o.quarts_attendus).ventes[c] == null) jourEcarte[d] = true; }); }
+  const lignesVentes = ventesDuMois.map((r) => ({ id: r.date + '#' + r.quart, date: r.date, quart: String(r.quart), litres: jourEcarte[r.date] || r[COLONNE_VENTES[c]] == null ? null : r[COLONNE_VENTES[c]] }));
   if (graine) classement = C.classerVentes(lignesVentes, { mesureLe: o.pointZero.mesure_le || null, dateReleve: graine.date, fuseau, quarts: o.quarts });
   else if (rel) {
     releve = { litres: niveauDuReleve(rel, c), date: rel.date };
@@ -173,7 +185,8 @@ function entreesDuMois(o, c, mois, etat) {
     ventes: classement.ventes, tracesLignes, joursAttendus, tarifDuMois: tarifDuMois(o, c, mois),
   };
 }
-function calculer(o) {
+function calculer(o, options) {
+  const qualifier = qualificationDesJournees(o, options);
   const carbs = o.carburants || CARBURANTS, lignes = [], ignores = [];
   const pzMois = o.pointZero && o.pointZero.date ? o.pointZero.date.slice(0, 7) : null;
   const etat = {}; carbs.forEach((c) => { etat[c] = { couchesFin: null, couchesFinEnregistrees: null, chaineEnregistreeComplete: true, historique: [] }; });
@@ -181,7 +194,7 @@ function calculer(o) {
   o.mois.forEach((mois) => {
     if (pzMois && mois < pzMois) { ignores.push({ mois, motif: 'avant_le_point_zero' }); return; }
     carbs.forEach((c) => {
-      const entree = entreesDuMois(o, c, mois, etat[c]);
+      const entree = entreesDuMois(o, c, mois, etat[c], qualifier);
       const resultat = C.coutDesVentesDuMois(entree);
       lignes.push({ mois, carburant: c, resultat });
       if (resultat.statut === 'ok') {

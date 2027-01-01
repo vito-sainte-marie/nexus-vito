@@ -86,6 +86,7 @@ function construireInstantane(l) {
     jusqu_au: l.jusquAu, pointZero, releves: l.releves || [], ventes: l.ventes || [], receptions, tarifs: l.tarifs || [], traces: l.traces || [],
   };
   if (l.quarts) o.quarts = l.quarts;
+  if (l.quartsAttendus) o.quarts_attendus = l.quartsAttendus;
   const fermetures = fermeturesActives(l.fermetures, l.site);
   if (fermetures.length) o.fermetures = fermetures;
   return o;
@@ -151,6 +152,10 @@ async function chargerInstantane(client, siteId, options) {
   if (config.error) erreurs.push('configuration');
   const fuseau = options.fuseau || (config.data && config.data.fuseau_horaire) || null;
   if (!fuseau) erreurs.push('fuseau');
+  // Quarts attendus : la MÊME fonction que l'écran (quartsAttendusDepuisHoraires de nexus-carburants-p0-fixes.js), sur les mêmes horaires
+  const qualification = options.qualification || global.NexusCarburantsQualification;
+  if (!qualification) erreurs.push('qualification');
+  const quartsAttendus = qualification ? qualification.quartsAttendusDepuisHoraires(config.data && config.data.horaires) : null;
   const quarts = options.quarts || quartsDepuisHoraires(config.data && config.data.horaires, fuseau, options.moteur || global.NexusCarburantMoteur);
   const references = await lire('references', lirePages(() => client.from('carburant_stock_references').select('id,date,heure,statut,created_at').eq('site', siteId).order('date', { ascending: true }).order('id', { ascending: true })));
   const referenceLignes = await lire('lignes_references', lirePages(() => client.from('carburant_stock_reference_lignes').select('id,reference_id,carburant,stock_reel,cout_initial_par_litre').eq('site', siteId).order('id', { ascending: true })));
@@ -167,7 +172,7 @@ async function chargerInstantane(client, siteId, options) {
   // La table porte aussi des traces « stock_initial » (l'outil de revalorisation du point zéro) : elles ne décident d'aucun coût de vente (le coût du point zéro se lit sur la ligne de référence) et le format de l'instantané ne les connaît pas.
   const traces = tracesBrutes.filter((t) => t.cible_type === 'tarif_achat' || t.cible_type === 'ligne_reception').map((t) => ({ cible_type: t.cible_type, tarif_id: t.tarif_id, ligne_id: t.ligne_id, source: t.source, reference_tarif: t.reference_tarif, created_at: t.cree_le }));
   if (erreurs.length) return { instantane: null, erreurs, tronque };
-  const instantane = construireInstantane({ site: siteId, fuseau, jusquAu, carburants: options.carburants || null, quarts, references, referenceLignes, releves, ventes, visites, lignesReception, mesures, tarifs, traces, fermetures });
+  const instantane = construireInstantane({ site: siteId, fuseau, jusquAu, carburants: options.carburants || null, quarts, references, referenceLignes, releves, ventes, visites, lignesReception, mesures, tarifs, traces, fermetures, quartsAttendus });
   const verdict = I.lireInstantane(JSON.stringify(instantane));
   if (!verdict.ok) return { instantane: null, erreurs: ['instantané refusé : ' + verdict.erreurs.slice(0, 3).join(' ; ')], tronque };
   return { instantane: verdict.instantane, erreurs: [], tronque };

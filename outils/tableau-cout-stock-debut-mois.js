@@ -18,6 +18,7 @@
 // L'assemblage (validation, entrées d'un mois, série de mois) vit dans nexus-carburant-cout-instantane.js, PARTAGÉ avec le chargement en mémoire de l'écran.
 const fs = require('fs');
 const path = require('path');
+const vm = require('vm');
 const C = require('../nexus-carburant-cout-couches.js');
 const I = require('../nexus-carburant-cout-instantane.js');
 const { FORMAT, validerInstantane, lireInstantane, entreesDuMois, calculer } = I;
@@ -69,6 +70,14 @@ function tableau(calcul) {
 const enJson = (calcul) => JSON.stringify({ format: 'nexus-cout-stock-debut-mois/sortie-1', site: calcul.site, ignores: calcul.ignores, cumuls: Object.fromEntries(Object.keys(calcul.cumuls).map((c) => [c, { coutEur: calcul.cumuls[c].coutEur.euros(), margeEur: calcul.cumuls[c].coutEur.oppose().euros(), moisCalcules: calcul.cumuls[c].moisCalcules }])),
   lignes: calcul.lignes.map((l) => ({ mois: l.mois, carburant: l.carburant, statut: l.resultat.statut, motif: l.resultat.motif, synthese: l.resultat.synthese })) }, (k, v) => (k === 'exact' ? undefined : v), 2);
 
+// La règle des quarts attendus est CELLE DE L'ÉCRAN, par le même code : nexus-carburants-p0-fixes.js (qualifierJourVentes), lu tel quel dans un bac à sable sans réseau ni document.
+// Chargée seulement si l'instantané porte `quarts_attendus` (le chargeur de l'écran l'écrit toujours).
+function chargerQualification() {
+  const ctx = { console, setInterval() { return 0; }, clearInterval() {}, setTimeout() { return 0; }, clearTimeout() {} }; ctx.globalThis = ctx; ctx.window = ctx; vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'nexus-carburants-p0-fixes.js'), 'utf8'), ctx, { filename: 'nexus-carburants-p0-fixes.js' });
+  return ctx.NexusCarburantsQualification;
+}
+
 // ---------- ligne de commande ----------
 const AIDE = 'Usage : node outils/tableau-cout-stock-debut-mois.js <instantane.json> [--sortie <tableau.txt>] [--json <detail.json>]\n'
   + 'Lecture seule, sans connexion. Format de l\'instantané : docs/conception/marge-cout-stock-debut-mois-instantane.md\n';
@@ -89,7 +98,7 @@ function main(argv, io) {
   try { texte = io.lire(entree); } catch (e) { io.erreur('lecture impossible : ' + e.message + '\n'); return 2; }
   const lu = lireInstantane(texte);
   if (!lu.ok) { io.erreur('Instantané refusé (' + lu.erreurs.length + ' erreur(s)) :\n' + lu.erreurs.map((e) => ' - ' + e).join('\n') + '\n'); return 2; }
-  const calcul = calculer(lu.instantane), t = tableau(calcul);
+  const calcul = calculer(lu.instantane, lu.instantane.quarts_attendus ? { qualifier: chargerQualification().qualifierJourVentes } : undefined), t = tableau(calcul);
   io.sortie(t);
   if (opts.sortie) io.ecrire(opts.sortie, t);
   if (opts.json) io.ecrire(opts.json, enJson(calcul));

@@ -388,7 +388,7 @@ function analyserMarge(entrees) {
   const parDate = {};
   (entrees.quarts || []).forEach(q => { (parDate[q.date] = parDate[q.date] || []).push(q); });
   const retrouves = prixRetrouvesParMois((entrees.quarts || []).filter(q => q.date >= f.refDebut && q.date <= f.fin));
-  const calcul = entrees.calcul || I.calculer(instantane);
+  const calcul = entrees.calcul || I.calculer(instantane, { qualifier: Q.qualifierJourVentes });
   const parCle = {}, donnees = {};
   const dansFenetre = (d) => d >= f.refDebut && d <= f.fin;
   const fermes = I && typeof I.joursFermes === 'function' ? I.joursFermes(instantane) : {};

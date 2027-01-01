@@ -6,6 +6,8 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const Module = require('module');
+// La qualification des journées (même code que l'écran) : le chargeur la lit sur l'objet global, comme la page
+global.NexusCarburantsQualification = require('./marge-outils-epreuves.js').chargerMoteurEtQualification().Q;
 
 const FICHIER = path.join(__dirname, 'nexus-carburant-cout-chargement.js');
 const SRC = fs.readFileSync(FICHIER, 'utf8');
@@ -134,6 +136,9 @@ ep('5 ter : station_fermetures refusée ou en erreur : aucun instantané partiel
   const journal = [], ok = await L.chargerInstantane(client(tables, journal), 'station-a', { jusquAu: '2026-12-31', moteur: MOTEUR, compte: GERANT_A });
   assert.deepStrictEqual(ok.erreurs, []); assert.deepStrictEqual(ok.instantane.fermetures, [{ du: '2026-12-20', au: '2026-12-20', motif: 'ferie' }]);
   assert.ok(journal.some((j) => j.eq === 'station_fermetures.site'), 'filtre par site sur station_fermetures');
+  assert.strictEqual(JSON.stringify(ok.instantane.quarts_attendus), JSON.stringify(global.NexusCarburantsQualification.quartsAttendusDepuisHoraires(tables.station_config[0].horaires)), 'quarts attendus : la MÊME fonction que l\'écran, sur les mêmes horaires');
+  const sansQ = global.NexusCarburantsQualification; delete global.NexusCarburantsQualification;
+  try { const e = await L.chargerInstantane(client(tables, []), 'station-a', { jusquAu: '2026-12-31', moteur: MOTEUR, compte: GERANT_A }); assert.deepStrictEqual(e.erreurs, ['qualification']); assert.strictEqual(e.instantane, null); } finally { global.NexusCarburantsQualification = sansQ; }
 });
 
 ep('6 : heures des quarts : la MÊME source que l\'écran Carburants (bornes larges de fenetreQuartLarge : normal = début, fin_normal = fin, étendu prioritaire) ; horaires absents ou incomplets : aucune heure inventée', (L) => {
@@ -250,6 +255,7 @@ const MUTANTS = [
   ['created_at non demandé dans la requête des références', "select('id,date,heure,statut,created_at')", "select('id,date,heure,statut')", [10]],
   ['fermetures : une lecture sans filtre de site', ".from('station_fermetures').select('id,site,date_debut,date_fin,motif,annule_de').eq('site', siteId)", ".from('station_fermetures').select('id,site,date_debut,date_fin,motif,annule_de')", [5]],
   ['fermetures : erreur de lecture prise pour aucune fermeture', "const fermetures = await lire('fermetures',", "const fermetures = await lire('fermetures_ignorees',", [5]],
+  ['quarts attendus non transportés dans l\'instantané', "  if (l.quartsAttendus) o.quarts_attendus = l.quartsAttendus;", "  void l.quartsAttendus;", [5]],
   ['écriture ajoutée', "const STATUTS_VISITE_EXCLUS", "const ecrire = (c) => c.from('x').insert({}); const STATUTS_VISITE_EXCLUS", [4]],
   ['clé de service lue', "const PAGE = 1000,", "const cle = process.env.SUPABASE_SERVICE_ROLE_KEY; const PAGE = 1000,", [4]],
 ];
