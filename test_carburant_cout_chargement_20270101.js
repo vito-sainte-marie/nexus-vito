@@ -108,11 +108,11 @@ ep('4 : lecture seule, filtrée par site, session du compte : uniquement des sel
   const journal = [], r = await L.chargerInstantane(client(tables, journal), 'station-a', { jusquAu: '2026-12-31', carburants: EXEMPLE.carburants, moteur: MOTEUR, compte: GERANT_A });
   assert.deepStrictEqual(r.erreurs, []); assert.ok(r.instantane);
   const lues = journal.filter((j) => j.from).map((j) => j.from).sort();
-  assert.deepStrictEqual(Array.from(new Set(lues)).sort(), ['station_config', 'audits_caisse', 'carburant_cout_revalorisations', 'carburant_releves', 'carburant_reception_mesures', 'carburant_reception_visite_lignes', 'carburant_reception_visites', 'carburant_stock_reference_lignes', 'carburant_stock_references', 'carburant_tarifs_achat'].sort());
+  assert.deepStrictEqual(Array.from(new Set(lues)).sort(), ['station_config', 'audits_caisse', 'carburant_cout_revalorisations', 'carburant_releves', 'carburant_reception_mesures', 'carburant_reception_visite_lignes', 'carburant_reception_visites', 'carburant_stock_reference_lignes', 'carburant_stock_references', 'carburant_tarifs_achat', 'station_fermetures'].sort());
   assert.ok(!r.instantane.ventes.some((v) => v.litrage_gazole === 123456), 'le litrage d\'un autre site n\'entre pas');
   assert.ok(!r.instantane.traces.some((t) => t.created_at === '2026-12-31T00:00:00Z'), 'la trace d\'un autre site n\'entre pas');
   assert.ok(!r.instantane.traces.some((t) => t.cible_type === 'stock_initial'), 'une trace de stock initial (écrite par l\'outil) ne fait pas refuser l\'instantané et n\'y entre pas');
-  ['station_config', 'audits_caisse', 'carburant_releves', 'carburant_reception_visites', 'carburant_tarifs_achat', 'carburant_cout_revalorisations', 'carburant_stock_references', 'carburant_stock_reference_lignes'].forEach((t) => assert.ok(journal.some((j) => j.eq === t + '.site'), 'filtre par site sur ' + t));
+  ['station_config', 'audits_caisse', 'carburant_releves', 'carburant_reception_visites', 'carburant_tarifs_achat', 'carburant_cout_revalorisations', 'carburant_stock_references', 'carburant_stock_reference_lignes', 'station_fermetures'].forEach((t) => assert.ok(journal.some((j) => j.eq === t + '.site'), 'filtre par site sur ' + t));
   assert.strictEqual(JSON.stringify(I.calculer(r.instantane)), JSON.stringify(I.calculer(EXEMPLE)), 'lu par la maquette : mêmes résultats que l\'outil');
   const sans = COURANT.replace(/\/\/[^\n]*/g, '');
   assert.ok(!/\.(insert|update|upsert|delete|rpc)\s*\(/.test(sans), 'aucune écriture ni rpc');
@@ -122,6 +122,18 @@ ep('5 : une lecture refusée (droit) ou en erreur : aucun instantané partiel, l
   const l = lignesDepuisExemple(EXEMPLE), tables = tablesDe(l, 'station-a');
   const r = await L.chargerInstantane(client(tables, [], { erreur: 'carburant_cout_revalorisations' }), 'station-a', { jusquAu: '2026-12-31', moteur: MOTEUR, compte: GERANT_A });
   assert.strictEqual(r.instantane, null); assert.deepStrictEqual(r.erreurs, ['traces']);
+});
+ep('5 ter : station_fermetures refusée ou en erreur : aucun instantané partiel, l\'erreur est nommée « fermetures » ; table lue avec le filtre de site ; fermeture active transportée, annulée ignorée', async (L) => {
+  const l = lignesDepuisExemple(EXEMPLE), tables = tablesDe(l, 'station-a');
+  const r = await L.chargerInstantane(client(tables, [], { erreur: 'station_fermetures' }), 'station-a', { jusquAu: '2026-12-31', moteur: MOTEUR, compte: GERANT_A });
+  assert.strictEqual(r.instantane, null); assert.deepStrictEqual(r.erreurs, ['fermetures']);
+  tables.station_fermetures = [
+    { id: 'f1', site: 'station-a', date_debut: '2026-12-20', date_fin: '2026-12-20', motif: 'ferie', annule_de: null },
+    { id: 'f2', site: 'station-a', date_debut: '2026-12-22', date_fin: '2026-12-22', motif: 'ferie', annule_de: null }, { id: 'f3', site: 'station-a', date_debut: '2026-12-22', date_fin: '2026-12-22', motif: 'ferie', annule_de: 'f2' },
+    { id: 'f4', site: 'station-b', date_debut: '2026-12-10', date_fin: '2026-12-10', motif: 'ferie', annule_de: null }];
+  const journal = [], ok = await L.chargerInstantane(client(tables, journal), 'station-a', { jusquAu: '2026-12-31', moteur: MOTEUR, compte: GERANT_A });
+  assert.deepStrictEqual(ok.erreurs, []); assert.deepStrictEqual(ok.instantane.fermetures, [{ du: '2026-12-20', au: '2026-12-20', motif: 'ferie' }]);
+  assert.ok(journal.some((j) => j.eq === 'station_fermetures.site'), 'filtre par site sur station_fermetures');
 });
 
 ep('6 : heures des quarts : la MÊME source que l\'écran Carburants (bornes larges de fenetreQuartLarge : normal = début, fin_normal = fin, étendu prioritaire) ; horaires absents ou incomplets : aucune heure inventée', (L) => {
@@ -236,6 +248,8 @@ const MUTANTS = [
   ['created_at passe avant le relevé identique', "  if (ref.heure) return instantDepuisHeureLocale(ref.date, ref.heure, fuseau);\n", "  if (ref.heure) return instantDepuisHeureLocale(ref.date, ref.heure, fuseau);\n  if (ref.created_at && jourLocalDe(ref.created_at, fuseau) === ref.date) return new Date(Date.parse(ref.created_at)).toISOString().replace('.000Z', 'Z');\n", [10]],
   ['GO : une cuve seule comptée comme le niveau', "c === 'go' ? (r.stock_reel_go_cuve1 != null && r.stock_reel_go_cuve2 != null ? CC.fr(r.stock_reel_go_cuve1).plus(CC.fr(r.stock_reel_go_cuve2)) : null)", "c === 'go' ? (r.stock_reel_go_cuve1 != null ? CC.fr(r.stock_reel_go_cuve1) : null)", [10]],
   ['created_at non demandé dans la requête des références', "select('id,date,heure,statut,created_at')", "select('id,date,heure,statut')", [10]],
+  ['fermetures : une lecture sans filtre de site', ".from('station_fermetures').select('id,site,date_debut,date_fin,motif,annule_de').eq('site', siteId)", ".from('station_fermetures').select('id,site,date_debut,date_fin,motif,annule_de')", [5]],
+  ['fermetures : erreur de lecture prise pour aucune fermeture', "const fermetures = await lire('fermetures',", "const fermetures = await lire('fermetures_ignorees',", [5]],
   ['écriture ajoutée', "const STATUTS_VISITE_EXCLUS", "const ecrire = (c) => c.from('x').insert({}); const STATUTS_VISITE_EXCLUS", [4]],
   ['clé de service lue', "const PAGE = 1000,", "const cle = process.env.SUPABASE_SERVICE_ROLE_KEY; const PAGE = 1000,", [4]],
 ];

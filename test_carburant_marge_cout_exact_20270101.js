@@ -29,7 +29,7 @@ ep('1 : le coût de l\'écran égale celui de l\'outil AU CENTIME, exactement, p
     const ex = syn.exact.coutCalcule;   // Fr (euros) de la fonction pure
     assert.ok(ag.K.egal(new (ag.K.constructor)(BigInt(ex.n), BigInt(ex.d)).fois(new (ag.K.constructor)(100000n))), l.mois + ' ' + l.carburant + ' : coût exact (fraction) égal à celui de l\'outil');
     assert.strictEqual(Math.round(ag.K.euros() * 100), Math.round(syn.coutCalcule * 100), l.mois + ' ' + l.carburant + ' : égal au centime');
-    assert.ok(ag.marge.plus(ag.K).egal(new (ag.K.constructor)(ag.R)), l.mois + ' ' + l.carburant + ' : marge = ventes moins coût, exactement');
+    assert.ok(ag.marge.plus(ag.K).egal(ag.R), l.mois + ' ' + l.carburant + ' : marge = ventes moins coût, exactement');
     n++;
   });
   assert.strictEqual(n, 4, 'GO et GNR, novembre et décembre');
@@ -47,8 +47,8 @@ ep('3 : précision, pas méthode : avec des coûts déjà entiers, analyserExact
   const exact = (l) => l.map((i) => Object.assign({}, i, { coutExact: new (MG.analyser({}).margePer.constructor)(BigInt(i.litres) * BigInt(i.cout)) }));
   const a = MG.analyser({ go: { ref, per: base } }), b = MG.analyserExact({ go: { ref: exact(ref), per: exact(base) } });
   ['margePer', 'margeRef', 'variation', 'sommeEffets', 'sommeAPart', 'ecartReference'].forEach((k) => assert.ok(a[k].egal(b[k]), k));
-  assert.strictEqual(a.litresPer, b.litresPer); assert.strictEqual(a.litresRef, b.litresRef); assert.strictEqual(a.ctParLitre, b.ctParLitre);
-  assert.deepStrictEqual(b.etats, a.etats);
+  assert.strictEqual(a.litresPer, BigInt(b.litresPer.n / b.litresPer.d)); assert.strictEqual(b.litresPer.d, 1n, 'litres entiers : fraction entière'); assert.strictEqual(a.litresRef, BigInt(b.litresRef.n / b.litresRef.d)); assert.strictEqual(a.ctParLitre, b.ctParLitre);
+  const norm = (e) => JSON.parse(JSON.stringify(e, (k, v) => (typeof v === 'bigint' ? String(v) : (v && typeof v === 'object' && v.n !== undefined ? String(v.n / v.d) : v)))); assert.deepStrictEqual(norm(b.etats), norm(a.etats));
   assert.strictEqual(b.parCarburant.go.statut, a.parCarburant.go.statut);
   assert.deepStrictEqual(Object.keys(b).sort(), Object.keys(a).sort());
 });
@@ -73,9 +73,9 @@ ep('4 : coutsParVente : un mois « estimé » rend toutes ses ventes estimées ;
 function jouer(MG) { const e = []; for (const [nom, f] of EPREUVES) { try { f(MG); } catch (x) { e.push([nom, x]); } } return e; }
 const MUTANTS = [
   ['coût par litre arrondi à l\'unité (ancien chemin)', 'K = K.plus(i.coutExact);', 'K = K.plus(new Fr(BigInt(i.litres) * BigInt(Math.round(i.coutExact.euros() * UNITE / i.litres))));', [1]],
-  ['coût ignoré dans la marge exacte', 'marge: new Fr(R).moins(K), P: new Fr(R, V), C: K.fois', 'marge: new Fr(R), P: new Fr(R, V), C: K.fois', [1, 3]],
+  ['coût ignoré dans la marge exacte', 'marge: R.moins(K), P: R.fois(new Fr(V.d, V.n)), C: K.fois', 'marge: R, P: R.fois(new Fr(V.d, V.n)), C: K.fois', [1, 3]],
   ['marge de la période prise sur la référence', 'tot.per = tot.per.plus(r1.marge);', 'tot.per = tot.per.plus(r0.marge);', [3]],
-  ['litres confirmés comptés même estimés', "litresSurs += (estimeCout || estimePrix) ? 0n : l;", "litresSurs += l;", [3]],
+  ['litres confirmés comptés même estimés', "if (!estimeCout && !estimePrix) litresSurs = enFrL(litresSurs.plus(l));", "litresSurs = enFrL(litresSurs.plus(l));", [3]],
   ['mois estimé non propagé aux ventes', "estime: syn.etat === 'estime' || (v.cas || []).length > 0", "estime: (v.cas || []).length > 0", [4]],
   ['causes nouvelles prises pour des cas d\'estimation affichables', "const cas = (v.cas || []).filter(c => CAS_ESTIMATION[c]);", "const cas = (v.cas || []);", [4]],
   ['causes du mois non transmises', "const causes = Array.from(new Set(syn.causesEstime.concat(v.cas || [])));", "const causes = (v.cas || []).slice();", [4]],

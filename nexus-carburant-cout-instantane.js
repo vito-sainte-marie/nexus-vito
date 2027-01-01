@@ -28,6 +28,10 @@ function validerInstantane(o) {
   else if (o.mois.some((m, i) => i > 0 && m <= o.mois[i - 1])) err.push('champ « mois » : les mois doivent être strictement croissants, sans doublon');
   if (o.carburants !== undefined && (!Array.isArray(o.carburants) || !o.carburants.length || !o.carburants.every((c) => CARBURANTS.indexOf(c) >= 0))) pose('carburants', 'sous-liste de go, sp95, gnr');
   if (o.jusqu_au !== undefined && !dateValide(o.jusqu_au)) pose('jusqu_au', 'une date AAAA-MM-JJ');
+  if (o.fermetures !== undefined) {   // FERMETURES DÉCLARÉES (table station_fermetures, lignes non annulées), facultatif : [{ du, au, motif }]
+    if (!Array.isArray(o.fermetures)) pose('fermetures', 'liste de { "du": "AAAA-MM-JJ", "au": "AAAA-MM-JJ", "motif": "ferie" }');
+    else o.fermetures.forEach((f, i) => { if (!f || !dateValide(f.du) || !dateValide(f.au) || f.du > f.au || typeof f.motif !== 'string' || !f.motif.trim()) pose('fermetures.' + i, '{ "du": "AAAA-MM-JJ", "au": "AAAA-MM-JJ" (au moins du), "motif": texte }'); });
+  }
   if (o.quarts !== undefined) {
     if (!o.quarts || typeof o.quarts !== 'object' || Array.isArray(o.quarts)) pose('quarts', 'objet { "1": { "debut": "HH:MM", "fin": "HH:MM" } }');
     else Object.keys(o.quarts).forEach((k) => { const q = o.quarts[k]; if (!q || !RE_HEURE.test(q.debut || '') || !RE_HEURE.test(q.fin || '')) pose('quarts.' + k, '{ "debut": "HH:MM", "fin": "HH:MM" }'); });
@@ -119,8 +123,15 @@ function positionLivraison(o, graine, r) {
   const m = C.heureLocale(o.pointZero.mesure_le, o.fuseau).minutes, h = C.minutesDe(r.heure_debut);
   return h >= m ? 'apres' : 'avant';
 }
+const dateSuivante = (d) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + 1); return x.toISOString().slice(0, 10); };
 const moisPrecedent = (m) => { const [a, b] = m.split('-').map(Number); return b === 1 ? (a - 1) + '-12' : a + '-' + String(b - 1).padStart(2, '0'); };
 // Stock de départ incohérent : litres absents, non numériques ou nuls ou négatifs ; coût absent, non numérique ou négatif. Le carburant concerné est non calculable le mois du point zéro (motif stock_depart_incoherent) ; la chaîne est alors interrompue à ce mois et la Q18 s'applique aux mois suivants (relevé mesuré du 1er au tarif du mois précédent, estimé) ; les autres carburants restent calculés.
+// Jours de FERMETURE DÉCLARÉE : { 'AAAA-MM-JJ': motif }. Un jour fermé n'a ni caisse, ni shift, ni relevé : il n'est PAS un quart manquant (aucune caisse à zéro n'est créée) ; des ventes ce jour-là sont une CONTRADICTION signalée.
+function joursFermes(o) {
+  const out = {};
+  ((o && o.fermetures) || []).forEach((f) => { let d = f.du, n = 0; while (d <= f.au && n < 45) { if (!out[d]) out[d] = f.motif; d = dateSuivante(d); n++; } });
+  return out;
+}
 const stockDepartIncoherentLigne = (l) => !nombreValide(l.litres) || !nombreValide(l.cout) || C.fr(l.litres).signe() <= 0 || C.fr(l.cout).signe() < 0;
 function entreesDuMois(o, c, mois, etat) {
   const fuseau = o.fuseau, premier = mois + '-01';
@@ -129,7 +140,8 @@ function entreesDuMois(o, c, mois, etat) {
   const pz = !stockDepartIncoherent && o.pointZero && o.pointZero.lignes && o.pointZero.lignes[c] ? { date: o.pointZero.date, litres: o.pointZero.lignes[c].litres, cout: o.pointZero.lignes[c].cout } : null;
   const graine = pz && pz.date.slice(0, 7) === mois ? Object.assign({}, pz, { avecHeure: !!(o.pointZero.mesure_le) }) : null;
   const jusqu = o.jusqu_au || '9999-12-31';
-  const joursAttendus = joursDuMois(mois).filter((d) => d <= jusqu);
+  const fermes = joursFermes(o);
+  const joursAttendus = joursDuMois(mois).filter((d) => d <= jusqu && !fermes[d]);   // un jour de fermeture déclarée n'est pas attendu : il ne devient jamais « ventes manquantes »
   // relevé du 1er : le plus récent enregistré à cette date ; à défaut, le niveau dérivé d'un jour non travaillé (valeur fournie, aucun instant de mesure)
   const relevesDuJour = (o.releves || []).filter((r) => r.date === premier && niveauDuReleve(r, c) !== null);
   const rel = plusRecent(relevesDuJour, 'mesure_le') || plusRecent(relevesDuJour, 'created_at');
@@ -182,7 +194,7 @@ function calculer(o) {
   return { site: o.site, lignes, ignores, cumuls };
 }
 
-const API = { stockDepartIncoherentLigne, FORMAT, CARBURANTS, COLONNE_VENTES, validerInstantane, lireInstantane, entreesDuMois, calculer, joursDuMois, tarifDuMois, moisPrecedent };
+const API = { joursFermes, stockDepartIncoherentLigne, FORMAT, CARBURANTS, COLONNE_VENTES, validerInstantane, lireInstantane, entreesDuMois, calculer, joursDuMois, tarifDuMois, moisPrecedent };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 global.NexusCarburantCoutInstantane = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -118,7 +118,7 @@ async function lecteur(src) {
   assert.ok(!('stocksInitiaux' in d) && !('livraisons' in d), 'chargerDonneesMarge ne lit plus les livraisons ni les stocks initiaux de l\'ancien chemin (lot 2)');
   // LOT 2 : le point zéro vient maintenant du chargement de l'instantané (même règle : la plus récente par date, filtrée par site)
   const Ch = require('./nexus-carburant-cout-chargement.js');
-  const tablesI = Object.assign({}, tables, { station_config: [{ site: 'station-a', horaires: null, fuseau_horaire: 'America/Martinique' }, { site: 'station-c', horaires: null, fuseau_horaire: 'America/Martinique' }], carburant_releves: [], carburant_cout_revalorisations: [], carburant_stock_references: tables.carburant_stock_references.map((r) => Object.assign({ site: 'station-a', heure: '05:00:00', statut: 'valide', created_at: '2026-01-01T00:00:00Z' }, r)) });
+  const tablesI = Object.assign({}, tables, { station_config: [{ site: 'station-a', horaires: null, fuseau_horaire: 'America/Martinique' }, { site: 'station-c', horaires: null, fuseau_horaire: 'America/Martinique' }], carburant_releves: [], carburant_cout_revalorisations: [], station_fermetures: [], carburant_stock_references: tables.carburant_stock_references.map((r) => Object.assign({ site: 'station-a', heure: '05:00:00', statut: 'valide', created_at: '2026-01-01T00:00:00Z' }, r)) });
   const opt = { compte: { role: 'manager', site_id: 'station-a', consultation_externe: false }, jusquAu: '2026-11-30', quarts: { '1': { debut: '05:00', fin: '13:00' }, '2': { debut: '13:00', fin: '21:00' } } };
   const ia = await Ch.chargerInstantane(clientLecture(tablesI), 'station-a', opt);
   assert.deepStrictEqual(ia.erreurs, []); assert.deepStrictEqual(Object.keys(ia.instantane.pointZero.lignes), ['gnr'], 'seul le GNR du site demandé, ni le GO de l\'autre site ni le SP95 sans valeur');
@@ -149,7 +149,7 @@ async function lecteur(src) {
     ['noyau : coût ignoré (marge = ventes)', "coutExact: c ? c.coutExact : null };", "coutExact: ZERO };", 'noyau'],
     ['noyau : aucun coût non détecté (un carburant sans stock de départ reçoit une marge)', "if (!Object.keys(cp.parVente).length) {", "if (false) {", 'noyau'],
     ['noyau : le GO prend aussi le coût du GNR', "const cp = coutsParVente(calcul, cle);", "const cp = coutsParVente(calcul, cle === 'go' ? 'gnr' : cle);", 'noyau'],
-    ['noyau : le stock initial est compté comme estimé', "if ((uniques.length || iv.coutEstime) && v.litres > 0) {", "if (v.litres > 0) {", 'noyau'],
+    ['noyau : le stock initial est compté comme estimé', "if ((uniques.length || iv.coutEstime) && v.litres.n > 0n) {", "if (v.litres.n > 0n) {", 'noyau'],
     ['instantané : coût négatif accepté comme cohérent', "|| C.fr(l.cout).signe() < 0;", ";", 'instantane'],
     ['instantané : un seul carburant incohérent rend tout l\'écran indisponible (refus de l\'instantané entier)', "typeof l !== 'object') pose('pointZero.lignes.'", "typeof l !== 'object' || stockDepartIncoherentLigne(l)) pose('pointZero.lignes.'", 'instantane'],
     ['instantané : stock de départ incohérent traité comme cohérent (ignoré en silence)', 'const stockDepartIncoherent = !!pzBrut && stockDepartIncoherentLigne(pzBrut) && !!o.pointZero.date && o.pointZero.date.slice(0, 7) === mois;', 'const stockDepartIncoherent = false;', 'instantane'],

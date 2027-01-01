@@ -55,7 +55,7 @@ function monde() {
     carburant_stock_reference_lignes: FUELS.map((f) => ({ id: 's-' + f, reference_id: 'r1', site: SITE, carburant: f, stock_reel: STOCK0[f], cout_initial_par_litre: f === 'gnr' ? null : COUT0[f], cout_initial_date: null, cout_initial_reference_piece: null }))
       .concat([{ id: 's-b', reference_id: 'r2', site: AUTRE, carburant: 'gnr', stock_reel: 100, cout_initial_par_litre: null, cout_initial_date: null, cout_initial_reference_piece: null }]),
     station_config: [SITE, AUTRE].map((site) => ({ site, fuseau_horaire: 'America/Martinique', horaires: { quart1: { normal: '05:45', fin_normal: '12:40' }, quart2: { normal: '12:40', fin_normal: '20:00' } } })),
-    carburant_cout_revalorisations: [], carburant_releves: RELEVES,
+    carburant_cout_revalorisations: [], carburant_releves: RELEVES, station_fermetures: [],
   };
 }
 // Marge de chaque (mois, carburant) recalculée par l'ORACLE INDÉPENDANT (marge-cout-oracle-independant.js : premier entré premier sorti pour le GO et le SP95, prix moyen pondéré pour le GNR) sur l'état d'un port,
@@ -298,7 +298,7 @@ ep('18 : le rapport rapproche avant et après par (mois, carburant), jamais par 
   assert.strictEqual(rap['2026-11|sp95'].ecart, '0,00'); assert.strictEqual(rap['2026-11|gnr'].avant, 'n/d'); assert.strictEqual(rap['2026-11|gnr'].ecart, 'n/d');
   const seul = lireRapport(R.formaterRapport([l('2026-12', 'go', 7)], []));
   assert.strictEqual(seul['2026-12|go'].avant, '7,00', 'une ligne qui disparaît après reste visible'); assert.strictEqual(seul['2026-12|go'].apres, 'n/d');
-  assert.deepStrictEqual(R.portMemoire({}).etat().carburant_releves, [], 'les relevés sont une table du port (le rapport les lit)');
+  assert.deepStrictEqual(R.portMemoire({}).etat().carburant_releves, [], 'les relevés sont une table du port (le rapport les lit)'); assert.deepStrictEqual(R.portMemoire({}).etat().station_fermetures, [], 'les fermetures déclarées sont une table du port (le rapport les lit, jamais écrites)');
 });
 
 async function jouer(R) { const E = []; for (const [n, f] of EPREUVES) { try { await f(R); } catch (e) { E.push(n.split(' : ')[0] + ' (' + String(e.message).split('\n')[0].slice(0, 90) + ')'); } } return E; }
@@ -330,8 +330,10 @@ const MUTANTS = [
   ['la facture du stock initial n\'est plus exigée', "if (p.source === 'facture' && !String(p.reference_piece || '').trim()) throw new ErreurRevalorisation('reference_piece_obligatoire');\n    const l = T.carburant_stock_reference_lignes", "const l = T.carburant_stock_reference_lignes"],
   ['l\'auteur n\'est plus l\'opérateur Guardian', "const AUTEUR = 'Opérateur : Guardian';", "const AUTEUR = 'inconnu';"],
   ['le rapport rapproche avant et après par rang', "const b = deAvant[cle(a)]; vus[cle(a)] = true;", "const b = avant[apres.indexOf(a)]; vus[cle(a)] = true;"],
-  ['le port en mémoire ne porte pas les relevés', "'carburant_cout_revalorisations', 'carburant_releves'];", "'carburant_cout_revalorisations'];"],
-  ['l\'adaptateur réel ne lit pas les relevés', "carburant_cout_revalorisations: 'site', carburant_releves: 'site' };", "carburant_cout_revalorisations: 'site' };"],
+  ['le port en mémoire ne porte pas les relevés', "'carburant_cout_revalorisations', 'carburant_releves', 'station_fermetures'];", "'carburant_cout_revalorisations', 'station_fermetures'];"],
+  ['le port en mémoire ne porte pas les fermetures déclarées', "'carburant_cout_revalorisations', 'carburant_releves', 'station_fermetures'];", "'carburant_cout_revalorisations', 'carburant_releves'];"],
+  ['l\'adaptateur réel ne lit pas les relevés', "carburant_cout_revalorisations: 'site', carburant_releves: 'site', station_fermetures: 'site' };", "carburant_cout_revalorisations: 'site', station_fermetures: 'site' };"],
+  ['l\'adaptateur réel ne lit pas les fermetures déclarées', "carburant_cout_revalorisations: 'site', carburant_releves: 'site', station_fermetures: 'site' };", "carburant_cout_revalorisations: 'site', carburant_releves: 'site' };"],
   ['les traces écrites n\'ont pas toutes les colonnes de la table', "ligne_id: null, stock_reference_ligne_id: null, tarif_id: null, reference_tarif: null, id: 'trace-'", "id: 'trace-'"],
   ['une ligne qui disparaît après n\'est plus montrée', "if (!b.erreur && !vus[cle(b)]) out.push(", "if (false) out.push("],
   ['le rapport ne regarde pas le mois suivant', "fm++; if (fm > 12) { fm = 1; fa++; }", ""],

@@ -102,6 +102,7 @@ function euroExact(n, d, unite) { const den = d * BigInt(unite); const g = pgcdB
 function serEuros(r, unite) {
   const c = JSON.stringify(r, function (k, v) {
     if (typeof v === 'bigint') return (k === 'R' || k === 'K') ? euroExact(v, 1n, unite) : '#' + v.toString();
+    if (v && typeof v === 'object' && v.constructor && v.constructor.name === 'FrL' && typeof v.n === 'bigint') return v.d === 1n ? '#' + v.n.toString() : '#l' + v.n + '/' + v.d;   // LITRES exacts (décision du gérant du 01/01) : entiers comme avant, fraction sinon
     if (v && typeof v === 'object' && typeof v.n === 'bigint' && typeof v.d === 'bigint') return euroExact(v.n, v.d, unite);
     return v;
   });

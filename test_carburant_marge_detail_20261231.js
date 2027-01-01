@@ -35,8 +35,8 @@ function scenarios() {
     annee: { type: 'annee', aujourdhui: '2026-12-15' }, partiel: PARTIEL(), sansVentes: { quarts: [] }, troisMoisSansCout: { type: '3m', aujourdhui: '2026-12-15', instantane: sansCout() },
   };
 }
-const AJOUTS_CARB = ['valorise', 'joursEcartes', 'litresVendusPer', 'joursValorises', 'moisSansPrix', 'coutsAbsents', 'causesCout', 'moisNonCalculables', 'stockInitial'];   // LOT 2 : les champs ajoutés par le chemin de coût exact (transmis, jamais affichés) s'ajoutent à ceux du lot MARGE-DETAIL
-function sansAjouts(r, unite) { const c = O.serEuros(r, unite); delete c.signaux; Object.keys(c.parCarburant).forEach((k) => AJOUTS_CARB.forEach((a) => { delete c.parCarburant[k][a]; })); return c; }
+const AJOUTS_CARB = ['valorise', 'joursEcartes', 'litresVendusPer', 'joursValorises', 'moisSansPrix', 'coutsAbsents', 'causesCout', 'moisNonCalculables', 'stockInitial', 'joursFermes', 'contradictions'];   // LOT 2 : les champs ajoutés par le chemin de coût exact (transmis, jamais affichés) s'ajoutent à ceux du lot MARGE-DETAIL
+function sansAjouts(r, unite) { const c = O.serEuros(r, unite); delete c.signaux; delete c.joursFermes; delete c.contradictions; Object.keys(c.parCarburant).forEach((k) => AJOUTS_CARB.forEach((a) => { delete c.parCarburant[k][a]; })); return c; }
 
 // Scène « capture du gérant » : 3 mois (1er sept. au 30 nov.), GO et SP95 avec 2 jours écartés (un audit absent, un sans litrage), GNR sans coût connu ; SP95 saisi à 0 un quart.
 function quartsTroisMois() {
@@ -99,7 +99,7 @@ function epreuves(srcNoyau, srcAff) {
   });
   t('3 bis : liste des jours écartés { date, quarts, motif } : audit absent (quart manquant) et litrages non saisis, période seulement', () => {
     const r = run(CAPTURE());
-    assert.deepStrictEqual(r.parCarburant.go.joursEcartes, [{ date: '2026-09-17', quarts: ['2'], motif: 'quart_manquant' }, { date: '2026-11-04', quarts: ['1'], motif: 'litrage_non_renseigne' }]);
+    assert.deepStrictEqual(r.parCarburant.go.joursEcartes, [{ date: '2026-09-17', quarts: ['2'], motif: 'quart_manquant', quartsSaisis: ['1'], journeeEntiere: true }, { date: '2026-11-04', quarts: ['1'], motif: 'litrage_non_renseigne', quartsSaisis: ['1', '2'], journeeEntiere: true }]);
     assert.deepStrictEqual(r.parCarburant.sp95.joursEcartes, r.parCarburant.go.joursEcartes);
     assert.strictEqual(r.parCarburant.go.jours.per.exclus, 2);
   });
@@ -134,7 +134,7 @@ function epreuves(srcNoyau, srcAff) {
     const q = quartsTroisMois(); q.find((x) => x.date === '2026-10-12' && x.quart === '1').litrage_gnr = null;
     const r = run(Object.assign(CAPTURE(), { quarts: q })); const g = r.parCarburant.gnr;
     assert.strictEqual(g.disponible, false); assert.strictEqual(g.motifIndisponible, 'aucun_cout');
-    assert.strictEqual(g.litresVendusPer, 5340n, 'le jour au quart null est écarté, pas compté à 0 : 89 jours x 60 L');
+    assert.strictEqual(Number(g.litresVendusPer), 5340, 'le jour au quart null est écarté, pas compté à 0 : 89 jours x 60 L');
     assert.ok(g.joursEcartes.some((j) => j.date === '2026-10-12' && j.motif === 'litrage_non_renseigne' && j.quarts.join() === '1'));
     const bloc = texte(A.rendre({ type: '3m', resultat: r })).split('GNR').pop();
     assert.ok(bloc.includes('Marge non calculable : coût du stock inconnu.') && bloc.includes('5 340 L vendus'), bloc.slice(0, 160)); assert.ok(bloc.includes('12/10 · quart 1 · litrages non saisis'));
@@ -198,8 +198,8 @@ const MUT_NOYAU = [
   ['6 noyau : tout jour retenu compté valorisé', "parJour[d].ok === parJour[d].n", "true"],
   ['8 noyau : mois sans prix non relevé', "if (v.cote === 'per') parMois[v.date.slice(0, 7)] = (parMois[v.date.slice(0, 7)] || 0) + 1; return; }", "return; }"],
 
-  ['3 jour écarté absent de la liste', "info.joursEcartes.push({ date: d, quarts, motif });", "void 0;"],
-  ['3 bis le jour écarté devient un 0 (litrage null compté)', "info.litresVendusPer = ventes.filter(v => v.cote === 'per').reduce((s, v) => s + BigInt(v.litres), 0n);", "info.litresVendusPer = ventes.filter(v => v.cote === 'per').reduce((s, v) => s + BigInt(v.litres), 0n) + 60n;"],
+  ['3 jour écarté absent de la liste', "info.joursEcartes.push({ date: d, quarts, motif, quartsSaisis: quartsLignes, journeeEntiere: true });", "void 0;"],
+  ['3 bis le jour écarté devient un 0 (litrage null compté)', "info.litresVendusPer = ventes.filter(v => v.cote === 'per').reduce((s, v) => enFrL(s.plus(v.litres)), new FrL(0n));", "info.litresVendusPer = ventes.filter(v => v.cote === 'per').reduce((s, v) => enFrL(s.plus(v.litres)), new FrL(0n)).plus(new FrL(60n));"],
   ['3 ter la marge valorisée prend aussi la référence', "info.valorise = analyserExact({ [cle]: { ref: [], per: intervalles.per } }).parCarburant[cle].per;", "info.valorise = analyserExact({ [cle]: { ref: [], per: intervalles.per.concat(intervalles.ref) } }).parCarburant[cle].per;"],
   ['4 signal aussi pour le GNR', "const principaux = ['go', 'sp95'].filter(c => cles.indexOf(c) >= 0);\n  if (principaux.length === 2) {", "const principaux = ['go', 'sp95', 'gnr'].filter(c => cles.indexOf(c) >= 0);\n  if (principaux.length >= 2) {"],
   ['4 bis signal sans condition sur l\'autre carburant', "lautre != null && Number(lautre) > 0", "lautre != null"],

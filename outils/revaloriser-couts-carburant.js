@@ -87,7 +87,7 @@ function lireCsv(texte) {
 
 // ---------- état de la base et règles (miroir JS des fonctions SQL de la migration 20261230200000) ----------
 const copie = (x) => JSON.parse(JSON.stringify(x));
-const TABLES = ['audits_caisse', 'carburant_tarifs_achat', 'carburant_reception_visites', 'carburant_reception_visite_lignes', 'carburant_reception_mesures', 'carburant_stock_references', 'carburant_stock_reference_lignes', 'station_config', 'carburant_cout_revalorisations', 'carburant_releves'];
+const TABLES = ['audits_caisse', 'carburant_tarifs_achat', 'carburant_reception_visites', 'carburant_reception_visite_lignes', 'carburant_reception_mesures', 'carburant_stock_references', 'carburant_stock_reference_lignes', 'station_config', 'carburant_cout_revalorisations', 'carburant_releves', 'station_fermetures'];
 // Applique UNE opération sur un jeu de tables (le port en mémoire et la simulation). Mêmes refus, mêmes codes que le SQL. Rend { statut, ... } ou lève ErreurRevalorisation.
 function appliquerOperation(tables, nom, p, ctx) {
   const T = tables, trace = T.carburant_cout_revalorisations, obligatoires = () => { if (!String(p.lot || '').trim() || !String(p.auteur || '').trim() || !String(p.motif || '').trim()) throw new ErreurRevalorisation('lot_auteur_motif_obligatoires'); };
@@ -172,7 +172,7 @@ function portMemoire(tablesInitiales, options) {
 // Adaptateur RÉEL (PostgreSQL). Non éprouvé ici : aucune base. Le module `pg` est chargé à la demande.
 function adaptateurPg(url) {
   let pg; try { pg = require('pg'); } catch (e) { throw new ErreurRevalorisation('pg_absent', 'le module « pg » n\'est pas installé (npm install --no-save pg dans un dossier HORS dépôt)'); }
-  const SITE_COL = { audits_caisse: 'site', carburant_tarifs_achat: 'site', carburant_reception_visites: 'site', carburant_reception_visite_lignes: 'site', carburant_stock_references: 'site', carburant_stock_reference_lignes: 'site', station_config: 'site', carburant_cout_revalorisations: 'site', carburant_releves: 'site' };   // carburant_releves : lue par le rapport (instantané du coût des ventes), jamais écrite
+  const SITE_COL = { audits_caisse: 'site', carburant_tarifs_achat: 'site', carburant_reception_visites: 'site', carburant_reception_visite_lignes: 'site', carburant_stock_references: 'site', carburant_stock_reference_lignes: 'site', station_config: 'site', carburant_cout_revalorisations: 'site', carburant_releves: 'site', station_fermetures: 'site' };   // station_fermetures : lue par le rapport (jours de fermeture déclarée), jamais écrite ; carburant_releves : lue par le rapport (instantané du coût des ventes), jamais écrite
   async function lire(client, site) {
     const out = {};
     for (const t of Object.keys(SITE_COL)) out[t] = (await client.query('select * from public.' + t + ' where ' + SITE_COL[t] + ' = $1', [site])).rows;

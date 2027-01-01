@@ -86,7 +86,16 @@ function construireInstantane(l) {
     jusqu_au: l.jusquAu, pointZero, releves: l.releves || [], ventes: l.ventes || [], receptions, tarifs: l.tarifs || [], traces: l.traces || [],
   };
   if (l.quarts) o.quarts = l.quarts;
+  const fermetures = fermeturesActives(l.fermetures, l.site);
+  if (fermetures.length) o.fermetures = fermetures;
   return o;
+}
+
+// FERMETURES DÉCLARÉES : station_fermetures est en AJOUT SEUL ; une ligne dont annule_de désigne une autre l'ANNULE (les deux sortent). Seules les lignes de CE site comptent (le filtre de la requête ne dispense pas de le redire ici).
+function fermeturesActives(lignes, site) {
+  const rows = Array.isArray(lignes) ? lignes.filter((r) => r && r.site === site) : [];
+  const annulees = new Set(rows.filter((r) => r.annule_de).map((r) => r.annule_de));
+  return rows.filter((r) => !r.annule_de && !annulees.has(r.id) && r.date_debut && r.date_fin).map((r) => ({ du: r.date_debut, au: r.date_fin, motif: r.motif || 'autre' }));
 }
 
 // Heures des quarts : MÊME source que l'écran Carburants (décision de Guardian du 01/01 : une seule source). station_config.horaires : quartN.normal = DÉBUT, quartN.fin_normal = FIN,
@@ -151,19 +160,20 @@ async function chargerInstantane(client, siteId, options) {
   const mesures = await lire('mesures', lireParLots(ids, (lot) => client.from('carburant_reception_mesures').select('visite_id,carburant,jaugeage_avant_l').in('visite_id', lot)));
   const releves = await lire('releves', lirePages(() => client.from('carburant_releves').select('date,mesure_le,created_at,stock_reel_go_cuve1,stock_reel_go_cuve2,stock_reel_sp95,stock_reel_gnr').eq('site', siteId).lte('date', jusquAu).order('date', { ascending: true })));
   const ventes = await lire('ventes', lirePages(() => client.from('audits_caisse').select('date,quart,litrage_gazole,litrage_sp95,litrage_gnr').eq('site', siteId).lte('date', jusquAu).order('date', { ascending: true }).order('quart', { ascending: true })));
+  const fermetures = await lire('fermetures', lirePages(() => client.from('station_fermetures').select('id,site,date_debut,date_fin,motif,annule_de').eq('site', siteId).order('date_debut', { ascending: true }).order('id', { ascending: true })));
   const tarifs = await lire('tarifs', lirePages(() => client.from('carburant_tarifs_achat').select('id,carburant,date_effet,date_fin,source_type,prix_achat_par_litre,created_at').eq('site', siteId).order('date_effet', { ascending: true }).order('id', { ascending: true })));
   // La colonne de la table s'appelle cree_le (migration 20261230200000) ; l'instantané la nomme created_at comme les autres horodatages : renommée ici, une seule fois.
   const tracesBrutes = await lire('traces', lirePages(() => client.from('carburant_cout_revalorisations').select('cible_type,tarif_id,ligne_id,source,reference_tarif,cree_le').eq('site', siteId).order('cree_le', { ascending: true })));
   // La table porte aussi des traces « stock_initial » (l'outil de revalorisation du point zéro) : elles ne décident d'aucun coût de vente (le coût du point zéro se lit sur la ligne de référence) et le format de l'instantané ne les connaît pas.
   const traces = tracesBrutes.filter((t) => t.cible_type === 'tarif_achat' || t.cible_type === 'ligne_reception').map((t) => ({ cible_type: t.cible_type, tarif_id: t.tarif_id, ligne_id: t.ligne_id, source: t.source, reference_tarif: t.reference_tarif, created_at: t.cree_le }));
   if (erreurs.length) return { instantane: null, erreurs, tronque };
-  const instantane = construireInstantane({ site: siteId, fuseau, jusquAu, carburants: options.carburants || null, quarts, references, referenceLignes, releves, ventes, visites, lignesReception, mesures, tarifs, traces });
+  const instantane = construireInstantane({ site: siteId, fuseau, jusquAu, carburants: options.carburants || null, quarts, references, referenceLignes, releves, ventes, visites, lignesReception, mesures, tarifs, traces, fermetures });
   const verdict = I.lireInstantane(JSON.stringify(instantane));
   if (!verdict.ok) return { instantane: null, erreurs: ['instantané refusé : ' + verdict.erreurs.slice(0, 3).join(' ; ')], tronque };
   return { instantane: verdict.instantane, erreurs: [], tronque };
 }
 
-const API = { heureDuPointZero, jourLocalDe, lectureAutorisee, ROLES_LECTURE, quartsDepuisHoraires, construireInstantane, chargerInstantane, instantDepuisHeureLocale, heureCourte, moisEntre };
+const API = { fermeturesActives, heureDuPointZero, jourLocalDe, lectureAutorisee, ROLES_LECTURE, quartsDepuisHoraires, construireInstantane, chargerInstantane, instantDepuisHeureLocale, heureCourte, moisEntre };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 global.NexusCarburantCoutChargement = API;
 })(typeof window !== 'undefined' ? window : globalThis);

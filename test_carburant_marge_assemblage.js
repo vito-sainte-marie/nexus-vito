@@ -170,7 +170,7 @@ const MUTANTS = [
   ['prix retrouvé non marqué estimé', "base.prixVente = r[cle]; cas.push('prix_retrouve_non_confirme'); }", "base.prixVente = r[cle]; }"],
   ['comparaison toujours disponible', "const comparable = dansTotal.length > 0 && dansTotal.every(completRef);", "const comparable = dansTotal.length > 0;"],
   ['un carburant incomplet reste dans le total', "const completPer = (c) => parCle[c].disponible && parCle[c].jours.per.exclus === 0 &&", "const completPer = (c) => parCle[c].disponible &&"],
-  ['vente nulle sans prix écartée', "if (v.litres === 0) { base.prixVente = 0; base.coutExact = ZERO; }", "if (false) { base.prixVente = 0; base.coutExact = ZERO; }"],
+  ['vente nulle sans prix écartée', "if (v.litres.n === 0n) { base.prixVente = 0; base.coutExact = ZERO; }", "if (false) { base.prixVente = 0; base.coutExact = ZERO; }"],
   ['litrage absent compté comme zéro', "if (qj.ventes[cle] == null) {", "if (false) {"],
   ['aucun coût : marge fabriquée', "if (!Object.keys(cp.parVente).length) {", "if (false) {"],
   ['coût absent en période : marge fabriquée', "if (info.coutsAbsents.per > 0) {", "if (false) {"],
