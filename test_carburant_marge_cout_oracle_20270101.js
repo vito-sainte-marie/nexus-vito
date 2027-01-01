@@ -93,6 +93,25 @@ function jeu(MG) {
     const r = run({ instantane: i, quarts });
     assert.strictEqual(r.parCarburant.gnr.disponible, false); assert.strictEqual(r.parCarburant.gnr.motifIndisponible, 'aucun_cout');
   });
+  cas('règle d\'origine : l\'oracle et le calcul disent les mêmes mois « estimés par l\'origine du prix » (un barème ou une saisie du manager ne confirme jamais ; seule la facture de la ligne confirme)', () => {
+    const vendre = (i) => { i.receptions.push({ id: 'rec-go-2026-12-10', date_visite: '2026-12-10', heure_debut: '14:00', carburant: 'go', quantite_mesuree_l: 20000, cout_achat_par_litre: 1.62, jaugeage_avant_l: null }); i.ventes.find((v) => v.date === '2026-12-20' && String(v.quart) === '1').litrage_gazole += 40000; return i; };
+    const sous = (source, f) => { const i = O.instantaneRecette(); i.tarifs.forEach((t) => { t.source_type = source; }); i.traces = []; return f ? f(i) : i; };
+    const factureLigne = (id) => (i) => { i.traces.push({ cible_type: 'ligne_reception', ligne_id: id, source: 'facture', created_at: '2026-12-01T10:00:00Z' }); return i; };
+    const scenes = [
+      ['barème, livraison vendue', sous('bareme', vendre), { '2026-12': 'bareme' }],
+      ['saisie du manager, livraison vendue', sous('saisie_manager', vendre), { '2026-12': 'saisie_manager' }],
+      ['barème, livraison vendue, facture de LA ligne', sous('bareme', (i) => factureLigne('rec-go-2026-12-10')(vendre(i))), {}],
+      ['barème, facture d\'une AUTRE ligne', sous('bareme', (i) => factureLigne('rec-go-autre')(vendre(i))), { '2026-12': 'bareme' }],
+      ['barème, aucune livraison vendue', sous('bareme'), {}],
+      ['lettre du fournisseur, livraison vendue (règle inchangée)', vendre(O.instantaneRecette()), {}],
+    ];
+    scenes.forEach(([nom, i, attendu]) => {
+      assert.deepStrictEqual(OR.moisEstimesParOrigine(i, 'go'), attendu, 'oracle : ' + nom);
+      const calc = I.calculer(i), moisCalc = {};
+      calc.lignes.filter((l) => l.carburant === 'go' && l.resultat.statut === 'ok' && l.resultat.synthese.causesEstime.indexOf('origine_prix_a_confirmer') >= 0).forEach((l) => { moisCalc[l.mois] = true; });
+      assert.deepStrictEqual(Object.keys(moisCalc).sort(), Object.keys(attendu).sort(), 'calcul : ' + nom);
+    });
+  });
   return CAS;
 }
 function executer(MG) { const echecs = []; jeu(MG).forEach(([nom, f]) => { try { f(); } catch (e) { echecs.push(nom + ' : ' + String(e.message).split('\n')[0]); } }); return echecs; }

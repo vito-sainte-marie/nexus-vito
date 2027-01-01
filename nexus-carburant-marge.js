@@ -386,7 +386,7 @@ function analyserMarge(entrees) {
     const cp = coutsParVente(calcul, cle);
     info.moisNonCalculables = cp.moisNonCalculables;
     const pz = instantane && instantane.pointZero && instantane.pointZero.lignes && instantane.pointZero.lignes[cle];
-    if (pz) info.stockInitial = { cout: Number(pz.cout), litresStock: Math.round(Number(pz.litres)), dateRef: String(instantane.pointZero.date) };
+    if (pz && !Object.keys(info.moisNonCalculables || {}).some((m) => info.moisNonCalculables[m] === 'stock_depart_incoherent')) info.stockInitial = { cout: Number(pz.cout), litresStock: Math.round(Number(pz.litres)), dateRef: String(instantane.pointZero.date) };
     info.livraisonsSansCout = ((instantane && instantane.receptions) || []).filter(r => r.carburant === cle && dansFenetre(r.date_visite) && ['en_cours', 'annulee_doublon'].indexOf(r.statut) < 0 && r.cout_achat_par_litre == null).length;
     // 2. ventes retenues (jours complets pour ce carburant), période et référence ; jours écartés comptés avec leur motif
     const ventes = [];

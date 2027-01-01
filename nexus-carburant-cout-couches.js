@@ -80,6 +80,7 @@ const LIBELLES_SOURCE_TARIF = Object.freeze({
   saisie_non_etablie: 'Saisie manager : source non établie',
   non_etablie: 'Source non établie',
 });
+const SOURCES_QUI_NE_CONFIRMENT_JAMAIS = ['gros_maximal_bareme', 'saisie_non_etablie'];
 const LIBELLES_CAUSES = Object.freeze({
   ecart_jaugeage: 'Marge estimée : écart de jauge d\'origine inconnue',
   prix_achat_manquant: LIBELLE_PRIX_ACHAT_MANQUANT,
@@ -105,6 +106,7 @@ function libelleMotif(motif, ctx) {
     case 'ventes_superieures_au_stock': return 'Coût non calculable pour ' + (ctx.litres || '') + ' L : les ventes du mois dépassent le stock connu (stock du 1er et livraisons).';
     case 'tarif_mois_precedent_absent': return 'Coût non calculable : la chaîne des coûts est interrompue et le tarif d\'achat du mois précédent est absent.';
     case 'stock_initial_absent': return 'Coût non calculable : aucun stock initial ni couche du mois précédent.';
+    case 'stock_depart_incoherent': return 'Coût non calculable : le stock de départ du ' + nom + ' est incohérent.';
     case 'cout_livraison_inconnu': return 'Coût non calculable : une livraison sans coût n\'a aucun stock avant elle dont reprendre le coût.';
     default: return motif;
   }
@@ -338,6 +340,8 @@ function coutDesVentesDuMois(e) {
     };
   };
 
+  // ----- 0. stock de départ incohérent (décision 5 du gérant, arbitrage de Guardian du 01/01) : SEUL ce carburant est non calculable, avec un motif nommé ; jamais ignoré en silence, jamais tout l'écran -----
+  if (e.stockDepartIncoherent) return refus('stock_depart_incoherent');
   // ----- 1. méthode : aucun défaut -----
   if (methode !== FIFO && methode !== PMP) return refus('methode_non_definie');
 
@@ -576,6 +580,9 @@ function coutDesVentesDuMois(e) {
     const coutEurExact = sommeFr(parCouche.map((c) => c.exact.coutEur));
     const coutRef = litresVendusConnus.fois(tarif.prixFr);
     if (src.code === 'origine_a_confirmer' && !coutEurExact.egal(ZERO)) causes.add('origine_prix_a_confirmer');   // le montant reste dans le calcul ; le mois n'est plus « calculé »
+    // Un barème, ou une saisie du manager sans lettre ni barème, ne CONFIRME JAMAIS un coût (Q16 et décision 4 du gérant, arbitrage de Guardian du 01/01) : seule une facture vérifiée confirme, et seulement les lignes qu'elle couvre.
+    // Tant qu'une livraison vendue ce mois-là tire son coût d'un tel tarif sans trace « facture » sur sa ligne, le mois est estimé (source « Prix de gros maximal »), que le coût de la ligne égale ou non le prix du tarif.
+    if (parCouche.some((c) => c.origine === 'livraison' && c.litres > 0 && SOURCES_QUI_NE_CONFIRMENT_JAMAIS.indexOf(c.source.code) >= 0)) causes.add('origine_prix_a_confirmer');
     effetTarif = { disponible: true, sourceTarif: src, coutEur: coutEurExact.euros(), margeEur: coutEurExact.oppose().euros(), parCouche, exact: { coutEur: coutEurExact, margeEur: coutEurExact.oppose(), coutReference: coutRef } };
   }
 

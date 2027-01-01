@@ -63,7 +63,7 @@ function monde() {
 // Hors périmètre de l'oracle (pas de stock de départ coûté) : pas de valeur (le carburant est absent du résultat).
 async function margesOracle(T) {
   const { M } = O.chargerMoteurEtQualification(), out = {};
-  const ch = await CHARGEMENT.chargerInstantane(clientLecture(copie(T)), SITE, { jusquAu: '2026-12-31', moteur: M });
+  const ch = await CHARGEMENT.chargerInstantane(clientLecture(copie(T)), SITE, { jusquAu: '2026-12-31', moteur: M, compte: { role: 'gerant', site_id: SITE, consultation_externe: false } });
   assert.ok(ch.instantane, 'instantané illisible : ' + ch.erreurs.join(' ; '));
   const inst = copie(ch.instantane); inst.pointZero.date = '2026-10-31';
   const COLV = { go: 'litrage_gazole', sp95: 'litrage_sp95', gnr: 'litrage_gnr' };

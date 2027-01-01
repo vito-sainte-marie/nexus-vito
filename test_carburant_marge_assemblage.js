@@ -40,10 +40,32 @@ function jeu(MG) {
   cas('tarif corrigé avec sa référence de pièce : confirmé', () => {
     const A = run({ instantane: inst(i => { i.traces.forEach(t => { t.source = 'correction_tarif'; t.reference_tarif = 'REF-1'; }); }) }).analyse; assert.strictEqual(A.etats.totalEstime, false);
   });
-  cas('tarif de barème du fournisseur (plafond) : la règle validée le tient pour confirmé, valeur inchangée', () => {
-    const r = run({ instantane: inst(i => { i.tarifs.forEach(t => { t.source_type = 'bareme'; }); i.traces = []; }) }); assert.strictEqual(r.analyse.etats.totalEstime, false); assert.ok(r.analyse.margePer.egal(base.analyse.margePer));
+  // Un barème ou une saisie du manager ne CONFIRME JAMAIS un coût (Q16, décision 4 du gérant, arbitrage de Guardian du 01/01) : seule une facture sur la ligne vendue confirme, et seulement cette ligne.
+  // La recette vend le stock du 1er en décembre sans toucher une livraison du mois : pour qu'une livraison du mois soit VENDUE, une livraison de 20 000 L arrive le 10/12 et 40 000 L de GO s'ajoutent aux ventes du 20/12
+  // (instantané et quarts), soit 110 000 L vendus pour un stock du 1er de 100 000 L. (Les couches d'un mois précédent deviennent « stock du 1er » du mois suivant : la confirmation ne suit pas ces couches d'un mois à l'autre.)
+  const venteDeLaLivraison = (i) => {
+    i.receptions.push({ id: 'rec-go-2026-12-10', date_visite: '2026-12-10', heure_debut: '14:00', carburant: 'go', quantite_mesuree_l: 20000, cout_achat_par_litre: 1.62, jaugeage_avant_l: null });
+    i.ventes.find(v => v.date === '2026-12-20' && String(v.quart) === '1').litrage_gazole += 40000; const q = O.quartsRecette(); q.find(x => x.date === '2026-12-20' && String(x.quart) === '1').litrage_gazole += 40000; return q;
+  };
+  const sousTarif = (source, garder) => (i) => { i.tarifs.forEach(t => { t.source_type = source; }); if (!garder) i.traces = []; };
+  cas('barème, aucune livraison vendue (le stock du 1er couvre les ventes) : rien n\'est à confirmer, valeur inchangée', () => {
+    const r = run({ instantane: inst(sousTarif('bareme')) }); assert.strictEqual(r.analyse.etats.totalEstime, false); assert.ok(r.analyse.margePer.egal(base.analyse.margePer));
   });
-  cas('un tarif saisi à la main sans trace : confirmé par la règle validée', () => { const A = run({ instantane: inst(i => { i.tarifs.forEach(t => { t.source_type = 'saisie_manager'; }); i.traces = []; }) }).analyse; assert.strictEqual(A.etats.totalEstime, false); });
+  cas('barème, livraison VENDUE, aucune facture sur sa ligne : ESTIMÉ (un barème ne confirme jamais), cause transmise, source « Prix de gros maximal »', () => {
+    const i = inst(sousTarif('bareme')), q = venteDeLaLivraison(i), r = run({ instantane: i, quarts: q }), A = r.analyse;
+    assert.strictEqual(A.etats.totalEstime, true); assert.ok(r.parCarburant.go.causesCout.indexOf('origine_prix_a_confirmer') >= 0, 'cause transmise');
+    const temoin = inst(sousTarif('facture_fournisseur', true)), tq = venteDeLaLivraison(temoin); assert.strictEqual(run({ instantane: temoin, quarts: tq }).analyse.etats.totalEstime, false, 'même vente, tarif avec lettre : pas estimé par cette règle');
+  });
+  cas('barème, livraison vendue, facture de LA ligne : confirmé ; la facture d\'une autre ligne ne confirme pas celle-ci', () => {
+    const i = inst(sousTarif('bareme')); i.traces.push({ cible_type: 'ligne_reception', ligne_id: 'rec-go-2026-12-10', source: 'facture', created_at: '2026-12-01T10:00:00Z' });
+    const q = venteDeLaLivraison(i); assert.strictEqual(run({ instantane: i, quarts: q }).analyse.etats.totalEstime, false);
+    const j = inst(sousTarif('bareme')); j.traces.push({ cible_type: 'ligne_reception', ligne_id: 'rec-go-autre', source: 'facture', created_at: '2026-12-01T10:00:00Z' });
+    assert.strictEqual(run({ instantane: j, quarts: venteDeLaLivraison(j) }).analyse.etats.totalEstime, true);
+  });
+  cas('un tarif saisi à la main sans trace : aucune livraison vendue, rien à confirmer ; livraison vendue : ESTIMÉ (une saisie du manager ne confirme jamais)', () => {
+    assert.strictEqual(run({ instantane: inst(sousTarif('saisie_manager')) }).analyse.etats.totalEstime, false);
+    const i = inst(sousTarif('saisie_manager')), q = venteDeLaLivraison(i); assert.strictEqual(run({ instantane: i, quarts: q }).analyse.etats.totalEstime, true);
+  });
   // ---- livraison, livraison sans coût, stock d'avant (20, 21, 23) ----
   const livGo = (date, cout) => ({ id: 'rec-go-' + date, date_visite: date, heure_debut: '14:00', carburant: 'go', quantite_mesuree_l: 5000, cout_achat_par_litre: cout, jaugeage_avant_l: null });
   cas('livraison reçue le jour de la vente (GO, premier entré premier sorti) : la livraison se place derrière le stock, la vente n\'est pas estimée, le coût égale l\'oracle', () => {

@@ -264,7 +264,7 @@ async function rapportMarge(T, site, mois, racine) {
     const [a, mm] = m.split('-').map(Number), suivant = mm === 12 ? (a + 1) + '-01-01' : a + '-' + String(mm + 1).padStart(2, '0') + '-01';
     const f = noyau.fenetres('mois', suivant), d = await donnees.chargerDonneesMarge(client, site, f);
     if (d.erreurs.length || d.tronque) { lignes.push({ mois: m, erreur: 'lecture impossible (' + d.erreurs.join(', ') + (d.tronque ? ' tronquée' : '') + ')' }); continue; }
-    const inst = await chargement.chargerInstantane(client, site, { jusquAu: f.fin, moteur: M });
+    const inst = await chargement.chargerInstantane(client, site, { jusquAu: f.fin, moteur: M, compte: { role: 'gerant', site_id: site, consultation_externe: false } });   // l'outil lit en connexion directe (aucune RLS) : compte d'opérateur du site
     if (!inst.instantane) { lignes.push({ mois: m, erreur: 'instantané illisible (' + inst.erreurs.join(', ') + ')' }); continue; }
     const r = noyau.analyserMarge({ aujourdhui: suivant, type: 'mois', quarts: d.quarts, quartsAttendus: d.quartsAttendus, tarifs: d.tarifs, instantane: inst.instantane, I, cles: M.CLES_CARBURANT, M, Q });
     if (!r.analyse) { lignes.push({ mois: m, erreur: 'période non comparable (' + (r.motifsComparaison || []).map((x) => x.code || x).join(', ') + ')' }); continue; }

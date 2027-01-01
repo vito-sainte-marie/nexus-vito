@@ -92,9 +92,22 @@ async function lireParLots(ids, lire) {
   for (let i = 0; i < ids.length; i += LOT_IDS) { const { data, error } = await lire(ids.slice(i, i + LOT_IDS)); if (error) return { data: out, erreur: error }; out.push.apply(out, data || []); }
   return { data: out, erreur: null };
 }
-// options : { jusquAu: 'AAAA-MM-JJ' (jour de la station, jour en cours EXCLU par l'appelant), fuseau, quarts (facultatif), carburants (facultatif : les trois par défaut) }
+// LECTURE AUTORISÉE ? La base REFUSE EN SILENCE (0 ligne, pas une erreur) les ventes et les traces à tout compte qui n'est ni gérant ni manager du site lu, et un créateur qui consulte un AUTRE site ne lit ni réceptions, ni ventes, ni traces
+// alors que relevés et tarifs lui sont lisibles (test de rôles de Guardian sur Test, 01/01). Sans cette garde, ce refus serait pris pour une absence de ventes, ou donnerait un instantané PARTIEL.
+// Le compte vient de la page (nexusRequireAuth : ligne `employees` du compte connecté : role, site_id, consultation_externe) ; il est vérifié AVANT toute lecture. Sans compte : refus.
+const ROLES_LECTURE = ['gerant', 'manager'];
+function lectureAutorisee(compte, siteId) {
+  const refus = !compte
+    || ROLES_LECTURE.indexOf(compte.role) < 0
+    || compte.consultation_externe === true
+    || compte.site_id !== siteId;
+  return !refus;
+}
+// options : { jusquAu: 'AAAA-MM-JJ' (jour de la station, jour en cours EXCLU par l'appelant), compte: { role, site_id, consultation_externe } (obligatoire), fuseau, quarts (facultatif), carburants (facultatif : les trois par défaut) }
+// Un refus rend { instantane: null, erreurs: ['lecture_non_autorisee'], tronque: false, refus: true } sans aucune lecture : l'écran dit « lecture impossible (lecture_non_autorisee) », jamais « aucune vente ».
 async function chargerInstantane(client, siteId, options) {
   const { jusquAu } = options;
+  if (!lectureAutorisee(options.compte, siteId)) return { instantane: null, erreurs: ['lecture_non_autorisee'], tronque: false, refus: true };
   const erreurs = []; let tronque = false;
   const lire = async (nom, p) => { const r = await p; if (r.erreur) erreurs.push(nom); if (r.tronque) tronque = true; return r.data || []; };
   const config = await client.from('station_config').select('horaires,fuseau_horaire').eq('site', siteId).maybeSingle();
@@ -122,7 +135,7 @@ async function chargerInstantane(client, siteId, options) {
   return { instantane: verdict.instantane, erreurs: [], tronque };
 }
 
-const API = { quartsDepuisHoraires, construireInstantane, chargerInstantane, instantDepuisHeureLocale, heureCourte, moisEntre };
+const API = { lectureAutorisee, ROLES_LECTURE, quartsDepuisHoraires, construireInstantane, chargerInstantane, instantDepuisHeureLocale, heureCourte, moisEntre };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 global.NexusCarburantCoutChargement = API;
 })(typeof window !== 'undefined' ? window : globalThis);

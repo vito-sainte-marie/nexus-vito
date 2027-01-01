@@ -63,4 +63,35 @@ function coutEntre(inst, cle, d1, d2) {
   inst.ventes.forEach((v) => { if (v.date >= d1 && v.date <= d2 && v.date > inst.pointZero.date && v[COL[cle]] != null) litres = plus(litres, decimal(v[COL[cle]])); });
   return { cout, litres };
 }
-module.exports = { fr, plus, moins, fois, sur, decimal, coutsDesVentes, coutEntre };
+// RÈGLE D'ORIGINE (Q16, décision 4 du gérant, arbitrage de Guardian du 01/01) : un barème ou une saisie du manager ne CONFIRME JAMAIS un coût ; seule une facture sur la ligne confirme, et seulement cette ligne.
+// Rend l'ensemble des mois d'un carburant premier entré, premier sorti (GO, SP95) où une livraison DU MÊME MOIS est vendue ce mois-là sans facture sur sa ligne, alors que le tarif du mois vient d'un barème ou d'une saisie du manager.
+// Une lettre du fournisseur (trace lettre_fournisseur, ou correction_tarif avec référence) n'entre pas dans cette règle ; les traces retour et non_precise non plus.
+function moisEstimesParOrigine(inst, cle) {
+  if (cle === 'gnr') throw new Error('oracle : règle d\'origine écrite pour le premier entré, premier sorti seulement');
+  const pz = inst.pointZero.lignes[cle], d0 = inst.pointZero.date;
+  const ventes = inst.ventes.filter((v) => v.date > d0 && v[COL[cle]] != null).map((v) => ({ date: v.date, quart: Number(v.quart), litres: decimal(v[COL[cle]]) })).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.quart - b.quart));
+  const livs = inst.receptions.filter((r) => r.carburant === cle && r.date_visite > d0 && ['en_cours', 'annulee_doublon'].indexOf(r.statut) < 0).sort((a, b) => (a.date_visite < b.date_visite ? -1 : a.date_visite > b.date_visite ? 1 : 0));
+  const pile = [{ litres: decimal(pz.litres), ligne: null }].concat(livs.map((r) => ({ litres: decimal(r.quantite_mesuree_l), ligne: r })));
+  const facture = (id) => inst.traces.filter((t) => t.cible_type === 'ligne_reception' && t.ligne_id === id).sort((a, b) => (String(a.created_at) < String(b.created_at) ? 1 : -1)).some((t, k) => k === 0 && t.source === 'facture');
+  const classe = (mois) => {
+    const [a, m] = mois.split('-').map(Number), dernier = new Date(Date.UTC(a, m, 0)).toISOString().slice(0, 10), premier = mois + '-01';
+    const cands = inst.tarifs.filter((t) => t.carburant === cle && t.date_effet <= dernier && (t.date_fin == null || t.date_fin >= premier)).sort((x, y) => (x.date_effet < y.date_effet ? 1 : x.date_effet > y.date_effet ? -1 : String(x.created_at || '') < String(y.created_at || '') ? 1 : -1));
+    if (!cands.length) return null;
+    const t = cands[0], tr = inst.traces.filter((x) => x.cible_type === 'tarif_achat' && x.tarif_id === t.id).sort((x, y) => (String(x.created_at) < String(y.created_at) ? 1 : -1))[0];
+    if (tr && (tr.source === 'lettre_fournisseur' || (tr.source === 'correction_tarif' && String(tr.reference_tarif || '').trim() !== '') || tr.source === 'retour' || tr.source === 'non_precise')) return null;
+    return t.source_type === 'bareme' || t.source_type === 'saisie_manager' ? t.source_type : null;
+  };
+  const out = {}; let i = 0;
+  ventes.forEach((v) => {
+    let reste = v.litres;
+    while (reste.n > 0n) {
+      if (i >= pile.length) throw new Error('oracle : vente supérieure au stock');
+      const c = pile[i], pris = c.litres.n * reste.d <= reste.n * c.litres.d ? c.litres : reste;
+      const mois = v.date.slice(0, 7);
+      if (c.ligne && c.ligne.date_visite.slice(0, 7) === mois && pris.n > 0n && !facture(c.ligne.id) && classe(mois)) out[mois] = classe(mois);
+      c.litres = moins(c.litres, pris); reste = moins(reste, pris); if (c.litres.n === 0n) i++;
+    }
+  });
+  return out;
+}
+module.exports = { fr, plus, moins, fois, sur, decimal, coutsDesVentes, coutEntre, moisEstimesParOrigine };

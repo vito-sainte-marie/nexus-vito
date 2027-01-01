@@ -35,10 +35,10 @@
 <script defer src="nexus-carburant-jour-ferme.js?v=20261231-statut1"></script>
 <!-- 30/12/2026, lot MARGE-STOCK-CARBURANT (#789) : la rubrique « Marge et stock carburant » (lecture seule). Noyau de calcul (copie de la référence de la fiche),
      lectures par plage de dates, rendu. Après le moteur carburant (CMP) et le module des formats (chargé plus haut). -->
-<script defer src="nexus-carburant-cout-couches.js?v=20270101-lot2"></script>
-<script defer src="nexus-carburant-cout-instantane.js?v=20270101-lot2"></script>
-<script defer src="nexus-carburant-cout-chargement.js?v=20270101-lot2b"></script>
-<script defer src="nexus-carburant-marge.js?v=20270101-lot2"></script>
+<script defer src="nexus-carburant-cout-couches.js?v=20270101-lot2c"></script>
+<script defer src="nexus-carburant-cout-instantane.js?v=20270101-lot2c"></script>
+<script defer src="nexus-carburant-cout-chargement.js?v=20270101-lot2c"></script>
+<script defer src="nexus-carburant-marge.js?v=20270101-lot2c"></script>
 <script defer src="nexus-carburant-marge-donnees.js?v=20270101-lot2"></script>
 <script defer src="nexus-carburant-marge-affichage.js?v=20261231-lotd2"></script>
 <!-- Moteur Commande Carburant (24/08/2026) — après nexus-carburant-moteur.js/
@@ -5781,11 +5781,13 @@ function htmlEtatCommande(cle, opts) {
       const aujourdhui = NexusPeriodes.dateDuJourStation(new Date(), FUSEAU_STATION);
       const fenetre = NexusCarburantMarge.fenetres(type, aujourdhui);
       const cles = NexusCarburantMoteur.CLES_CARBURANT.filter(cle => !CUVES_CONFIG || !CUVES_CONFIG[cle] || CUVES_CONFIG[cle].actif);
+      // La base refuse EN SILENCE (0 ligne) les ventes à un compte qui n'est ni gérant ni manager du site lu : le rôle est vérifié AVANT toute lecture, jamais déduit d'une absence de ventes.
+      if (!NexusCarburantCoutChargement.lectureAutorisee(MANAGER_COURANT, SITE_ID)) { zone.innerHTML = R.rendre({ type, erreur: 'lecture impossible (lecture_non_autorisee), réessayez plus tard.' }); return; }
       const d = await NexusCarburantMargeDonnees.chargerDonneesMarge(nexusClient, SITE_ID, fenetre);
       if (seq !== MARGE_SEQ) return;
       if (d.erreurs.length) { zone.innerHTML = R.rendre({ type, erreur: 'lecture impossible (' + d.erreurs.join(', ') + '), réessayez plus tard.' }); return; }
       // Le coût des ventes vient du stock du 1er du mois (instantané lu avec la session du compte, filtré par site), par la fonction pure partagée avec l'outil de lecture seule.
-      const inst = await NexusCarburantCoutChargement.chargerInstantane(nexusClient, SITE_ID, { jusquAu: fenetre.fin, moteur: NexusCarburantMoteur });
+      const inst = await NexusCarburantCoutChargement.chargerInstantane(nexusClient, SITE_ID, { jusquAu: fenetre.fin, moteur: NexusCarburantMoteur, compte: MANAGER_COURANT });
       if (seq !== MARGE_SEQ) return;
       if (!inst.instantane) { zone.innerHTML = R.rendre({ type, erreur: 'lecture impossible (' + inst.erreurs.join(', ') + '), réessayez plus tard.' }); return; }
       const resultat = NexusCarburantMarge.analyserMarge({ aujourdhui, type, quarts: d.quarts, quartsAttendus: d.quartsAttendus, tarifs: d.tarifs, instantane: inst.instantane, I: NexusCarburantCoutInstantane, cles, M: NexusCarburantMoteur, Q: NexusCarburantsQualification });

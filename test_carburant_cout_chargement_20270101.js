@@ -47,6 +47,7 @@ function client(tables, journal, plus) {
         range(a, b) { q._r = [a, b]; return q; },
         then(ok, ko) {
           if (plus.erreur === nom) return Promise.resolve({ data: null, error: { message: 'refus' } }).then(ok, ko);
+          if (plus.silence && plus.silence.indexOf(nom) >= 0) return Promise.resolve({ data: [], error: null }).then(ok, ko);   // la RLS ne renvoie PAS d'erreur : 0 ligne, en silence
           const reel = COLONNES_REELLES[nom], absentes = reel && q._cols ? String(q._cols).split(',').map((c) => c.trim()).filter((c) => reel.indexOf(c) < 0) : [];
           if (absentes.length) return Promise.resolve({ data: null, error: { code: '42703', message: 'colonne absente : ' + absentes.join(',') } }).then(ok, ko);
           let l = (tables[nom] || []).filter((r) => etat.filtres.every((f) => f(r)));
@@ -59,6 +60,7 @@ function client(tables, journal, plus) {
   };
 }
 // La table réelle nomme l'horodatage de la trace cree_le (migration 20261230200000) ; l'instantané le nomme created_at.
+const GERANT_A = { role: 'gerant', site_id: 'station-a', consultation_externe: false };
 const traceEnBase = (site) => (x) => { const o = Object.assign({ site }, x); o.cree_le = o.created_at; delete o.created_at; return o; };
 const tablesDe = (l, site) => ({
   carburant_stock_references: l.references.map((x) => Object.assign({ site }, x)), carburant_stock_reference_lignes: l.referenceLignes.map((x) => Object.assign({ site }, x)),
@@ -102,7 +104,7 @@ ep('4 : lecture seule, filtrée par site, session du compte : uniquement des sel
   const l = lignesDepuisExemple(EXEMPLE), tables = tablesDe(l, 'station-a');
   tables.audits_caisse = tables.audits_caisse.concat([{ site: 'station-b', date: '2026-12-02', quart: '1', litrage_gazole: 123456, litrage_sp95: null, litrage_gnr: 0 }]);
   tables.carburant_cout_revalorisations = tables.carburant_cout_revalorisations.concat([{ site: 'station-b', cible_type: 'tarif_achat', tarif_id: 't-go-11', source: 'lettre_fournisseur', cree_le: '2026-12-31T00:00:00Z' }, { site: 'station-a', cible_type: 'stock_initial', tarif_id: null, ligne_id: null, source: 'facture', reference_tarif: null, cree_le: '2026-12-30T00:00:00Z' }]);
-  const journal = [], r = await L.chargerInstantane(client(tables, journal), 'station-a', { jusquAu: '2026-12-31', carburants: EXEMPLE.carburants, moteur: MOTEUR });
+  const journal = [], r = await L.chargerInstantane(client(tables, journal), 'station-a', { jusquAu: '2026-12-31', carburants: EXEMPLE.carburants, moteur: MOTEUR, compte: GERANT_A });
   assert.deepStrictEqual(r.erreurs, []); assert.ok(r.instantane);
   const lues = journal.filter((j) => j.from).map((j) => j.from).sort();
   assert.deepStrictEqual(Array.from(new Set(lues)).sort(), ['station_config', 'audits_caisse', 'carburant_cout_revalorisations', 'carburant_releves', 'carburant_reception_mesures', 'carburant_reception_visite_lignes', 'carburant_reception_visites', 'carburant_stock_reference_lignes', 'carburant_stock_references', 'carburant_tarifs_achat'].sort());
@@ -117,7 +119,7 @@ ep('4 : lecture seule, filtrée par site, session du compte : uniquement des sel
 });
 ep('5 : une lecture refusée (droit) ou en erreur : aucun instantané partiel, l\'erreur est rendue avec le nom de la lecture', async (L) => {
   const l = lignesDepuisExemple(EXEMPLE), tables = tablesDe(l, 'station-a');
-  const r = await L.chargerInstantane(client(tables, [], { erreur: 'carburant_cout_revalorisations' }), 'station-a', { jusquAu: '2026-12-31', moteur: MOTEUR });
+  const r = await L.chargerInstantane(client(tables, [], { erreur: 'carburant_cout_revalorisations' }), 'station-a', { jusquAu: '2026-12-31', moteur: MOTEUR, compte: GERANT_A });
   assert.strictEqual(r.instantane, null); assert.deepStrictEqual(r.erreurs, ['traces']);
 });
 
@@ -134,6 +136,39 @@ ep('6 : heures des quarts : la MÊME source que l\'écran Carburants (bornes lar
   assert.strictEqual(sans.quarts, undefined, 'horaires absents : pas de quarts, ventes « inconnues », mois « estimé » par la fonction pure');
   const mixte = L.quartsDepuisHoraires({ quart1: { normal: '05:45', fin_normal: '12:40' }, quart2: { normal: '12:40' } }, 'America/Martinique', MOTEUR);
   assert.deepStrictEqual(mixte, { 1: { debut: '05:45', fin: '12:40' } }, 'un quart incomplet est ignoré, l\'autre reste');
+});
+
+// LOT 2 : la base REFUSE EN SILENCE. Ces épreuves SIMULENT la RLS (un client qui rend 0 ligne sans erreur pour les tables refusées) d'après le test de rôles de Guardian sur Test (01/01) ; elles ne prouvent pas la RLS elle-même.
+const RLS_EMPLOYE = ['audits_caisse', 'carburant_cout_revalorisations'];                                     // caissier, pompiste : ventes et traces à 0 ligne
+const RLS_CREATEUR_AUTRE_SITE = ['carburant_reception_visites', 'carburant_reception_visite_lignes', 'carburant_reception_mesures', 'audits_caisse', 'carburant_cout_revalorisations'];   // relevés et tarifs lisibles, le reste à 0
+const mondeA = () => tablesDe(lignesDepuisExemple(EXEMPLE), 'station-a');
+ep('7 : un compte qui n\'est ni gérant ni manager : REFUS (code stable), jamais « aucune vente » ; aucune lecture n\'est même tentée', async (L) => {
+  for (const role of ['caissier', 'pompiste', 'renfort', 'employe', '', null, undefined]) {
+    const journal = [], r = await L.chargerInstantane(client(mondeA(), journal, { silence: RLS_EMPLOYE }), 'station-a', { jusquAu: '2026-12-31', moteur: MOTEUR, compte: { role, site_id: 'station-a', consultation_externe: false } });
+    assert.strictEqual(r.instantane, null, 'rôle ' + role); assert.deepStrictEqual(r.erreurs, ['lecture_non_autorisee']); assert.strictEqual(r.refus, true); assert.strictEqual(r.tronque, false);
+    assert.deepStrictEqual(journal, [], 'aucune table lue pour un refus');
+  }
+  const sans = await L.chargerInstantane(client(mondeA(), []), 'station-a', { jusquAu: '2026-12-31', moteur: MOTEUR });
+  assert.deepStrictEqual(sans.erreurs, ['lecture_non_autorisee'], 'sans compte : refus (jamais une lecture par défaut)');
+  // ce que la base aurait répondu à ce compte : 0 vente, 0 trace, sans erreur : le chargeur NE LE LIT PAS comme une absence de ventes
+  const silencieux = client(mondeA(), [], { silence: RLS_EMPLOYE }), lu = await silencieux.from('audits_caisse').select('date').eq('site', 'station-a');
+  assert.deepStrictEqual(lu.data, []); assert.strictEqual(lu.error, null);
+});
+ep('8 : un créateur qui consulte un AUTRE site, ou un compte d\'un autre site : REFUS, jamais un instantané partiel (relevés et tarifs lus, ni réceptions, ni ventes, ni traces)', async (L) => {
+  const cas = [['créateur en consultation externe', { role: 'manager', site_id: 'station-a', consultation_externe: true }], ['compte d\'un autre site', { role: 'manager', site_id: 'station-b', consultation_externe: false }], ['gérant d\'un autre site', { role: 'gerant', site_id: 'station-b', consultation_externe: false }]];
+  for (const [nom, compte] of cas) {
+    const journal = [], r = await L.chargerInstantane(client(mondeA(), journal, { silence: RLS_CREATEUR_AUTRE_SITE }), 'station-a', { jusquAu: '2026-12-31', moteur: MOTEUR, compte });
+    assert.strictEqual(r.instantane, null, nom); assert.deepStrictEqual(r.erreurs, ['lecture_non_autorisee'], nom); assert.strictEqual(r.refus, true); assert.deepStrictEqual(journal, [], nom + ' : aucune lecture');
+  }
+});
+ep('9 : à l\'inverse, un gérant ou un manager du site lu dont les ventes sont réellement VIDES (un mois sans vente) n\'est PAS refusé : instantané rendu, ventes vides', async (L) => {
+  for (const role of ['gerant', 'manager']) {
+    const T = mondeA(); T.audits_caisse = []; T.carburant_cout_revalorisations = [];
+    const r = await L.chargerInstantane(client(T, []), 'station-a', { jusquAu: '2026-12-31', moteur: MOTEUR, compte: { role, site_id: 'station-a', consultation_externe: false } });
+    assert.deepStrictEqual(r.erreurs, [], role); assert.ok(r.instantane, role + ' : pas de refus à tort'); assert.deepStrictEqual(r.instantane.ventes, []); assert.notStrictEqual(r.refus, true);
+  }
+  assert.strictEqual(L.lectureAutorisee({ role: 'manager', site_id: 'station-a', consultation_externe: false }, 'station-a'), true);
+  assert.strictEqual(L.lectureAutorisee({ role: 'gerant', site_id: 'station-a' }, 'station-a'), true, 'consultation_externe absent : site du compte');
 });
 
 async function jouer(L) {
@@ -154,6 +189,13 @@ const MUTANTS = [
   ['quart non reconnu par le moteur accepté', 'if (!Moteur.fenetreQuartLarge(horaires, k, \'2026-01-15\', fuseau)) return;', '', [6]],
   ['la trace lue sur created_at (colonne absente de la table, qui la nomme cree_le)', ".select('cible_type,tarif_id,ligne_id,source,reference_tarif,cree_le').eq('site', siteId).order('cree_le', { ascending: true })", ".select('cible_type,tarif_id,ligne_id,source,reference_tarif,created_at').eq('site', siteId).order('created_at', { ascending: true })", [4]],
   ['les traces de stock initial ne sont pas écartées (le format les refuse)', "filter((t) => t.cible_type === 'tarif_achat' || t.cible_type === 'ligne_reception').map(", "map(", [4]],
+  ['refus présenté comme absence de ventes (le rôle n\'est plus vérifié)', "    || ROLES_LECTURE.indexOf(compte.role) < 0\n", "", [7]],
+  ['sans compte, la lecture passe', "const refus = !compte\n", "const refus = false\n", [7]],
+  ['créateur sur un autre site lu comme un compte du site', "    || compte.consultation_externe === true\n", "", [8]],
+  ['compte d\'un autre site lu comme un compte du site', "    || compte.site_id !== siteId;", ";", [8]],
+  ['un manager refusé à tort', "const ROLES_LECTURE = ['gerant', 'manager'];", "const ROLES_LECTURE = ['gerant'];", [9]],
+  ['tout le monde refusé', "if (!lectureAutorisee(options.compte, siteId)) return", "if (!lectureAutorisee(options.compte, siteId) || true) return", [4, 9]],
+  ['des ventes vides prises pour un refus', "if (erreurs.length) return { instantane: null, erreurs, tronque };", "if (erreurs.length || !ventes.length) return { instantane: null, erreurs: ['lecture_non_autorisee'], tronque };", [9]],
   ['écriture ajoutée', "const STATUTS_VISITE_EXCLUS", "const ecrire = (c) => c.from('x').insert({}); const STATUTS_VISITE_EXCLUS", [4]],
   ['clé de service lue', "const PAGE = 1000,", "const cle = process.env.SUPABASE_SERVICE_ROLE_KEY; const PAGE = 1000,", [4]],
 ];

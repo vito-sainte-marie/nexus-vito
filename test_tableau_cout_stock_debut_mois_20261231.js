@@ -57,7 +57,6 @@ ep('2 : un instantané mal formé est refusé en entier, avec un message clair p
     ['ligne d\'un autre site', (o) => { o.receptions[0].site = 'station-b'; }, /filtrée par site/],
     ['liste absente', (o) => { delete o.ventes; }, /« ventes »/],
     ['heure de quart mauvaise', (o) => { o.quarts['1'].debut = '5h'; }, /quarts\.1/],
-    ['point zéro sans coût', (o) => { delete o.pointZero.lignes.go.cout; }, /pointZero\.lignes\.go/],
   ];
   for (const [nom, mod, motif] of cas) {
     const texte = typeof mod === 'string' ? mod : (() => { const o = exemple(); mod(o); return JSON.stringify(o); })();
@@ -67,6 +66,13 @@ ep('2 : un instantané mal formé est refusé en entier, avec un message clair p
     assert.ok(motif.test(m.erreurs.join('\n')), nom + ' : message attendu ' + motif + ', obtenu ' + m.erreurs.join(' / '));
   }
   assert.strictEqual(T.lireInstantane(fs.readFileSync(EXEMPLE, 'utf8')).ok, true, 'l\'exemple fictif est valide');
+  // CHANGEMENT (décision 5 du gérant, arbitrage de Guardian du 01/01) : un stock de départ incohérent ne refuse PLUS l'instantané : seul ce carburant est « non calculable », avec son motif nommé dans le tableau
+  const inco = exemple(); delete inco.pointZero.lignes.go.cout;
+  const mi = mem({ 'i.json': JSON.stringify(inco) }); assert.strictEqual(T.main(['i.json', '--sortie', 'o.txt', '--json', 'o.json'], mi.io), 0, mi.erreurs.join(' / '));
+  const texte = mi.ecrits['o.txt'] || mi.sorties.join('\n'), js = JSON.parse(mi.ecrits['o.json']);
+  assert.ok(/le stock de départ du Gazole est incohérent/.test(texte), 'le motif nommé est écrit dans le tableau');
+  assert.ok(js.lignes.filter((l) => l.carburant === 'go').every((l) => l.statut === 'non_calculable' && l.motif === 'stock_depart_incoherent'), 'le GO est non calculable, motif stable');
+  assert.ok(js.lignes.filter((l) => l.carburant === 'gnr').every((l) => l.statut === 'ok'), 'le GNR reste calculé');
 });
 ep('3 : l\'exemple fictif sort les chiffres de la fiche : GO 23 200,00 et 19 600,00 € ; GNR 380,00 et 420,00 € ; effet tarif +1 000,00 € et +800,00 € ; cumul +1 800,00 €', (T) => {
   const calc = T.calculer(exemple());

@@ -46,6 +46,10 @@ function violations(sources) {
   (page.match(/analyserMarge\(\{[^}]*\}/g) || []).forEach((x) => { if (/livraisons:|stocksInitiaux:/.test(x)) v.push('la page appelle analyserMarge avec l\'ancien chemin'); if (!/instantane:/.test(x)) v.push('la page appelle analyserMarge sans instantané'); });
   if (!/analyserMarge\(\{/.test(page)) v.push('la page n\'appelle plus analyserMarge');
   if (!/chargerInstantane\(/.test(page)) v.push('la page ne charge plus l\'instantané');
+  // le compte (rôle, site, consultation externe) est transmis au chargeur ET vérifié avant toute lecture : la base refuse en silence (0 ligne), ce refus ne doit jamais passer pour une absence de ventes
+  if (!/chargerInstantane\([^)]*compte: MANAGER_COURANT/.test(page)) v.push('la page ne transmet pas le compte au chargeur');
+  const iGarde = page.indexOf('NexusCarburantCoutChargement.lectureAutorisee('), iLecture = page.indexOf('NexusCarburantMargeDonnees.chargerDonneesMarge(nexusClient');
+  if (iGarde < 0 || iLecture < 0 || iGarde > iLecture) v.push('la page ne vérifie pas le rôle AVANT la première lecture');
   ['nexus-carburant-cout-couches.js', 'nexus-carburant-cout-instantane.js', 'nexus-carburant-cout-chargement.js'].forEach((s) => { if (page.indexOf('src="' + s + '?v=') < 0) v.push('la page ne charge pas ' + s); });
   // 6. les outils qui appellent analyserMarge le font avec l'instantané
   lecteursDeMarge(sources).filter((f) => /analyserMarge\(/.test(sources[f])).forEach((f) => { (sources[f].match(/analyserMarge\(\{[^}]*\}/g) || []).forEach((x) => { if (/livraisons:|stocksInitiaux:/.test(x)) v.push(f + ' appelle analyserMarge avec l\'ancien chemin'); }); });
@@ -78,6 +82,8 @@ const MUTANTS = [
   ['la page appelle cmpAuxVentes', 'NEXUS-Carburants-Pilotage-v1.html', "const resultat = NexusCarburantMarge.analyserMarge(", "NexusCarburantMarge.cmpAuxVentes(NexusCarburantMoteur, [], []); const resultat = NexusCarburantMarge.analyserMarge("],
   ['la page rappelle analyserMarge avec des livraisons', 'NEXUS-Carburants-Pilotage-v1.html', "tarifs: d.tarifs, instantane: inst.instantane,", "tarifs: d.tarifs, livraisons: d.livraisons, instantane: inst.instantane,"],
   ['la page appelle analyserMarge sans instantané', 'NEXUS-Carburants-Pilotage-v1.html', "instantane: inst.instantane, I: NexusCarburantCoutInstantane,", "I: NexusCarburantCoutInstantane,"],
+  ['la page ne transmet plus le compte au chargeur', 'NEXUS-Carburants-Pilotage-v1.html', "moteur: NexusCarburantMoteur, compte: MANAGER_COURANT });", "moteur: NexusCarburantMoteur });"],
+  ['la page ne vérifie plus le rôle avant la lecture', 'NEXUS-Carburants-Pilotage-v1.html', "if (!NexusCarburantCoutChargement.lectureAutorisee(MANAGER_COURANT, SITE_ID)) {", "if (false) {"],
   ['la page ne charge plus l\'instantané', 'NEXUS-Carburants-Pilotage-v1.html', "await NexusCarburantCoutChargement.chargerInstantane(", "await Promise.resolve("],
   ['la page oublie un script de la fonction pure', 'NEXUS-Carburants-Pilotage-v1.html', 'src="nexus-carburant-cout-couches.js?v=', 'src="nexus-carburant-cout-autre.js?v='],
   ['la couche de données relit les livraisons', 'nexus-carburant-marge-donnees.js', "const [quarts, tarifs, attendus] = await Promise.all([", "await chargerLivraisonsJusquA(client, siteId, fenetre.fin); const [quarts, tarifs, attendus] = await Promise.all(["],

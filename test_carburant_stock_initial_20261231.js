@@ -19,6 +19,7 @@ const egalFr = (f, x) => f.n * x.d === x.n * f.d;
 const enEuros = (f) => OR.sur(OR.fr(f.n), OR.fr(f.d * 100000n));
 const SEED = { cout: 0.8, litresStock: 20000 };
 const instSeed = (s) => O.instantaneRecette({}, { livraisons: { go: [], sp95: [], gnr: [] }, depart: { gnr: s.litresStock }, couts: { gnr: s.cout } });
+const INCOHERENTS = [{ litres: 20000, cout: null }, { litres: 20000, cout: -1 }, { litres: 0, cout: 0.8 }, { litres: null, cout: 0.8 }];
 const sansSeed = () => { const i = instSeed(SEED); delete i.pointZero.lignes.gnr; i.releves.forEach((r) => { delete r.stock_reel_gnr; }); return i; };
 const run = (src, s) => O.chargerModule(src, {}).analyserMarge(O.entreesRecette(M, Q, Object.assign({ cles: ['gnr'], aujourdhui: '2026-12-29' }, s)));
 function epreuves(src) {
@@ -52,11 +53,26 @@ function epreuves(src) {
     const a = O.serEuros(run(src, Object.assign({}, e, { instantane: sansSeed() })), O.chargerModule(src, {}).UNITE), b = O.serEuros(run(src, Object.assign({}, e, { instantane: instSeed(SEED) })), O.chargerModule(src, {}).UNITE);
     assert.deepStrictEqual(b.parCarburant.go, a.parCarburant.go); assert.deepStrictEqual(b.parCarburant.sp95, a.parCarburant.sp95);
   });
-  t('4 : une valeur initiale incohérente est REFUSÉE avant tout calcul (coût absent ou négatif, stock nul ou absent) : jamais un coût inventé', () => {
-    [{ litres: 20000, cout: null }, { litres: 20000, cout: -1 }, { litres: 0, cout: 0.8 }, { litres: null, cout: 0.8 }].forEach((s) => {
-      const i = instSeed(SEED); i.pointZero.lignes.gnr = s; const e = I.validerInstantane(i); assert.ok(e.length > 0 && /pointZero\.lignes\.gnr/.test(e[0]), JSON.stringify(s));
+  t('4 : une valeur initiale incohérente (coût absent ou négatif, stock nul ou absent) : SEUL ce carburant est non calculable, avec un motif nommé ; ni ignorée en silence, ni refus de tout l\'instantané ; les autres carburants restent calculés', () => {
+    INCOHERENTS.forEach((sg) => {
+      const i = instSeed(SEED); i.pointZero.lignes.gnr = sg;
+      assert.deepStrictEqual(I.validerInstantane(i), [], 'l\'instantané n\'est pas refusé : ' + JSON.stringify(sg));
+      const calc = I.calculer(i), gnr = calc.lignes.filter((l) => l.carburant === 'gnr'), autres = calc.lignes.filter((l) => l.carburant !== 'gnr');
+      assert.ok(gnr.length > 0 && gnr.every((l) => l.resultat.statut === 'non_calculable' && l.resultat.motif === 'stock_depart_incoherent'), 'tous les mois du GNR sont non calculables, motif nommé : ' + JSON.stringify(sg));
+      assert.strictEqual(gnr[0].resultat.synthese.libelleMotif, 'Coût non calculable : le stock de départ du GNR est incohérent.', 'libellé porté par la donnée (affiché par la PR d\'interface, pas dans ce lot)');
+      const ref = I.calculer(instSeed(SEED)).lignes.filter((l) => l.carburant !== 'gnr');
+      assert.ok(autres.length > 0 && JSON.stringify(autres.map((l) => [l.mois, l.carburant, l.resultat.statut, l.resultat.motif || null])) === JSON.stringify(ref.map((l) => [l.mois, l.carburant, l.resultat.statut, l.resultat.motif || null])), 'le GO et le SP95 sont calculés exactement comme sans l\'incohérence');
+      const TROIS = ['go', 'sp95', 'gnr'], r = run(src, { instantane: i, cles: TROIS }), g = r.parCarburant.gnr;
+      assert.strictEqual(g.disponible, false); assert.strictEqual(g.motifIndisponible, 'aucun_cout', 'l\'écran montre pour ce carburant l\'état existant « aucun_cout » (carburant écarté du total, nommé)');
+      assert.ok(Object.keys(g.moisNonCalculables).length > 0 && Object.keys(g.moisNonCalculables).every((m) => g.moisNonCalculables[m] === 'stock_depart_incoherent'), 'motif nommé dans les données : ' + JSON.stringify(g.moisNonCalculables));
+      assert.ok(!('stockInitial' in g), 'le stock incohérent n\'est pas présenté comme un stock de départ');
+      const sain = run(src, { instantane: instSeed(SEED), cles: TROIS }); assert.strictEqual(r.parCarburant.go.disponible, sain.parCarburant.go.disponible); assert.strictEqual(r.parCarburant.sp95.disponible, sain.parCarburant.sp95.disponible, 'les autres carburants ne changent pas');
+      assert.ok(r.ecartes.some((x) => x.cle === 'gnr' && x.motif === 'aucun_cout'), 'le GNR sort du total en étant nommé');
+      assert.ok(r.dansTotal.indexOf('gnr') < 0, 'le GNR n\'est pas dans le total');
     });
     assert.deepStrictEqual(I.validerInstantane(instSeed(SEED)), [], 'la valeur cohérente est acceptée');
+    const ok = I.calculer(instSeed(SEED)); assert.ok(ok.lignes.filter((l) => l.carburant === 'gnr').every((l) => l.resultat.statut === 'ok'), 'cohérent : le GNR se calcule');
+    const mal = instSeed(SEED); mal.pointZero.lignes.gnr = 'abc'; assert.ok(I.validerInstantane(mal).length > 0, 'une ligne qui n\'est pas un objet reste une erreur de format');
   });
   return L;
 }
@@ -84,11 +100,14 @@ async function lecteur(src) {
   // LOT 2 : le point zéro vient maintenant du chargement de l'instantané (même règle : la plus récente par date, filtrée par site)
   const Ch = require('./nexus-carburant-cout-chargement.js');
   const tablesI = Object.assign({}, tables, { station_config: [{ site: 'station-a', horaires: null, fuseau_horaire: 'America/Martinique' }, { site: 'station-c', horaires: null, fuseau_horaire: 'America/Martinique' }], carburant_releves: [], carburant_cout_revalorisations: [], carburant_stock_references: tables.carburant_stock_references.map((r) => Object.assign({ site: 'station-a', heure: '05:00:00', statut: 'valide' }, r)) });
-  const opt = { jusquAu: '2026-11-30', quarts: { '1': { debut: '05:00', fin: '13:00' }, '2': { debut: '13:00', fin: '21:00' } } };
+  const opt = { compte: { role: 'manager', site_id: 'station-a', consultation_externe: false }, jusquAu: '2026-11-30', quarts: { '1': { debut: '05:00', fin: '13:00' }, '2': { debut: '13:00', fin: '21:00' } } };
   const ia = await Ch.chargerInstantane(clientLecture(tablesI), 'station-a', opt);
   assert.deepStrictEqual(ia.erreurs, []); assert.deepStrictEqual(Object.keys(ia.instantane.pointZero.lignes), ['gnr'], 'seul le GNR du site demandé, ni le GO de l\'autre site ni le SP95 sans valeur');
   assert.strictEqual(ia.instantane.pointZero.lignes.gnr.cout, 0.9, 'la plus récente par date de point zéro'); assert.strictEqual(ia.instantane.pointZero.date, '2026-11-01');
-  const ic = await Ch.chargerInstantane(clientLecture(tablesI), 'station-c', opt); assert.ok(!ic.instantane || !ic.instantane.pointZero, 'l\'autre site n\'est pas lu');
+  // décision 5 du gérant : un stock de départ incohérent ne fait JAMAIS refuser l'instantané entier (seul ce carburant devient non calculable : épreuve 4)
+  const tablesMal = Object.assign({}, tablesI, { carburant_stock_reference_lignes: tablesI.carburant_stock_reference_lignes.map((x) => (x.id === 'l2' ? Object.assign({}, x, { stock_reel: 0 }) : x)) });
+  const ib = await Ch.chargerInstantane(clientLecture(tablesMal), 'station-a', opt); assert.deepStrictEqual(ib.erreurs, []); assert.ok(ib.instantane, 'le chargeur ne refuse pas tout pour un stock de départ incohérent');
+  const ic = await Ch.chargerInstantane(clientLecture(tablesI), 'station-c', Object.assign({}, opt, { compte: { role: 'manager', site_id: 'station-c', consultation_externe: false } })); assert.ok(!ic.instantane || !ic.instantane.pointZero, 'l\'autre site n\'est pas lu');
   // migration non posée : les colonnes cout_initial_* n'existent pas
   const sansColonnes = Object.assign({}, tables, { carburant_stock_reference_lignes: [{ id: 'l1', reference_id: 'r1', carburant: 'gnr', site: 'station-a', stock_reel: 3500 }] });
   const r2 = await D.chargerStocksInitiaux(clientLecture(sansColonnes), 'station-a');
@@ -112,8 +131,10 @@ async function lecteur(src) {
     ['noyau : aucun coût non détecté (un carburant sans stock de départ reçoit une marge)', "if (!Object.keys(cp.parVente).length) {", "if (false) {", 'noyau'],
     ['noyau : le GO prend aussi le coût du GNR', "const cp = coutsParVente(calcul, cle);", "const cp = coutsParVente(calcul, cle === 'go' ? 'gnr' : cle);", 'noyau'],
     ['noyau : le stock initial est compté comme estimé', "if ((uniques.length || iv.coutEstime) && v.litres > 0) {", "if (v.litres > 0) {", 'noyau'],
-    ['instantané : coût négatif accepté', "|| C.fr(l.cout).signe() < 0)) pose", ")) pose", 'instantane'],
-    ['instantané : stock nul accepté', "C.fr(l.litres).signe() <= 0 ||", "", 'instantane'],
+    ['instantané : coût négatif accepté comme cohérent', "|| C.fr(l.cout).signe() < 0;", ";", 'instantane'],
+    ['instantané : un seul carburant incohérent rend tout l\'écran indisponible (refus de l\'instantané entier)', "typeof l !== 'object') pose('pointZero.lignes.'", "typeof l !== 'object' || stockDepartIncoherentLigne(l)) pose('pointZero.lignes.'", 'instantane'],
+    ['instantané : stock de départ incohérent traité comme cohérent (ignoré en silence)', 'const stockDepartIncoherent = !!pzBrut && stockDepartIncoherentLigne(pzBrut);', 'const stockDepartIncoherent = false;', 'instantane'],
+    ['instantané : stock nul accepté comme cohérent', "|| C.fr(l.litres).signe() <= 0 ", " ", 'instantane'],
     ['lecteur : toutes les stations lues', ".eq('site', siteId).not('cout_initial_par_litre', 'is', null)", ".not('cout_initial_par_litre', 'is', null)", 'donnees'],
     ['lecteur : la plus ancienne gagne', 'if (out[x.carburant] && out[x.carburant].dateRef >= dateRef) return;', 'if (out[x.carburant] && out[x.carburant].dateRef <= dateRef) return;', 'donnees'],
     ['lecteur : erreur de colonnes absentes remontée en erreur de page', "if (l.erreur || l.tronque) return { stocksInitiaux: {}, indisponible: true, erreur: l.erreur || null };", "if (l.erreur || l.tronque) throw new Error('colonnes');", 'donnees'],
@@ -122,7 +143,19 @@ async function lecteur(src) {
   for (const [nom, a, b, cible] of MUT) {
     const src = cible === 'noyau' ? NOYAU : cible === 'instantane' ? INSTANTANE : DONNEES; const n = src.split(a).length - 1; assert.strictEqual(n, 1, 'mutant « ' + nom + ' » : motif trouvé ' + n + ' fois');
     const mut = src.replace(a, b); let E;
-    if (cible === 'instantane') { E = []; try { const M2 = { exports: {} }; new Function('module', 'require', 'window', mut)(M2, (f) => require(f.replace('./', './')), {}); const i = instSeed(SEED); i.pointZero.lignes.gnr = cible && nom.indexOf('négatif') >= 0 ? { litres: 20000, cout: -1 } : { litres: 0, cout: 0.8 }; if (M2.exports.validerInstantane(i).length === 0) E.push(nom); } catch (e) { E.push(nom); } }
+    if (cible === 'instantane') {
+      E = [];
+      try {
+        const M2 = { exports: {} }; new Function('module', 'require', 'window', mut)(M2, (f) => require(f), {});
+        // le mutant est TUÉ si l'un des quatre cas incohérents n'est plus « instantané accepté ET ce seul carburant non calculable »
+        for (const sg of INCOHERENTS) {
+          const i = instSeed(SEED); i.pointZero.lignes.gnr = sg;
+          if (M2.exports.validerInstantane(i).length !== 0) { E.push(nom); break; }
+          const gnr = M2.exports.calculer(i).lignes.filter((l) => l.carburant === 'gnr');
+          if (!gnr.every((l) => l.resultat.statut === 'non_calculable' && l.resultat.motif === 'stock_depart_incoherent')) { E.push(nom); break; }
+        }
+      } catch (e) { E.push(nom); }
+    }
     else E = cible === 'noyau' ? await jouer(mut, DONNEES) : await jouer(NOYAU, mut);
     if (!E.length) surv.push(nom);
   }

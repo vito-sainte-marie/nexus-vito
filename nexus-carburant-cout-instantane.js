@@ -39,7 +39,7 @@ function validerInstantane(o) {
       else if (typeof o.fuseau === 'string' && fuseauValide(o.fuseau) && C.heureLocale(o.pointZero.mesure_le, o.fuseau).date !== o.pointZero.date) err.push('champ « pointZero.mesure_le » : en heure locale (' + o.fuseau + ') cet instant tombe le ' + C.heureLocale(o.pointZero.mesure_le, o.fuseau).date + ', pas le ' + o.pointZero.date + ' (date du point zéro)');
     }
     const carbs = Array.isArray(o.carburants) ? o.carburants : CARBURANTS;
-    carbs.forEach((c) => { const l = o.pointZero && o.pointZero.lignes && o.pointZero.lignes[c]; if (l && (!nombreValide(l.litres) || !nombreValide(l.cout) || C.fr(l.litres).signe() <= 0 || C.fr(l.cout).signe() < 0)) pose('pointZero.lignes.' + c, '{ "litres": nombre strictement positif, "cout": nombre positif ou nul en euros par litre }'); });   // un stock nul ou un coût négatif n'est jamais une valeur de départ
+    carbs.forEach((c) => { const l = o.pointZero && o.pointZero.lignes && o.pointZero.lignes[c]; if (l !== undefined && l !== null && typeof l !== 'object') pose('pointZero.lignes.' + c, '{ "litres": nombre, "cout": nombre } (un stock de départ aux valeurs incohérentes ne refuse PAS l\'instantané : ce carburant seul devient non calculable)'); });
   }
   const liste = (nom, ctrl) => {
     if (!Array.isArray(o[nom])) { pose(nom, 'liste (peut être vide)'); return; }
@@ -120,9 +120,13 @@ function positionLivraison(o, graine, r) {
   return h >= m ? 'apres' : 'avant';
 }
 const moisPrecedent = (m) => { const [a, b] = m.split('-').map(Number); return b === 1 ? (a - 1) + '-12' : a + '-' + String(b - 1).padStart(2, '0'); };
+// Stock de départ incohérent : litres absents, non numériques ou nuls ou négatifs ; coût absent, non numérique ou négatif. Le carburant concerné devient non calculable (motif stock_depart_incoherent), les autres restent calculés.
+const stockDepartIncoherentLigne = (l) => !nombreValide(l.litres) || !nombreValide(l.cout) || C.fr(l.litres).signe() <= 0 || C.fr(l.cout).signe() < 0;
 function entreesDuMois(o, c, mois, etat) {
   const fuseau = o.fuseau, premier = mois + '-01';
-  const pz = o.pointZero && o.pointZero.lignes && o.pointZero.lignes[c] ? { date: o.pointZero.date, litres: o.pointZero.lignes[c].litres, cout: o.pointZero.lignes[c].cout } : null;
+  const pzBrut = o.pointZero && o.pointZero.lignes && o.pointZero.lignes[c] ? o.pointZero.lignes[c] : null;
+  const stockDepartIncoherent = !!pzBrut && stockDepartIncoherentLigne(pzBrut);
+  const pz = !stockDepartIncoherent && o.pointZero && o.pointZero.lignes && o.pointZero.lignes[c] ? { date: o.pointZero.date, litres: o.pointZero.lignes[c].litres, cout: o.pointZero.lignes[c].cout } : null;
   const graine = pz && pz.date.slice(0, 7) === mois ? Object.assign({}, pz, { avecHeure: !!(o.pointZero.mesure_le) }) : null;
   const jusqu = o.jusqu_au || '9999-12-31';
   const joursAttendus = joursDuMois(mois).filter((d) => d <= jusqu);
@@ -150,7 +154,7 @@ function entreesDuMois(o, c, mois, etat) {
     couchesAttendues: graine ? null : (etat.couchesFin || null), couchesEnregistrees: graine ? null : (etat.couchesFinEnregistrees || null),
     chaineEnregistreeComplete: etat.chaineEnregistreeComplete, historiqueSoldes: etat.historique || [],
     releveDu1er: releve ? { litres: releve.litres, date: releve.date, dateMesure: releve.dateMesure } : null,
-    grainePointZero: graine,
+    grainePointZero: graine, stockDepartIncoherent,
     // chaîne des coûts interrompue (décision du gérant du 01/01) : pas de couches venues du mois précédent et pas de point zéro ce mois-là
     chaineInterrompue: !graine && !(etat.couchesFin && etat.couchesFin.length) ? { mois: etat.interruptionMois || mois, prixMoisPrecedent: (tarifDuMois(o, c, moisPrecedent(mois)) || {}).prix } : null,
     livraisons: receptions.map((r) => ({ date: r.date_visite, litres: r.quantite_mesuree_l, cout: r.cout_achat_par_litre == null ? null : r.cout_achat_par_litre, cas: r.cas || null, ligneId: r.id, position: positionLivraison(o, graine, r), jaugeAvantL: r.jaugeage_avant_l == null ? null : r.jaugeage_avant_l })),
@@ -178,7 +182,7 @@ function calculer(o) {
   return { site: o.site, lignes, ignores, cumuls };
 }
 
-const API = { FORMAT, CARBURANTS, COLONNE_VENTES, validerInstantane, lireInstantane, entreesDuMois, calculer, joursDuMois, tarifDuMois, moisPrecedent };
+const API = { stockDepartIncoherentLigne, FORMAT, CARBURANTS, COLONNE_VENTES, validerInstantane, lireInstantane, entreesDuMois, calculer, joursDuMois, tarifDuMois, moisPrecedent };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 global.NexusCarburantCoutInstantane = API;
 })(typeof window !== 'undefined' ? window : globalThis);
