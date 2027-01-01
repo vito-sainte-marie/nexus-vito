@@ -96,11 +96,11 @@ Une seule note, **assemblée** à partir de phrases courtes, dans cet ordre, au 
 | Phrase | Quand | Texte exact |
 | --- | --- | --- |
 | a | un carburant du total a un écart de jauge au-delà de 3 % | **« Jaugeage à vérifier : GO. »** (les carburants concernés, séparés par « et ») |
-| b | GO ou SP95 dans le total (tant que la méthode A est provisoire) | **« Coût provisoire pour le GO et le SP95. »** (ou « pour le GO », « pour le SP95 » selon ce qui est dans le total) |
-| c | une part est estimée (toute cause) | **« Les raisons des parts estimées sont dans « Détail des marges » et « Expliquer l'écart ». »** |
+| b | GO ou SP95 dans le total, **tant que la constante `METHODE_A_PROVISOIRE` est vraie** (section 11) | **« Coût provisoire pour le GO et le SP95. »** (ou « pour le GO », « pour le SP95 » selon ce qui est dans le total) |
+| c | une part est estimée (toute cause) | **« Détail des marges donne la raison des parts estimées. »** |
 
 - Rien d'estimé ni de provisoire (GNR seul, confirmé) : **aucune note**, comme aujourd'hui.
-- Exemple à trois phrases : « Jaugeage à vérifier : GO. Coût provisoire pour le GO et le SP95. Les raisons des parts estimées sont dans « Détail des marges » et « Expliquer l'écart ». » Quatre lignes au plus à 375 px, dans la note existante (11 px, `--text-mid`).
+- Exemple à trois phrases : « Jaugeage à vérifier : GO. Coût provisoire pour le GO et le SP95. Détail des marges donne la raison des parts estimées. » Quatre lignes au plus à 375 px, dans la note existante (11 px, `--text-mid`).
 - Le mot **« provisoire »** vient de la décision du gérant (méthode A provisoire, dite comme telle à l'écran) ; **le mot « estimé(e) »** reste celui de la page (« estimée » et « confirmée » au détail, décision du 30/12). Pas de mélange avec les quatre états de 12.3 dans ce lot (fiche de calcul 7.3 : autre arbitrage).
 - Le texte actuel `TXT_ESTIMEE` (« Une part est estimée (coût d'achat ou prix de vente pas encore connu avec certitude) … ») reste pour les causes qui ne sont ni GO ni SP95 (prix de vente déduit, par exemple). **Question 1.**
 
@@ -117,8 +117,8 @@ MARGE BRUTE SUR LES VENTES
   ● SP95      13 000 L  14,7 ct   1 910 €
   Détail des marges ›
 
-  Jaugeage à vérifier : GO. Coût provisoire pour le GO et le SP95. Les raisons des
-  parts estimées sont dans « Détail des marges » et « Expliquer l'écart ».
+  Jaugeage à vérifier : GO. Coût provisoire pour le GO et le SP95. Détail des marges
+  donne la raison des parts estimées.
   Prix sans taxe : la marge est la différence entre ...
 ```
 
@@ -180,7 +180,7 @@ Tous en français, virgule décimale, aucun tiret long. Ceux qui sont **validés
 | --- | --- | --- |
 | Détail, méthode GO et SP95 | « Méthode de coût : premier entré, premier sorti. Le stock du 1er décembre (8 000 L, relevé du 01/12 à 10 h 00) est vendu en premier, à son coût ; ensuite les livraisons du mois, au tarif du mois. » | PROPOSÉ (fiche de calcul 7.2) |
 | Détail, méthode GNR | « Méthode de coût : prix moyen pondéré. À chaque livraison, le stock restant et la livraison sont mélangés au prorata des litres. » | PROPOSÉ |
-| Détail, provisoire (GO, SP95) | « Méthode provisoire : le coût du stock du 1er est valorisé sur le stock attendu, sans affecter l'écart de jauge. » | PROPOSÉ |
+| Détail, provisoire (GO, SP95), **porté par la même constante** | « Méthode provisoire : le coût du stock du 1er est valorisé sur le stock attendu, sans affecter l'écart de jauge. » | PROPOSÉ |
 | Cause, écart < 3 % | « Marge estimée : écart de jauge d'origine inconnue. » puis « Il modifie le coût de 8,00 € à 16,00 €. » | **validé** |
 | Cause, écart > 3 % | « Jaugeage à vérifier : l'écart dépasse 3 % du stock attendu. » | **validé** (libellé « Jaugeage à vérifier ») |
 | Écart connu | « Écart de jauge au 1er décembre : +300 L (+3,75 %) par rapport au niveau attendu à l'heure du relevé (10 h 00). » | PROPOSÉ |
@@ -188,12 +188,14 @@ Tous en français, virgule décimale, aucun tiret long. Ceux qui sont **validés
 | Phrase de borne, excédent, tarif en hausse | « Si les 300 L proviennent de l'ancien stock, la marge serait supérieure de 30 €. » puis « Selon la couche d'origine : de 30 € à 60 €. » | **validé** |
 | Phrase de borne, excédent, tarif en baisse | « Si les 300 L proviennent de l'ancien stock, la marge serait inférieure de 30 €. » puis « Selon la couche d'origine : de 30 € à 60 € de moins. » | PROPOSÉ (symétrique) |
 | Phrase de borne, manque | « Si les 300 L manquants provenaient de l'ancien stock, la marge serait inférieure de 30 € au plus. » (hausse) ; « … supérieure de 30 € au plus. » (baisse) | PROPOSÉ |
-| Autre scénario (manque) | « Hypothèse provisoire : le manque de 300 L est retiré des couches les plus récentes. Autre scénario : s'il provenait des couches les plus anciennes, le coût serait de 19 460,00 € au lieu de 19 430,00 € et la marge inférieure de 30,00 €. » | PROPOSÉ |
+| Autre scénario (manque), **porté par la même constante** (constante fausse : « Hypothèse retenue : … », PROPOSÉ) | « Hypothèse provisoire : le manque de 300 L est retiré des couches les plus récentes. Autre scénario : s'il provenait des couches les plus anciennes, le coût serait de 19 460,00 € au lieu de 19 430,00 € et la marge inférieure de 30,00 €. » | PROPOSÉ |
 | Litres à vérifier | « 300 L restent à vérifier : aucun prix ne leur est attribué. Stock mesuré : 6 300 L ; stock attendu : 6 000 L. » | PROPOSÉ |
 | Solde | « Solde à expliquer : +300 L (stock mesuré moins stock calculé depuis le point zéro). Le mois précédent : +300 L. Aucun écart nouveau ce mois. » | libellé « Solde à expliquer » **validé** ; phrase PROPOSÉ |
 | Effet tarif, par mois | « Effet des changements de tarif : +1 000,00 € de marge en novembre (10 000 L du stock d'octobre, achetés 0,10000 € par litre de moins que le tarif du mois). » | PROPOSÉ |
 | Effet tarif, cumulé | « Effet cumulé des changements de tarif : +1 800,00 € de marge (novembre et décembre). » | PROPOSÉ |
-| Source du tarif | « Prix de gros maximal, tant que la facture de cette livraison ne confirme pas le coût » (lettre du fournisseur ou barème) ; « Facture fournisseur » (une ligne de réception confirmée, cette ligne seulement) ; « Origine du prix à confirmer » (sinon) ; « Saisie manager : source non établie » ; « Source non établie » | **validé** pour les trois premiers ; PROPOSÉ pour les deux derniers |
+| Source du tarif, libellés courts | « Prix de gros maximal » (lettre du fournisseur ou barème) ; « Facture fournisseur » (une ligne de réception confirmée, cette ligne seulement) ; « Origine du prix à confirmer » (sinon) | **validé** (le gérant a validé ces trois libellés, sans suite) |
+| Source du tarif, suite explicative | « Prix de gros maximal, tant que la facture de cette livraison ne confirme pas le coût » | **PROPOSÉ** (la suite n'est pas validée) |
+| Source du tarif, autres sources | « Saisie manager : source non établie » ; « Source non établie » | **PROPOSÉ** (non validés) |
 | Prix d'achat manquant | « Prix d'achat manquant. Calcul estimé à partir du coût du stock avant livraison. » | **validé** |
 | Chaîne interrompue | « Estimé : chaîne des coûts interrompue au 11/2026. Le 1er décembre est valorisé au tarif de novembre. » | motif « Chaîne des coûts interrompue au <mois> » **validé** ; phrase PROPOSÉ |
 | Ventes dont la répartition est estimée | « Estimé : un jour de ventes manque, la part vendue sur l'ancien et sur le nouveau stock est estimée. » | PROPOSÉ (fiche de calcul 7.2) |
@@ -243,7 +245,13 @@ Tout le contenu ajouté est du **texte dans des lignes existantes**. Aucune cart
 
 **Problème** (règle 12.4, un seul calcul) : ce pied calcule encore un coût moyen pondéré par livraison. Après l'incrément 2, il afficherait un second coût pour le même carburant, différent de celui de la carte.
 
-PROPOSÉ : **conserver « Tarifs actifs »** (ce n'est pas un calcul de coût) et **remplacer** « Coût moyen du stock & effet prix » par les **couches restantes du stock** que rend la fonction (« Stock en cuve : 2 000 L à 1,00000 €/L, 6 000 L à 1,10000 €/L »), sans « Marge réelle du stock », sans « Marge de référence », sans effet prix. Pour le GNR, une seule couche. **NON VÉRIFIÉ** : la fonction rend les couches de fin de **mois** ; le stock du jour en cours n'en est pas une sortie. **Question 7** : retirer ce pied, ou le limiter aux tarifs actifs, si la couche du jour n'existe pas.
+PROPOSÉ : **conserver « Tarifs actifs »** (ce n'est pas un calcul de coût) et **remplacer** « Coût moyen du stock & effet prix » par les **couches restantes du stock** que rend la fonction (« Stock en cuve : 2 000 L à 1,00000 €/L, 6 000 L à 1,10000 €/L »), sans « Marge réelle du stock », sans « Marge de référence », sans effet prix. Pour le GNR, une seule couche. **Réponse à la question « les couches du jour existent-elles ? » : NON pour le jour, OUI seulement à la fin du dernier jour clos fourni** (VÉRIFIÉ dans `nexus-carburant-cout-couches.js` et `outils/tableau-cout-stock-debut-mois.js`, au `9691001c`) :
+- `coutDesVentesDuMois` est **pure, sans horloge** : elle ne connaît pas « aujourd'hui » (l.281 ; la couverture vient de `e.joursAttendus`, l.305, fourni par l'appelant). Pour un mois en cours, l'outil passe `jusqu_au` : `joursAttendus = joursDuMois(mois).filter(d <= jusqu)` (outil l.140 et l.141).
+- Les couches rendues sont `couchesFin = restant(pileAffichee, litresVendusConnus)` (l.578 à 581) : la pile attendue moins **les litres vendus connus** des jours fournis. Ce sont donc les couches **à la fin du dernier jour dont les ventes sont fournies**, pas le stock d'un instant. Les ventes du **jour en cours** n'existent pas dans l'instantané avant la fin du quart (la page Marge prend déjà la veille : `fenetres`, `nexus-carburant-marge.js` l.172).
+- **Piège** : les livraisons ne sont pas bornées par `jusqu_au`. L'outil les filtre par **mois** seulement (l.157), et `litresLivres` additionne toutes celles reçues (l.394). Une livraison reçue **après** le dernier jour de ventes fourni entrerait dans les couches de fin : « couches au jour J » serait faux si l'appelant ne borne pas aussi les livraisons à `jusqu_au`.
+- **Jours manquants** : si des ventes manquent, les couches sont rendues mais `chaineEnregistreeComplete` est faux (l.578) : elles ne sont pas fiables. Mois non calculable : `couchesFin` est `null` (l.325).
+- **Ce qu'il faudrait pour afficher « couches restantes » fiablement** (aucun n'existe aujourd'hui) : (1) que l'appelant borne livraisons **et** ventes à la même date `jusqu_au` (veille de la station) ; (2) afficher la date : « Stock valorisé au 31/12 (dernier jour clos) », jamais « stock actuel » ; (3) se taire ou dire « non disponible » si `chaineEnregistreeComplete` est faux ; (4) ne pas les rapprocher du stock mesuré du jour, qui vient du jaugeage (`stockPhysiqueAffiche`) et diffère des couches de l'écart de jauge. La page devrait, pour cela, charger relevés, ventes et tarifs comme le fait l'outil : c'est de la lecture nouvelle dans le pied, aujourd'hui alimenté par les seules livraisons coûtées.
+**Question 7** pour le gérant : afficher ces couches « au dernier jour clos » (réponse OUI sous les conditions ci-dessus), ne garder que les tarifs actifs, ou retirer le pied.
 
 ### 9.2 Brief et Rapport de direction : la ligne « Économie carburant »
 
@@ -271,7 +279,7 @@ PROPOSÉ, à arbitrer (**question 8**) :
 
 ## 11. Ce que le lot de code devra prouver (pour mémoire, rien n'est fait)
 
-Non-régression des valeurs contre `outils/tableau-cout-stock-debut-mois.js` ; une épreuve par cible cliquable ; `test_charte_interface.js` ; épreuves par rôle sur Test ; compte rendu des composants réutilisés, nouveaux et des exceptions (cette fiche sert de base) ; **mutants** : « formule de coût dans la page » (12.4), « provisoire retiré de la note », « zéro affiché à la place de non disponible », « estimée affichée confirmée », « carburant non calculable compté dans le total » ; épreuve : chaque motif a un libellé ; captures Jour et Nuit aux huit largeurs. Le test de compréhension (cinq questions) porte sur la note et le détail.
+Non-régression des valeurs contre `outils/tableau-cout-stock-debut-mois.js` ; une épreuve par cible cliquable ; `test_charte_interface.js` ; épreuves par rôle sur Test ; compte rendu des composants réutilisés, nouveaux et des exceptions (cette fiche sert de base) ; **mutants** : « formule de coût dans la page » (12.4), « provisoire retiré de la note », « zéro affiché à la place de non disponible », « estimée affichée confirmée », « carburant non calculable compté dans le total » ; **épreuve « la mention provisoire disparaît quand la méthode A est validée »** : une seule constante exportée, `METHODE_A_PROVISOIRE`, décide de **tous** les textes « provisoire » de l'écran (phrase b de la note, ligne de méthode du détail, « Hypothèse provisoire » de l'autre scénario) ; l'épreuve la passe à faux et vérifie qu'aucun texte « provisoire » ne reste dans la note ni dans le détail rendus, puis à vrai et vérifie qu'ils reviennent ; une seconde épreuve lit le source de la page et des modules d'affichage et vérifie que le mot « provisoire » n'y figure **qu'à l'intérieur du générateur gardé par la constante** (aucun texte en dur ailleurs) ; **mutants** : « texte provisoire en dur dans le détail », « constante lue mais phrase b jamais retirée », « constante inversée » ; épreuve : chaque motif a un libellé ; captures Jour et Nuit aux huit largeurs. Le test de compréhension (cinq questions) porte sur la note et le détail.
 
 ## 12. Questions ouvertes pour le gérant
 
@@ -281,7 +289,7 @@ Non-régression des valeurs contre `outils/tableau-cout-stock-debut-mois.js` ; u
 4. **Le mot « estimée »** reste celui de la page ; **faut-il l'aligner sur les quatre états de 12.3** (Mesuré, Estimé, Simulé, Non disponible) ? Recommandé : **pas dans ce lot** (fiche de calcul 7.3).
 5. **Périodes de plusieurs mois** : un mois non calculable sort du total **en étant nommé** (section 6), ou toute la période devient « Marge indisponible » ? Recommandé : la première.
 6. **Centimes** : garder les euros entiers au premier niveau et les centimes au détail (exception 1), ou passer la carte aux centimes (`montantHtml`, lot distinct) ?
-7. **Pied « Tarifs et coût moyen du stock »** : couches restantes, tarifs actifs seuls, ou retrait (9.1) ?
+7. **Pied « Tarifs et coût moyen du stock »** : couches restantes au dernier jour clos (possible, sous quatre conditions écrites en 9.1), tarifs actifs seuls, ou retrait ?
 8. **Brief et Rapport** : la ligne « Économie carburant » change de sens (effet potentiel sur le stock en cuve, devenu effet réalisé sur le mois). Accepter le changement de libellé proposé en 9.2 ? Et **alimenter ou non** `margeCarburant` du Rapport mensuel (aujourd'hui « non disponible », sans lecteur) ?
 9. **Bulles d'aide** (i) pour « Solde à expliquer », « provisoire » et « Jaugeage à vérifier » : à ajouter plus tard à `nexus-definitions.js`, avec textes validés mot pour mot ? Rien n'est affiché en attendant.
 
@@ -291,4 +299,4 @@ Non-régression des valeurs contre `outils/tableau-cout-stock-debut-mois.js` ; u
 
 **DÉCLARÉ** (relayé, non vérifiable ici) : les décisions du gérant (libellés validés, provisoire, un seul calcul) ; le GO CODE du 01/01 ; les droits réels des comptes.
 
-**NON FAIT, NON LU** : aucune recette navigateur, aucune capture, aucun test de compréhension ; rendu Jour et Nuit non mesuré (contrastes non calculés) ; rôles non éprouvés sur Test ; Safari iOS non vérifié ; `NEXUS-Brief-v1.html` lu seulement autour de la ligne « Économie carburant » ; comportement de la fonction `coutDesVentesDuMois` sur le stock du jour en cours non lu (question 7).
+**NON FAIT, NON LU** : aucune recette navigateur, aucune capture, aucun test de compréhension ; rendu Jour et Nuit non mesuré (contrastes non calculés) ; rôles non éprouvés sur Test ; Safari iOS non vérifié ; `NEXUS-Brief-v1.html` lu seulement autour de la ligne « Économie carburant » ; le comportement de `coutDesVentesDuMois` pour le mois en cours est **lu** (section 9.1), mais aucun instantané de mois en cours n'a été exécuté.
