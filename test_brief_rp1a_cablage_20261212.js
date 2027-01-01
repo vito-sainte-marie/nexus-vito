@@ -3,7 +3,12 @@
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path'), vm = require('vm');
 const D = __dirname, lire = f => fs.readFileSync(path.join(D, f), 'utf8'), PAGE = lire('NEXUS-Brief-v1.html');
-let n = 0; const ok = m => { n++; console.log('  ok   ' + m); };
+let n = 0, muet = false; const ok = m => { if (!muet) { n++; console.log('  ok   ' + m); } };
+// HORLOGE INJECTÉE : « aujourd'hui » vu par la page (new Date() dans le contexte vm) est figé ; l'épreuve ne dépend plus du jour où elle tourne.
+// Le 1er du mois, la borne du mois courant est la veille, qui précède le 1er : le module ne lit PAS ce mois (aucun jour clos). C'est voulu.
+const horloge = iso => { const t = Date.parse(iso); return class extends Date { constructor(...a) { if (a.length) super(...a); else super(t); } static now() { return t; } }; };
+const jourStation = iso => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/Martinique' });
+const veilleDe = jour => new Date(Date.parse(jour + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
 const A4 = { l: 595.28, h: 841.89 }, MARGE = 44;
 // ---- Métriques Helvetica (AFM, ASCII) ; gras ≈ +7 % ; autres caractères latins : 556 ----------------------------------------------------
 const W = { ' ': 278, '!': 278, '"': 355, '#': 556, '$': 556, '%': 889, '&': 667, "'": 191, '(': 333, ')': 333, '*': 389, '+': 584, ',': 278, '-': 333, '.': 278, '/': 278, ':': 278, ';': 278, '<': 584, '=': 584, '>': 584, '?': 556, '@': 1015,
@@ -47,8 +52,8 @@ function briefFictif(opt) {
 
 const corps = p => p.textes.filter(t => !t.pied);
 const L = (indicateur, dimension, valeur, etat, unite) => ({ indicateur, dimension, valeur, etat: etat || 'mesure', unite: unite || '€' });
-(async () => {
-  const journal = { pages: [] }; const g = contexteMoteur(journal);
+async function executer(MAINT, srcMensuel) {
+  const journal = { pages: [] }; const g = contexteMoteur(journal); g.Date = horloge(MAINT);
   const appels = [];
   g.nexusClient = { rpc: (nom, args) => { appels.push([nom, args.p_moteur, args.p_periode]);
     const complet = ['2026-08', '2026-09'].includes(args.p_periode);
@@ -61,7 +66,7 @@ const L = (indicateur, dimension, valeur, etat, unite) => ({ indicateur, dimensi
   const appelsCarb = [];
   g.NexusCarburantDonnees = { chargerVentesPeriode: async (cl, site, deb, fin) => { appelsCarb.push([site, deb, fin]); return { lignes: litres(deb.slice(0, 7)) }; } };
   g.NexusCarburantMoteur = { sommerVentesPeriode: ls => { const r = { go: null, sp95: null, gnr: null }; ls.forEach(l => { if (l.litrage_gazole != null) r.go = (r.go || 0) + l.litrage_gazole; if (l.litrage_sp95 != null) r.sp95 = (r.sp95 || 0) + l.litrage_sp95; }); return r; } };
-  new Function('window', 'global', lire('nexus-rapport-mensuel.js'))(g, g);
+  new Function('window', 'global', srcMensuel)(g, g);
   new Function('window', 'global', lire('nexus-rapport-direction-pdf.js'))(g, g);
   new Function('window', 'global', lire('nexus-rapport-direction-rp1c.js'))(g, g);
   new Function('window', 'global', lire('nexus-brief-objectifs.js'))(g, g);
@@ -78,15 +83,18 @@ const L = (indicateur, dimension, valeur, etat, unite) => ({ indicateur, dimensi
   assert.strictEqual(mois[0], '2026-07'); assert.ok(mois.length >= 6, 'au moins juillet à décembre : ' + mois.length);
   assert.ok(appels.every(a => a[0] === 'resultats_lire_courant' && a[1] === 'produits'));
   assert.deepStrictEqual(new Set(mois).size, mois.length);
-  assert.ok(appelsCarb.length === mois.length && appelsCarb.every(a => a[0] === 'site-fictif'));
-  ok('lecture : un appel du résultat officiel par mois civil (' + mois[0] + ' à ' + mois[mois.length - 1] + '), un appel du module carburant par mois');
+  const jourAttendu = jourStation(MAINT), premier = jourAttendu.slice(8) === '01';
+  assert.ok(appelsCarb.length === mois.length - (premier ? 1 : 0) && appelsCarb.every(a => a[0] === 'site-fictif'), 'appels carburant : ' + appelsCarb.length + ' pour ' + mois.length + ' mois le ' + jourAttendu);
+  assert.ok(appelsCarb.every(a => a[1].slice(0, 7) !== jourAttendu.slice(0, 7) || !premier), 'le 1er du mois, le mois courant n\'est pas lu');
+  ok('lecture : un appel du résultat officiel par mois civil (' + mois[0] + ' à ' + mois[mois.length - 1] + '), un appel du module carburant par mois (sauf le 1er : le mois courant n\'a aucun jour clos)');
 
   assert.strictEqual(appelsFdj.length, 1); assert.strictEqual(appelsFdj[0].vue, 'view_fdj_monthly_summary'); assert.deepStrictEqual(appelsFdj[0].filtres, [['site', 'site-fictif']]);
   ok('FDJ : une lecture de view_fdj_monthly_summary, filtrée par site');
 
   // 2. Le jour en cours est exclu des litrages : la borne du mois courant est la veille.
   const dernier = appelsCarb.map(a => a[2]).sort().pop();
-  const jour = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Martinique' });
+  const jour = jourStation(MAINT);
+  assert.strictEqual(dernier, veilleDe(jour), 'le dernier jour lu est la veille du jour de la station');
   assert.ok(dernier < jour, 'le dernier jour lu (' + dernier + ') doit précéder aujourd\'hui (' + jour + ')');
   ok('jour en cours exclu des litrages (dernier jour lu ' + dernier + ', jour de la station ' + jour + ')');
 
@@ -133,5 +141,27 @@ const L = (indicateur, dimension, valeur, etat, unite) => ({ indicateur, dimensi
   assert.ok(/Rapport complet indisponible : synthèse seule prête/.test(lancer));
   assert.ok(!/from\(\s*['"]products['"]/.test(extraire('construireRapportDirectionPdf', true)));
   ok('bouton « Générer mon rapport » : rapport complet, repli annoncé sur la synthèse seule');
+}
+const SRC_MENSUEL = lire('nexus-rapport-mensuel.js');
+// Quatre dates figées : un 1er de mois, le 1er janvier (passage d'année : décembre lu jusqu'au 31/12, janvier non lu), un 2 (le mois courant est lu jusqu'au 1er),
+// un milieu de mois ; et un instant qui est déjà le 1er janvier en UTC mais encore le 31 décembre à la station (fuseau America/Martinique) : le mois courant est lu.
+const DATES = ['2026-12-01T14:00:00Z', '2027-01-01T14:00:00Z', '2026-12-02T14:00:00Z', '2026-12-15T14:00:00Z', '2027-01-01T02:00:00Z'];
+// Mutants du module : chacun doit faire rougir l'épreuve corrigée sur au moins une des dates figées.
+const MUTANTS = [
+  ['le 1er du mois, le mois courant est lu quand même', 'if (finEff < debut) return', 'if (false) return'],
+  ['le mois courant n\'est jamais lu', 'if (finEff < debut) return', 'if (true) return'],
+  ['le mois courant n\'est pas lu dès que la veille est son 1er', 'if (finEff < debut) return', 'if (finEff <= debut) return'],
+  ['le jour en cours est lu', 'const finEff = veille && veille < fin ? veille : fin;', 'const finEff = fin;'],
+];
+(async () => {
+  for (let i = 0; i < DATES.length; i++) { muet = i > 0; if (i > 0) console.log('  -- horloge figée ' + DATES[i] + ' (jour de la station ' + jourStation(DATES[i]) + ')'); await executer(DATES[i], SRC_MENSUEL); }
+  muet = true; const survivants = [];
+  for (const [nom, de, vers] of MUTANTS) {
+    assert.strictEqual(SRC_MENSUEL.split(de).length, 2, 'ancre du mutant absente ou non unique : ' + nom);
+    let tue = false; for (const d of DATES) { try { await executer(d, SRC_MENSUEL.replace(de, () => vers)); } catch (e) { tue = true; break; } }
+    if (!tue) survivants.push(nom);
+  }
+  assert.deepStrictEqual(survivants, [], 'mutants survivants : ' + survivants.join(' ; '));
+  muet = false; console.log('  ok   ' + DATES.length + ' horloges figées, ' + MUTANTS.length + ' mutants du module tués');
   console.log('\n' + n + ' vérifications passées');
 })().catch(e => { console.error('KO', e.stack || e.message); process.exit(1); });
