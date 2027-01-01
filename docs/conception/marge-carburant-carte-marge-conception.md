@@ -1,6 +1,6 @@
 # Carte Marge carburant : le coût des ventes calculé depuis le stock du 1er (fiche de conception, sans code)
 
-Référentiel appliqué : NEXUS-REFERENTIEL-CONCEPTION v1.3 (sections 3, 5, 6, 7, 8, 11, 12.1, 12.3, 12.4, 12.7, 12.10). **Le skill `nexus-design-experience` est indisponible pour les agents** : le référentiel a été lu en entier et appliqué à la lettre ; les règles utilisées sont citées au fil du texte.
+Référentiel appliqué : NEXUS-REFERENTIEL-CONCEPTION v1.3 (sections 3, 5, 6, 7, 8, 11, 12.1, 12.3, 12.4, 12.7, 12.10). **Skill `nexus-design-experience` : SKILL.md v1.3, blob `2ea7c011`, lu en fichier** (`.claude/skills/nexus-design-experience/SKILL.md`, imposé par `CLAUDE.md`) ; le référentiel NEXUS-REFERENTIEL-CONCEPTION v1.3 a été lu en entier et appliqué à la lettre. Les règles du SKILL.md ont été rapprochées de cette fiche point par point (section 8, « Rapprochement avec le SKILL.md ») ; les écarts sont listés comme exceptions demandées avec leur raison.
 
 Auteur : CC. Date : 01/01/2027. Consigne : Guardian, commentaire 8286592542 (incrément 2, GO CODE du gérant du 01/01 à 13 h 20) : « La carte Marge change de contenu : publie d'abord la fiche de conception (section 7 du référentiel) ici sur #409. Attends ma revue avant de coder l'interface. » Le calcul lui-même est décrit par `marge-cout-stock-debut-mois-fiche.md` (section 3 et 7.2) et `marge-cout-stock-debut-mois-instantane.md` ; **cette fiche n'en change aucune règle**, elle dit comment l'écran les montre.
 
@@ -14,7 +14,7 @@ Légende : **VÉRIFIÉ** = lu dans le dépôt au `9691001c` de `production`. **D
 2. **Changement minimal : aucune carte nouvelle, aucun composant nouveau.** Le premier niveau garde ses quatre données et ses deux cartes. Il gagne **une seule note** (coût provisoire du GO et du SP95, jaugeage à vérifier) et une **mention « marge partielle »** quand des ventes manquent.
 3. **Tout le reste descend dans « Détail des marges »** (un seul chevron, déjà présent) : causes de l'estimation, écart de jauge, phrase de borne, autre scénario, solde à expliquer, effet des changements de tarif par mois et cumulé avec la source du tarif, méthode, dates couvertes.
 4. **Résultat utile d'abord** : le chiffre de marge, son ct/L, les litres, l'écart à 14 ct/L, puis la seule chose qui change la décision (provisoire, partiel, à vérifier). Méthode et justifications restent en lecture secondaire.
-5. **Exceptions demandées : 3** (montants entiers au premier niveau comme aujourd'hui ; liste des mois de l'effet tarif sur 12 mois ; jetons propres à la page Pilotage au lieu de `--t-*`), section 8.
+5. **Exceptions demandées : 5** (montants entiers et `montantHtml` non chargé par la page ; liste des mois sans recherche ni tri ; jetons propres à Pilotage au lieu de `--t-*` ; pastilles d'état locales `.marge-mention` au lieu de `nexus-badge-etat.js` ; vocabulaire « estimée / confirmée » au lieu des quatre états de 12.3), section 8.
 6. **Questions ouvertes pour le gérant : 9** (section 12). Les trois qui changent le plus l'écran : où montrer « provisoire », où montrer l'effet des changements de tarif, que devient la ligne du Brief.
 
 ## 1. Fiche de conception (gabarit de la section 7 du référentiel)
@@ -35,7 +35,7 @@ Référentiel appliqué : NEXUS-REFERENTIEL-CONCEPTION v1.3
    tarif par mois et cumulé, source du tarif, dates couvertes, causes de l'estimation.
 8. Premier écran à 375 × 812 et 1280 × 800 : section 5.
 9. États : chargement, aucune donnée, erreur, non calculable, partiel, estimé, refusé par le rôle : section 6.
-10. Exceptions à la charte : trois, section 8.
+10. Exceptions à la charte : cinq, section 8.
 11. Maquette : schémas de la section 5 (pas de HTML : le changement ajoute du texte à une carte existante, il ne crée aucune structure).
 ```
 
@@ -235,9 +235,30 @@ Tout le contenu ajouté est du **texte dans des lignes existantes**. Aucune cart
 
 ### Exceptions à la charte, avec leur raison
 
-1. **Montants en euros entiers au premier niveau** (12.1 demande les centimes pour les marges). Raison : la carte est ainsi depuis #789 (arrondi UNE fois, `arrondirEuros`), et les phrases de borne validées sont en euros entiers (« 30 € »). Au **détail**, les montants de coût et d'effet de tarif gardent leurs **centimes** (« 19 430,00 € »). La page ne charge pas `nexus-montant.js` : `montantHtml` n'est **pas** utilisé, aucun composant concurrent n'est créé. **Question 6.**
-2. **Liste des mois de l'effet des changements de tarif : jusqu'à 12 lignes** sans recherche ni tri (règle 6.7 : plus de 10 lignes demandent recherche, tri, filtres). Raison : liste chronologique fixe de 12 mois au plus, pour laquelle une recherche n'aide pas ; le **cumul** est écrit avant la liste, le lecteur n'a pas besoin de la parcourir. Alternative si Guardian refuse : n'afficher que le cumul et les trois derniers mois, le reste derrière « Afficher les autres mois ».
+1. **Montants en euros entiers au premier niveau** (12.1 demande les centimes pour les marges). Raison : la carte est ainsi depuis #789 (arrondi UNE fois, `arrondirEuros`), et les phrases de borne validées sont en euros entiers (« 30 € »). Au **détail**, les montants de coût et d'effet de tarif gardent leurs **centimes** (« 19 430,00 € »). **La page ne charge pas `nexus-montant.js` (VÉRIFIÉ)** : le SKILL.md impose `montantHtml` pour les montants, il **n'est donc pas utilisé** ici ; le rendu reste celui de `eurosTexte` et `eurosSignes` de la carte, aucun composant concurrent n'est créé. Passer la carte à `montantHtml` est un lot distinct. **Question 6.** Règle « absent ≠ 0,00 € » : un montant absent n'affiche aucun chiffre (motif écrit) ; les seuls « 0 € » de la carte sont de vraies ventes nulles (`V = 0`, déjà écrites « 0 L » et « sans vente »), comme aujourd'hui.
+2. **Liste des mois de l'effet des changements de tarif** : la règle « liste de plus de 10 lignes : recherche, tri, filtres, 10 premières visibles » du SKILL.md est **appliquée pour les 10 premières visibles** : au plus 10 mois sont affichés, **« Afficher les autres mois »** (bouton de 44 px, destination réelle) montre les 2 restants d'une période de 12 mois. **Exception demandée : ni recherche, ni tri, ni filtres.** Raison écrite : liste chronologique de 12 mois au plus, ordre fixe, une recherche n'aide pas à lire douze lignes ; le **cumul** est écrit avant la liste, le lecteur n'a pas besoin de la parcourir.
 3. **Jetons propres à la page Pilotage** (`--panel`, `--text`, `--text-mid`, `--amber`, `--green`, `--red-texte`, `--cyan`, `--hairline`) au lieu de `--t-*` : la page définit déjà des alias (`--t-panel`, `--t-raised`, `--t-line`, l.574) et le référentiel interdit seulement les couleurs **en dur**. Aucune couleur nouvelle.
+
+4. **Pastilles d'état locales** : « estimée » et « confirmée » restent la pastille `.marge-mention` de la page (existante, un seul niveau, au détail). Le SKILL.md demande `nexus-badge-etat.js` pour les états métier. Raison : ce module ne porte que l'axe « qualification » (12.12, point ouvert 1), la page le charge déjà mais la pastille existante est celle de la décision du 30/12 ; aucune pastille nouvelle n'est ajoutée, **rien ne se crée à côté**. Le sens est écrit, jamais la couleur seule.
+5. **Vocabulaire des états** : la page dit « estimée », « confirmée », « Marge indisponible », « non calculable ». Le SKILL.md et 12.3 demandent Mesuré, Estimé, Simulé, Non disponible. Raison : décision du gérant du 30/12 à 19 h 58 (mots du Détail inchangés), et alignement renvoyé à un autre arbitrage (fiche de calcul 7.3). Chaque « non calculable » porte bien **un motif et une explication écrite, dits une fois** (12.3). **Question 4.**
+
+### Rapprochement avec le SKILL.md v1.3 (blob `2ea7c011`)
+
+| Règle du SKILL.md | Cette fiche |
+| --- | --- |
+| Un seul niveau de chevron | Respecté : « Détail des marges » seul ; le détail est une liste plate, aucun chevron imbriqué |
+| Liste > 10 lignes : recherche, tri, filtres, 10 premières visibles | 10 premières visibles appliquées ; recherche, tri, filtres : exception 2 |
+| Aucune couleur en dur, jetons, Jour et Nuit | Respecté (aucune couleur ajoutée) ; jetons de la page : exception 3 |
+| États métier par `nexus-badge-etat.js`, sens écrit, aucun emoji d'état | Sens écrit, aucun emoji ajouté ; pastille locale : exception 4 |
+| Chiffres et montants par `montantHtml` | Non chargé par la page : exception 1 |
+| Quatre états de donnée (12.3) | Exception 5 ; motif et explication écrite par « non calculable », une fois |
+| Absent ≠ 0,00 € | Respecté (section 6 : jamais un zéro) |
+| Une carte = une question, pas de total de grandeurs différentes | Respecté : l'effet de tarif et l'effet de l'écart ne s'additionnent jamais (fiche de calcul 3.12) |
+| Un seul calcul, une seule voix (12.4) | La page affiche, le moteur calcule ; le pied de Pilotage, seconde voix, est traité en 9.1 |
+| Aucun bouton sans destination réelle ; donnée supprimée : elle descend au niveau 3 | Respecté : aucun bouton nouveau hors « Afficher les autres mois » (destination réelle) |
+| Lot de présentation : aucun calcul, droit ou isolation multisite modifié | Respecté : cette fiche ne change aucune règle de calcul (branchement par un autre lot, sans changement visuel), aucun droit, aucun filtre de site |
+| Mouvement (section 11 et 12.5) | Aucun ajout ; la page n'est pas Reveal, hors de ce lot |
+| Bulles d'aide (12.7) | Aucune nouvelle ; `nexus-definitions.js` sans entrée : question 9 |
 
 ## 9. Brief, Rapport et pied de Pilotage
 
