@@ -213,6 +213,21 @@ ep('14 : GNR (question 19) : le calcul part du niveau mesuré du 1er, le stock a
   assert.ok(!/stock attendu/.test(T.ligneTableau(ligne(calc, '2026-12', 'go')).ecart));
 });
 
+ep('15 : jaugeage_avant_l : validé (nombre ou null), transmis au contrôle du GNR, affiché dans la ligne ; le coût ne change pas', (T) => {
+  const o = exemple(), ref = T.calculer(o);
+  o.receptions.find((r) => r.id === 'lr-gnr-1').jaugeage_avant_l = 2300;
+  const calc = T.calculer(o);
+  const a = ligne(calc, '2026-12', 'gnr').resultat.synthese, b = ligne(ref, '2026-12', 'gnr').resultat.synthese;
+  assert.strictEqual(a.coutCalcule, b.coutCalcule, 'le jaugeage avant livraison ne change pas le coût');
+  assert.strictEqual(a.controleJaugeAvantLivraison.length, 1); assert.strictEqual(a.controleJaugeAvantLivraison[0].jaugeAvantL, 2300);
+  assert.ok(/contrôle avant la livraison du 10\/12 : jaugé .?2.300 L, chaîne .?2.500 L, écart .?.?200 L/.test(T.ligneTableau(ligne(calc, '2026-12', 'gnr')).ecart), T.ligneTableau(ligne(calc, '2026-12', 'gnr')).ecart);
+  assert.ok(!/contrôle avant la livraison/.test(T.ligneTableau(ligne(ref, '2026-12', 'gnr')).ecart));
+  const mauvais = exemple(); mauvais.receptions.find((r) => r.id === 'lr-gnr-1').jaugeage_avant_l = 'beaucoup';
+  assert.ok(T.lireInstantane(JSON.stringify(mauvais)).erreurs.some((e) => /jaugeage_avant_l/.test(e)), 'un jaugeage non numérique est refusé');
+  const nul = exemple(); nul.receptions.find((r) => r.id === 'lr-gnr-1').jaugeage_avant_l = null;
+  assert.strictEqual(T.lireInstantane(JSON.stringify(nul)).ok, true);
+});
+
 const MUTANTS = [
   ['connexion ajoutée', 'const path = require(\'path\');', 'const path = require(\'path\'); const http = require(\'http\');', [1]],
   ['format non vérifié', 'if (o.format !== FORMAT)', 'if (false)', [2]],
@@ -223,6 +238,8 @@ const MUTANTS = [
   ['chaîne rompue ignorée', '} else etat[c] = { couchesFin: null, couchesFinEnregistrees: null, chaineEnregistreeComplete: false, historique: etat[c].historique, interruptionMois: etat[c].interruptionMois || mois };', '}', [12]],
   ['GNR : stock attendu non affiché', "l.carburant === 'gnr' && typeof ee.niveauAttenduL === 'number'", 'false', [14]],
   ['stock attendu affiché aussi pour le GO', "l.carburant === 'gnr' && typeof ee.niveauAttenduL === 'number'", "typeof ee.niveauAttenduL === 'number'", [14]],
+  ['jaugeage avant livraison non validé', "if (r.jaugeage_avant_l != null && !nombreValide(r.jaugeage_avant_l))", 'if (false)', [15]],
+  ['jaugeage avant livraison non transmis', 'jaugeAvantL: r.jaugeage_avant_l == null ? null : r.jaugeage_avant_l', 'jaugeAvantL: null', [15]],
   ['chaîne interrompue : tarif du mois courant au lieu du mois précédent', 'tarifDuMois(o, c, moisPrecedent(mois))', 'tarifDuMois(o, c, mois)', [12]],
   ['chaîne interrompue : mois de rupture oublié (le mois repris se donne pour la rupture)', 'mois: etat.interruptionMois || mois,', 'mois: mois,', [12]],
   ['heure de la mesure ignorée', 'mesureLe: rel.mesure_le || rel.created_at || null', 'mesureLe: null', [6]],

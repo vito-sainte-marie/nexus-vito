@@ -14,7 +14,7 @@
 // Un instantané mal formé est REFUSÉ avec un message clair (code de sortie 2) : rien n'est calculé à moitié.
 //
 // CE QUE L'OUTIL NE FAIT PAS : il n'écrit rien en base, ne branche aucun écran, ne lit pas les déclarations d'origine d'un écart (E = 0 : lot suivant),
-// et ne lit pas la mesure à la livraison (jaugeage_avant_l) : elle n'est pas dans l'instantané.
+// La mesure à la livraison (jaugeage_avant_l, facultative) ne sert qu'au CONTRÔLE de la chaîne du GNR : jamais au calcul du coût.
 const fs = require('fs');
 const path = require('path');
 const C = require('../nexus-carburant-cout-couches.js');
@@ -79,6 +79,7 @@ function validerInstantane(o) {
     if (r.heure_debut != null && !RE_HEURE.test(String(r.heure_debut))) pose(ch + '.heure_debut', 'HH:MM en heure locale, ou null');
     if (CARBURANTS.indexOf(r.carburant) < 0) pose(ch + '.carburant', 'go, sp95 ou gnr');
     if (!nombreValide(r.quantite_mesuree_l)) pose(ch + '.quantite_mesuree_l', 'nombre de litres');
+    if (r.jaugeage_avant_l != null && !nombreValide(r.jaugeage_avant_l)) pose(ch + '.jaugeage_avant_l', 'nombre de litres mesuré juste avant la livraison, ou null');
     if (r.cout_achat_par_litre != null && !nombreValide(r.cout_achat_par_litre)) pose(ch + '.cout_achat_par_litre', 'nombre en euros par litre, ou null (livraison sans coût)');
   });
   liste('tarifs', (r, ch) => {
@@ -166,7 +167,7 @@ function entreesDuMois(o, c, mois, etat) {
     grainePointZero: graine,
     // chaîne des coûts interrompue (décision du gérant du 01/01) : pas de couches venues du mois précédent et pas de point zéro ce mois-là
     chaineInterrompue: !graine && !(etat.couchesFin && etat.couchesFin.length) ? { mois: etat.interruptionMois || mois, prixMoisPrecedent: (tarifDuMois(o, c, moisPrecedent(mois)) || {}).prix } : null,
-    livraisons: receptions.map((r) => ({ date: r.date_visite, litres: r.quantite_mesuree_l, cout: r.cout_achat_par_litre == null ? null : r.cout_achat_par_litre, cas: r.cas || null, ligneId: r.id, position: positionLivraison(o, graine, r) })),
+    livraisons: receptions.map((r) => ({ date: r.date_visite, litres: r.quantite_mesuree_l, cout: r.cout_achat_par_litre == null ? null : r.cout_achat_par_litre, cas: r.cas || null, ligneId: r.id, position: positionLivraison(o, graine, r), jaugeAvantL: r.jaugeage_avant_l == null ? null : r.jaugeage_avant_l })),
     ventes: classement.ventes, tracesLignes, joursAttendus, tarifDuMois: tarifDuMois(o, c, mois),
   };
 }
@@ -208,6 +209,8 @@ function ligneTableau(l) {
     else ecart = fL(ee.ecartL) + ' (' + (ee.ecartPct === null ? 'n. d.' : String(ee.ecartPct).replace('.', ',') + ' %') + ')' + (ee.jaugeageAVerifier ? ' ; ' + C.LIBELLE_JAUGEAGE : '') + (ee.phrase ? ' ; ' + ee.phrase.texte : '')
       + (l.carburant === 'gnr' && typeof ee.niveauAttenduL === 'number' ? ' ; stock attendu ' + fL(ee.niveauAttenduL) + ' pour un niveau mesuré de ' + fL(ee.niveauMesureL) : '');   // GNR (décision du gérant du 01/01, question 19) : le stock attendu s\'affiche à côté du calcul sur le niveau mesuré
   } else if (ee && ee.motif) ecart = 'écart non déterminé (' + ee.motif + ')';
+  // contrôle du GNR : jaugeage juste avant chaque livraison comparé au stock de la chaîne (jamais dans le coût)
+  (s.controleJaugeAvantLivraison || []).forEach((k) => { ecart += ' ; contrôle avant la livraison du ' + fD(k.date) + ' : jaugé ' + fL(k.jaugeAvantL) + ', chaîne ' + fL(k.stockChaineL) + ', écart ' + fL(k.ecartL) + (k.approximatif ? ' (ventes le jour de la livraison : approximatif)' : ''); });
   return {
     mois: l.mois, carburant: NOMS[l.carburant], etat: ETATS[s.etat], motifs: motifs.join(' ; ') || '-', couvert,
     sourceTarif: et && et.disponible ? et.sourceTarif.libelle : '-', effetTarif: et && et.disponible ? fE(et.margeEur) + ' de marge (' + fE(et.coutEur) + ' sur le coût)' : 'non disponible',
