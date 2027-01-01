@@ -91,7 +91,7 @@ ep('5 : GO : une cuve seule n\'est jamais une somme partielle ; relevé absent :
   const calc = T.calculer(o);
   assert.strictEqual(ligne(calc, '2026-12', 'go').resultat.motif, 'stock_du_1er_absent');
   assert.strictEqual(ligne(calc, '2026-12', 'gnr').resultat.statut, 'ok', 'le GNR reste calculable');
-  assert.strictEqual(ligne(calc, '2027-01', 'go').resultat.motif, 'stock_initial_absent', 'pas de couches inventées après un mois non calculable');
+  assert.strictEqual(ligne(calc, '2027-01', 'go').resultat.motif, 'stock_du_1er_absent', 'chaîne interrompue sans relevé du 1er : le mois suivant reste non calculable, jamais un niveau nul');
   assert.strictEqual(ligne(calc, '2026-11', 'go').resultat.statut, 'ok');
   // le niveau dérivé d'un jour non travaillé tient lieu de relevé
   const p = exemple(); p.releves = []; p.niveaux_derives = [{ date: '2026-12-01', go: 8000, sp95: null, gnr: 2600 }];
@@ -173,6 +173,23 @@ ep('11 : point zéro daté du 1er et mesuré le matin : la livraison de l\'aprè
 });
 
 function jouer(T, texte) { const echecs = []; for (const [nom, f] of EPREUVES) { try { f(T, texte); } catch (e) { echecs.push([nom, e]); } } return echecs; }
+ep('12 : chaîne interrompue puis reprise : le mois repart du relevé mesuré du 1er au tarif du mois précédent, marge estimée, motif « Chaîne des coûts interrompue au 12/2026 »', (T) => {
+  const o = exemple(); o.releves[0].stock_reel_go_cuve2 = null; o.mois.push('2027-01');
+  o.releves.push({ date: '2027-01-01', mesure_le: '2027-01-01T17:30:00Z', created_at: '2027-01-01T17:31:00Z', stock_reel_go_cuve1: 4000, stock_reel_go_cuve2: 2000, stock_reel_sp95: null, stock_reel_gnr: 2000 });
+  o.tarifs.find((t) => t.id === 't-go-12').date_fin = '2026-12-31';
+  o.tarifs.push({ id: 't-go-01', carburant: 'go', date_effet: '2027-01-01', date_fin: null, prix_achat_par_litre: 1.5, source_type: 'facture_fournisseur', created_at: '2027-01-01T08:00:00Z' });
+  o.ventes.push({ date: '2027-01-10', quart: '1', litrage_gazole: 1000, litrage_sp95: null, litrage_gnr: 0 });
+  const calc = T.calculer(o);
+  assert.strictEqual(ligne(calc, '2026-12', 'go').resultat.statut, 'non_calculable');
+  const r = ligne(calc, '2027-01', 'go').resultat;
+  assert.strictEqual(r.statut, 'ok'); assert.strictEqual(r.synthese.etat, 'estime');
+  assert.ok(r.synthese.libellesCauses.indexOf('Chaîne des coûts interrompue au 12/2026') >= 0, r.synthese.libellesCauses.join(' | '));
+  assert.strictEqual(r.synthese.coutCalcule, 1200, '1 000 L vendus sur le niveau mesuré du 1er (6 000 L) valorisé au tarif de décembre (1,20000), pas à celui de janvier (1,50000)');
+  // le GNR, jamais interrompu, reste sur sa chaîne normale
+  assert.notStrictEqual(ligne(calc, '2027-01', 'gnr').resultat.synthese.etat, 'non_calculable');
+  assert.ok(!(ligne(calc, '2027-01', 'gnr').resultat.synthese.libellesCauses || []).some((l) => /interrompue/.test(l)));
+});
+
 const MUTANTS = [
   ['connexion ajoutée', 'const path = require(\'path\');', 'const path = require(\'path\'); const http = require(\'http\');', [1]],
   ['format non vérifié', 'if (o.format !== FORMAT)', 'if (false)', [2]],
@@ -180,7 +197,9 @@ const MUTANTS = [
   ['GO : somme d\'une cuve seule', 'r.stock_reel_go_cuve1 != null && r.stock_reel_go_cuve2 != null ? C.fr(r.stock_reel_go_cuve1).plus(C.fr(r.stock_reel_go_cuve2))', 'r.stock_reel_go_cuve1 != null ? C.fr(r.stock_reel_go_cuve1).plus(C.fr(r.stock_reel_go_cuve2 || 0))', [5]],
   ['visites annulées comptées', 'STATUTS_VISITE_EXCLUS.indexOf(r.statut) < 0', 'true', [7]],
   ['tarif du mois : le plus ancien', '(a.date_effet < b.date_effet ? 1 : a.date_effet > b.date_effet ? -1', '(a.date_effet > b.date_effet ? 1 : a.date_effet < b.date_effet ? -1', [7]],
-  ['chaîne rompue ignorée', '} else etat[c] = { couchesFin: null, couchesFinEnregistrees: null, chaineEnregistreeComplete: false, historique: etat[c].historique };', '}', [5]],
+  ['chaîne rompue ignorée', '} else etat[c] = { couchesFin: null, couchesFinEnregistrees: null, chaineEnregistreeComplete: false, historique: etat[c].historique, interruptionMois: etat[c].interruptionMois || mois };', '}', [12]],
+  ['chaîne interrompue : tarif du mois courant au lieu du mois précédent', 'tarifDuMois(o, c, moisPrecedent(mois))', 'tarifDuMois(o, c, mois)', [12]],
+  ['chaîne interrompue : mois de rupture oublié (le mois repris se donne pour la rupture)', 'mois: etat.interruptionMois || mois,', 'mois: mois,', [12]],
   ['heure de la mesure ignorée', 'mesureLe: rel.mesure_le || rel.created_at || null', 'mesureLe: null', [6]],
   ['cumul non cumulé', 'cumuls[c].coutEur = cumuls[c].coutEur.plus(et.exact.coutEur);', 'cumuls[c].coutEur = et.exact.coutEur;', [3, 9]],
   ['mois avant le point zéro calculés', 'if (pzMois && mois < pzMois)', 'if (false)', [7]],

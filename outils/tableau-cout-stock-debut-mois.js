@@ -132,6 +132,7 @@ function positionLivraison(o, graine, r) {
   const m = C.heureLocale(o.pointZero.mesure_le, o.fuseau).minutes, h = C.minutesDe(r.heure_debut);
   return h >= m ? 'apres' : 'avant';
 }
+const moisPrecedent = (m) => { const [a, b] = m.split('-').map(Number); return b === 1 ? (a - 1) + '-12' : a + '-' + String(b - 1).padStart(2, '0'); };
 function entreesDuMois(o, c, mois, etat) {
   const fuseau = o.fuseau, premier = mois + '-01';
   const pz = o.pointZero && o.pointZero.lignes && o.pointZero.lignes[c] ? { date: o.pointZero.date, litres: o.pointZero.lignes[c].litres, cout: o.pointZero.lignes[c].cout } : null;
@@ -163,6 +164,8 @@ function entreesDuMois(o, c, mois, etat) {
     chaineEnregistreeComplete: etat.chaineEnregistreeComplete, historiqueSoldes: etat.historique || [],
     releveDu1er: releve ? { litres: releve.litres, date: releve.date, dateMesure: releve.dateMesure } : null,
     grainePointZero: graine,
+    // chaîne des coûts interrompue (décision du gérant du 01/01) : pas de couches venues du mois précédent et pas de point zéro ce mois-là
+    chaineInterrompue: !graine && !(etat.couchesFin && etat.couchesFin.length) ? { mois: etat.interruptionMois || mois, prixMoisPrecedent: (tarifDuMois(o, c, moisPrecedent(mois)) || {}).prix } : null,
     livraisons: receptions.map((r) => ({ date: r.date_visite, litres: r.quantite_mesuree_l, cout: r.cout_achat_par_litre == null ? null : r.cout_achat_par_litre, cas: r.cas || null, ligneId: r.id, position: positionLivraison(o, graine, r) })),
     ventes: classement.ventes, tracesLignes, joursAttendus, tarifDuMois: tarifDuMois(o, c, mois),
   };
@@ -182,7 +185,7 @@ function calculer(o) {
         etat[c] = { couchesFin: resultat.couchesFin, couchesFinEnregistrees: resultat.couchesFinEnregistrees, chaineEnregistreeComplete: resultat.chaineEnregistreeComplete, historique: resultat.synthese.soldeAExpliquer.historique };
         const et = resultat.synthese.effetTarif;
         if (et.disponible) { cumuls[c].coutEur = cumuls[c].coutEur.plus(et.exact.coutEur); cumuls[c].moisCalcules++; } else cumuls[c].moisSansEffetTarif.push(mois);
-      } else etat[c] = { couchesFin: null, couchesFinEnregistrees: null, chaineEnregistreeComplete: false, historique: etat[c].historique };   // une chaîne rompue : le mois suivant n'invente pas ses couches
+      } else etat[c] = { couchesFin: null, couchesFinEnregistrees: null, chaineEnregistreeComplete: false, historique: etat[c].historique, interruptionMois: etat[c].interruptionMois || mois };   // une chaîne rompue : le mois suivant n'invente pas ses couches
     });
   });
   return { site: o.site, lignes, ignores, cumuls };

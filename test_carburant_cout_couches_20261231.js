@@ -480,6 +480,41 @@ ep('32 : point zéro : quart en cours lors de la mesure = intervalle ; sans heur
   assert.strictEqual(s.synthese.quartDuPointZero, null); assert.deepStrictEqual(s.couchesFin.map((c) => M.fr(c.litres).nombre()), [9700], 'la livraison n\'est pas comptée : 10 000 - 300');
 });
 
+ep('33 : chaîne interrompue puis reprise : le mois repart du relevé mesuré du 1er, valorisé au tarif du mois précédent, marge estimée avec le motif exact ; les mois suivants se calculent depuis là', (M) => {
+  const o = { carburant: 'go', mois: '2026-12', methode: M.METHODES_COUT_CARBURANT.go, chaineInterrompue: { mois: '2026-11', prixMoisPrecedent: 1.0 },
+    releveDu1er: { litres: 6000, date: '2026-12-01', dateMesure: '2026-12-01' }, livraisons: [{ date: '2026-12-03', litres: 5000, cout: 1.2, ligneId: 'r1' }],
+    ventes: [{ id: 'a', date: '2026-12-01', quart: '1', litres: 200, position: 'avant' }, { id: 'v', date: '2026-12-10', quart: '1', litres: 2000, position: 'apres' }], tarifDuMois: { prix: 1.2, sourceType: 'facture_fournisseur' } };
+  const r = M.coutDesVentesDuMois(o), sy = r.synthese;
+  assert.strictEqual(r.statut, 'ok'); assert.strictEqual(sy.etat, 'estime');
+  assert.strictEqual(sy.coutCalcule, 2200 * 1.0, 'les 2 200 L vendus (dont 200 L du quart clos) sortent du stock d\'ouverture, valorisé à 1,00000 (tarif du mois précédent), pas à 1,20000');
+  assert.ok(sy.causesEstime.indexOf('chaine_interrompue') >= 0); assert.ok(sy.libellesCauses.indexOf('Chaîne des coûts interrompue au 11/2026') >= 0, sy.libellesCauses.join(' | '));
+  assert.strictEqual(M.libelleChaineInterrompue('2026-11'), 'Chaîne des coûts interrompue au 11/2026');
+  assert.strictEqual(sy.effetEcart.ecartL, 0, 'le niveau mesuré est le point de départ à son heure : écart nul');
+  assert.strictEqual(sy.soldeAExpliquer.litres, 0); assert.strictEqual(sy.soldeAExpliquer.motif, 'chaine_interrompue');
+  assert.deepStrictEqual(r.couchesFin.map((c) => [M.fr(c.litres).nombre(), M.fr(c.cout).nombre()]), [[4000, 1], [5000, 1.2]]);
+  // le mois suivant se calcule normalement depuis les couches de fin ; il reste estimé tant qu'il vend une couche héritée de la reprise
+  const j = M.coutDesVentesDuMois({ carburant: 'go', mois: '2027-01', methode: M.METHODES_COUT_CARBURANT.go, couchesAttendues: r.couchesFin, couchesEnregistrees: r.couchesFinEnregistrees, historiqueSoldes: sy.soldeAExpliquer.historique,
+    releveDu1er: { litres: 9000, date: '2027-01-01', dateMesure: '2027-01-01' }, livraisons: [], ventes: [{ id: 'j', date: '2027-01-10', quart: '1', litres: 1000, position: 'apres' }], tarifDuMois: { prix: 1.3, sourceType: 'facture_fournisseur' } });
+  assert.strictEqual(j.statut, 'ok'); assert.strictEqual(j.synthese.coutCalcule, 1000); assert.strictEqual(j.synthese.etat, 'estime');
+  assert.ok(j.synthese.libellesCauses.indexOf('Chaîne des coûts interrompue au 11/2026') >= 0, 'le motif se transmet avec la couche');
+  // GNR : la couche unique hérite de la reprise
+  const g = M.coutDesVentesDuMois({ carburant: 'gnr', mois: '2026-12', methode: M.METHODES_COUT_CARBURANT.gnr, chaineInterrompue: { mois: '2026-11', prixMoisPrecedent: 0.95 }, releveDu1er: { litres: 2600, date: '2026-12-01', dateMesure: '2026-12-01' },
+    livraisons: [], ventes: [{ id: 'g', date: '2026-12-05', quart: '1', litres: 100, position: 'apres' }], tarifDuMois: { prix: 1.15, sourceType: 'saisie_manager' } });
+  assert.strictEqual(g.synthese.coutCalcule, 95); assert.strictEqual(g.synthese.etat, 'estime'); assert.ok(/11\/2026/.test(g.synthese.libellesCauses.join(' ')));
+  assert.ok(g.couchesFin[0].cas && g.couchesFin[0].cas.indexOf('chaine_interrompue') === 0);
+});
+ep('34 : chaîne interrompue sans relevé du 1er : le mois reste non calculable, jamais un niveau nul ; sans tarif du mois précédent : refus ; sans chaîne interrompue déclarée : comportement inchangé', (M) => {
+  const base = { carburant: 'go', mois: '2026-12', methode: M.METHODES_COUT_CARBURANT.go, chaineInterrompue: { mois: '2026-11', prixMoisPrecedent: 1.0 }, livraisons: [], ventes: [{ id: 'v', date: '2026-12-10', quart: '1', litres: 100, position: 'apres' }] };
+  const a = M.coutDesVentesDuMois(Object.assign({}, base, { releveDu1er: null }));
+  assert.strictEqual(a.statut, 'non_calculable'); assert.strictEqual(a.motif, 'stock_du_1er_absent'); assert.strictEqual(a.synthese.coutCalcule, null);
+  const b = M.coutDesVentesDuMois(Object.assign({}, base, { releveDu1er: { litres: 6000, date: '2026-12-01', dateMesure: '2026-12-01' }, chaineInterrompue: { mois: '2026-11', prixMoisPrecedent: null } }));
+  assert.strictEqual(b.motif, 'tarif_mois_precedent_absent');
+  const c = M.coutDesVentesDuMois(Object.assign({}, base, { chaineInterrompue: null, releveDu1er: { litres: 6000, date: '2026-12-01', dateMesure: '2026-12-01' } }));
+  assert.strictEqual(c.motif, 'stock_initial_absent');
+  const d = M.coutDesVentesDuMois(Object.assign({}, base, { releveDu1er: { litres: 6000, date: '2026-12-01', dateMesure: '2026-12-01' }, tarifDuMois: { prix: 1.1, sourceType: 'facture_fournisseur' } }));
+  assert.strictEqual(d.statut, 'ok'); assert.strictEqual(d.synthese.coutCalcule, 100, 'valorisé au tarif du mois précédent (1,00000), pas au tarif du mois (1,10000)');
+});
+
 // ---------- exécution ----------
 function jouer(M, texte) {
   const echecs = [];
@@ -536,6 +571,15 @@ const MUTANTS = [
   ['quart en cours compté comme vendu avant la mesure sans intervalle', 'if (graine && quartsPZ.length) {', 'if (false) {', [32]],
   ['sans heure : livraison du jour comptée en silence', 'const livraisonDuPointZero = graine ? livraisonsBrutes.some((l) => l.date === graine.date && l.position !== \'apres\' && l.position !== \'avant\') : false;', 'const livraisonDuPointZero = false;', [32]],
   ['sans heure : motif absent', 'if (graine && !graine.avecHeure && (livraisonDuPointZero || quartPointZeroEcarte)) causes.add(\'point_zero_sans_heure\');', '', [32]],
+  ['motif de la chaîne interrompue absent : mois marqué confirmé', 'if (moisInterrompu) causes.add(\'chaine_interrompue\');', '', [33]],
+  ['motif de la chaîne interrompue sans son libellé exact', '(c === \'chaine_interrompue\' ? libelleChaineInterrompue(moisInterrompu) : (LIBELLES_CAUSES[c] || c))', '(LIBELLES_CAUSES[c] || c)', [33]],
+  ['motif non transmis aux mois suivants', 'cas: \'chaine_interrompue:\' + e.chaineInterrompue.mois,', 'cas: null,', [33]],
+  ['tarif du mois précédent remplacé par le tarif du mois', 'cout: fr(e.chaineInterrompue.prixMoisPrecedent)', 'cout: fr(e.tarifDuMois.prix)', [34]],
+  ['relevé du 1er absent non refusé', 'if (!relv) return refus(\'stock_du_1er_absent\', { ctx: { dateRelevee: mois + \'-01\' } });\n    if (estNul', 'if (estNul', [34]],
+  ['tarif du mois précédent absent non refusé', 'if (estNul(e.chaineInterrompue.prixMoisPrecedent)) return refus(\'tarif_mois_precedent_absent\');', '', [34]],
+  ['niveau mesuré sans les ventes du quart clos', 'relv.litres.plus(fermee)', 'relv.litres', [33]],
+  ['reprise sans solde remis au point de départ', 'if (repriseChaine) { solde = {', 'if (false) { solde = {', [33]],
+  ['relevé du 1er absent traité comme zéro', "|| e.releveDu1er.date || null } : null;", "|| e.releveDu1er.date || null } : { litres: fr(0), date: null, dateMesure: null };", [34]],
   ['horloge ajoutée', 'const UNITE = 100000;', 'const UNITE = 100000; const _maintenant = Date.now();', [28]],
 ];
 function epreuveNumero(nom) { return Number(nom.split(' ')[0]); }

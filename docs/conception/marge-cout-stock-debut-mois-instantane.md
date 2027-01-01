@@ -31,6 +31,17 @@ Cette page décrit le fichier JSON que lit `outils/tableau-cout-stock-debut-mois
 
 Toute ligne peut porter un champ `site` (s'il est présent, il doit égaler celui de l'instantané).
 
+## Les heures : deux formats à ne pas confondre
+
+- **`heure_debut`** (réceptions) est une **heure locale du site, au format `HH:MM`** (par exemple `13:30`), celle que la personne a saisie à l'écran. **Ce n'est pas un instant.** La base stocke pourtant un instant (UTC) : l'extraction doit donc le **convertir en heure locale avec le `fuseau` de l'instantané** avant de l'écrire. L'outil **refuse** un instant ISO (par exemple `2026-12-01T17:30:00Z`) à cet endroit, volontairement : le lire tel quel décalerait la livraison de plusieurs heures.
+- **`mesure_le`** (relevés et `pointZero.mesure_le`) est au contraire un **instant ISO en UTC** (se terminant par `Z`). L'outil le convertit lui-même en heure locale avec le `fuseau`.
+
+Exemple fictif (Station A, `fuseau` = `America/Martinique`, soit UTC moins 4 h toute l'année) : la base porte une livraison démarrée à l'instant `2026-12-01T17:30:00Z`. Dans l'instantané, on écrit `"heure_debut": "13:30"` (17:30 moins 4 h), et la date de la visite reste le 1er décembre. Dans un fuseau qui change d'heure, on convertit avec la règle du fuseau à la date de la livraison, jamais avec un décalage fixe. Un relevé mesuré au même instant garde sa forme d'instant : `"mesure_le": "2026-12-01T17:30:00Z"`.
+
+## Chaîne des coûts interrompue
+
+Quand un mois est non calculable (par exemple relevé du 1er absent), la chaîne des coûts est interrompue. Le mois suivant repart du **relevé mesuré de son 1er**, valorisé au **tarif d'achat du mois précédent**, et reste **estimé** avec le motif « Chaîne des coûts interrompue au MM/AAAA » (le mois où la chaîne s'est rompue). Un 1er non travaillé fournit sa valeur dérivée par `niveaux_derives`. Sans relevé ni valeur dérivée, ce mois reste non calculable : l'absence n'est jamais lue comme un niveau nul.
+
 ## Ce que l'instantané ne porte pas (et donc ce que le tableau ne dit pas)
 
 - **Les déclarations d'origine d'un écart** : le bouton appartient au lot suivant. Le tableau calcule avec `E = 0` : le « solde à expliquer » reste entier.
