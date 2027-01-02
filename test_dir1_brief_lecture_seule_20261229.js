@@ -287,7 +287,7 @@ async function suiteModule(N) {
     ['bouton ouvert à tous les rôles (10d)', [["return ROLE_REEL_COURANT === 'manager' || ROLE_REEL_COURANT === 'gerant';", 'return true;']]],
     ['lecture sans signalerErreur : une panne redevient « aucun signal » (10e)', [["{ statut: 'surveille', signalerErreur: true })\n      .catch(e => {", "{ statut: 'surveille' })\n      .catch(e => {"]]],
     ['M6 : journal FDJ remis à l\'ouverture du Brief (10f)', [['chargerCandidatsFdj(nexusClient, SITE_ACTUEL, { ecrire: false })', 'chargerCandidatsFdj(nexusClient, SITE_ACTUEL)']]],
-    ['M6b : journal de fraîcheur Carburants remis à l\'ouverture du Brief (10f)', [['FUSEAU_STATION, { ecrire: false }),\n      NexusRisquesDonnees.chargerAgregationCaisseTousQuarts', 'FUSEAU_STATION),\n      NexusRisquesDonnees.chargerAgregationCaisseTousQuarts']]],
+    ['M6b : journal de fraîcheur Carburants remis à l\'ouverture du Brief (10f)', [['FUSEAU_STATION, { ecrire: false }).then(carb => chargerEffetTarifMarge(carb)),\n      NexusRisquesDonnees.chargerAgregationCaisseTousQuarts', 'FUSEAU_STATION).then(carb => chargerEffetTarifMarge(carb)),\n      NexusRisquesDonnees.chargerAgregationCaisseTousQuarts']]],
     ['M7 : journal de recommandation carburant remis à l\'ouverture du Brief (10f)', [['chargerCandidatCommandeCarburant(nexusClient, SITE_ACTUEL, FUSEAU_STATION, { ecrire: false })', 'chargerCandidatCommandeCarburant(nexusClient, SITE_ACTUEL, FUSEAU_STATION)']]],
   ];
   for (const [nom, paires] of MUTANTS_PAGE) exigerRouge('page Brief : ' + nom, await suitePage(muterPlusieurs(PAGE_BRIEF, paires)));
