@@ -437,13 +437,13 @@ function analyserMarge(entrees) {
     if (!Object.keys(cp.parVente).length) { info.disponible = false; info.motifIndisponible = 'aucun_cout'; parCle[cle] = info; return; }
     const intervalles = { per: [], ref: [] };
     let sansPrix = 0;
-    const parJour = {}, parMois = {}, causes = new Set();   // MARGE-DETAIL : par jour de la période, quarts retenus et quarts valorisés ; par mois, quarts sans prix de vente
+    const parJour = {}, parMois = {}, causes = new Set(), causesQte = new Set();   // MARGE-DETAIL : par jour de la période, quarts retenus et quarts valorisés ; par mois, quarts sans prix de vente
     ventes.forEach(v => {
       if (v.cote === 'per') { const pj = parJour[v.date] = parJour[v.date] || { n: 0, ok: 0 }; pj.n++; }
       const c = cp.parVente[v.date + '#' + v.quartTexte];
       let base = { litres: v.litres, prixVente: null, coutExact: c ? c.coutExact : null };
       const cas = c ? c.cas.slice() : [];
-      if (c) c.causes.forEach(x => causes.add(x));
+      if (c) { c.causes.forEach(x => causes.add(x)); c.causesQuantite.forEach(x => causesQte.add(x)); }
       // prix de vente
       const pv = prixVenteDuJour(M, entrees.tarifs && entrees.tarifs[cle], v.date);
       if (pv != null) base.prixVente = pv;
@@ -459,7 +459,8 @@ function analyserMarge(entrees) {
       const uniques = Array.from(new Set(cas));
       let iv = { ...base };
       uniques.forEach(x => { iv = intervalleDepuisCas(iv, x); });
-      if (c && c.estime) iv.coutEstime = true;                              // un mois estimé rend ses ventes estimées, même sans cas affichable
+      if (c && c.estime) iv.coutEstime = true;                              // un mois estimé rend ses ventes estimées (la MENTION), même sans cas affichable ; la part confirmée, elle, vient des couches (ci-dessous)
+      if (c && c.litresConfirmes) iv.litresConfirmesCout = c.litresConfirmes;   // litres venus de couches confirmées : une cause de quantité ne les efface pas
       iv.cas = uniques;
       info.quartsTotal++;
       if ((uniques.length || iv.coutEstime) && v.litres.n > 0n) { info.quartsEstimes++; uniques.forEach(x => { info.litresParCas[x] = (info.litresParCas[x] || 0) + Number(v.litres); }); }
@@ -467,6 +468,7 @@ function analyserMarge(entrees) {
       if (v.cote === 'per') parJour[v.date].ok++;
     });
     info.causesCout = Array.from(causes).sort();
+    info.causesQuantite = Array.from(causesQte).sort();   // NOUVEAU : les causes de QUANTITÉ ou de STOCK (écart de jauge d'origine inconnue, relevé pendant un quart, ventes manquantes...), sous-ensemble de causesCout, dites à part
     if (info.coutsAbsents.per > 0) { info.disponible = false; info.motifIndisponible = 'aucun_cout'; parCle[cle] = info; return; }
     info.joursValorises = Object.keys(parJour).filter(d => parJour[d].ok === parJour[d].n).length;   // jours dont TOUS les quarts retenus sont entrés dans `valorise`
     info.moisSansPrix = Object.keys(parMois).sort().map(m => ({ mois: m, quarts: parMois[m] }));
@@ -518,7 +520,11 @@ function agregerExact(intervalles) {
   for (const i of intervalles) {
     const l = litresExacts(i.litres), estimeCout = !!i.coutEstime, estimePrix = !!i.prixEstime;
     V = enFrL(V.plus(l)); R = R.plus(l.fois(new Fr(BigInt(i.prixVente)))); K = K.plus(i.coutExact);
-    if (estimeCout) litresCoutEst = enFrL(litresCoutEst.plus(l)); if (estimePrix) litresPrixEst = enFrL(litresPrixEst.plus(l)); if (!estimeCout && !estimePrix) litresSurs = enFrL(litresSurs.plus(l));
+    if (estimeCout) litresCoutEst = enFrL(litresCoutEst.plus(l)); if (estimePrix) litresPrixEst = enFrL(litresPrixEst.plus(l));
+    // PART CONFIRMÉE (décision du gérant, 02/01/2027) : quand le moteur donne les litres venus de couches confirmées (`litresConfirmesCout`), seuls ceux-là sont confirmés (le prix de vente estimé les annule) ;
+    // une cause de QUANTITÉ ou de STOCK rend l'intervalle « estimé » (coutEstime) sans retirer la confirmation de l'origine du prix. Sans cette donnée (entrées de l'ancien chemin), règle d'avant.
+    if (i.litresConfirmesCout !== undefined && i.litresConfirmesCout !== null) { if (!estimePrix) { const c = litresExacts(i.litresConfirmesCout); litresSurs = enFrL(litresSurs.plus(c.n * l.d > l.n * c.d ? l : c)); } }
+    else if (!estimeCout && !estimePrix) litresSurs = enFrL(litresSurs.plus(l));
   }
   const etat = { coutEstime: litresCoutEst.n > 0n, prixEstime: litresPrixEst.n > 0n, estimee: litresCoutEst.n > 0n || litresPrixEst.n > 0n, litresConfirmes: litresSurs };
   if (V.n === 0n) return { V, R: ZERO, K: ZERO, marge: ZERO, P: null, C: null, vide: true, ...etat };
@@ -578,7 +584,9 @@ function coutsParVente(calcul, cle) {
       const ex = v.exact.cout, coutExact = new Fr(BigInt(ex.n), BigInt(ex.d)).fois(E(UNITE));
       const cas = (v.cas || []).filter(c => CAS_ESTIMATION[c]);
       const causes = Array.from(new Set(syn.causesEstime.concat(v.cas || [])));
-      out.parVente[v.id] = { coutExact, estime: syn.etat === 'estime' || (v.cas || []).length > 0, cas, causes };
+      const confirmes = v.exact.litresConfirmes ? new FrL(BigInt(v.exact.litresConfirmes.n), BigInt(v.exact.litresConfirmes.d)) : null;   // litres venus de couches confirmées (fraction exacte)
+      const causesQuantite = (syn.causesQuantite || []).slice();   // causes de quantité ou de stock du mois, portées à part (la liste vit dans la fonction pure)
+      out.parVente[v.id] = { coutExact, estime: syn.etat === 'estime' || (v.cas || []).length > 0, cas, causes, causesQuantite, litresConfirmes: confirmes };
     });
   });
   return out;
