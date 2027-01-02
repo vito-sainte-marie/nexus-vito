@@ -199,7 +199,7 @@ assert.deepStrictEqual(e0, [], e0.join('\n'));
 cas().forEach(([nom]) => console.log('OK ' + nom));
 
 const MUT_AFF = [
-  ['source longue répétée sur chaque ligne', "const court = s ? (SOURCE_COURTE[s.code] || s.libelle) : null;", "const court = s ? s.libelle : null;"],
+  ['source longue répétée sur chaque ligne', "let court = s ? (SOURCE_COURTE[s.code] || s.libelle) : null, longueOk = true;", "let court = s ? s.libelle : null, longueOk = true;"],
   ['audit absent réintroduit', "quart_manquant: 'caisse non saisie'", "quart_manquant: 'audit absent'"],
   ['ancienne note sous les cartes', "const TXT_ESTIMEE = 'Détail des marges donne la raison des parts estimées.';", "const TXT_ESTIMEE = 'Une part est estimée (coût d\\'achat ou prix de vente pas encore connu avec certitude) : l\\'état de chaque chiffre est indiqué dans « Détail des marges » et « Expliquer l\\'écart ».';"],
   ['ancien texte de méthode (coût moyen du stock, quart par quart)', "Méthode : le coût des ventes part du stock du 1er du mois, en premier entré, premier sorti pour le GO et le SP95, en prix moyen pondéré pour le GNR. La marge est le prix de vente moins ce coût, multipliée par les litres vendus.", "Méthode : la marge est le prix de vente moins le coût moyen du stock, multiplié par les litres vendus, calculée quart par quart puis additionnée."],

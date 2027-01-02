@@ -516,7 +516,13 @@ function analyserMarge(entrees) {
   const parCarbEffet = {};
   dansTotal.forEach(c => {
     const syn = coutsParVente(calcul, c).syntheses || {};
-    const parMois = (parCle[c].moisVendus || []).map(m => { const s = syn[m], e = s && s.effetTarif; return e && e.disponible && e.exact ? { mois: m, disponible: true, marge: FrN(e.exact.margeEur), source: e.sourceTarif || null, parCouche: e.parCouche || null } : { mois: m, disponible: false, motif: e && e.motif ? e.motif : 'synthese_absente' }; });
+    // Une seule voix : la mention de source suit la CONFIRMATION couche par couche (trace `facture` de la ligne), jamais la source du tarif du mois. Classement sans calcul : 'facture' | 'partielle' | 'non_confirmee' | 'aucune_livraison'.
+    const classerSourceConfirmation = (pc) => {
+      const liv = (pc || []).filter(x => x.origine === 'livraison' && x.litres > 0), fact = liv.filter(x => x.source && x.source.code === 'facture_fournisseur'), autres = liv.filter(x => !(x.source && x.source.code === 'facture_fournisseur'));
+      if (!liv.length) return { etat: 'aucune_livraison', autre: null };
+      return { etat: !autres.length ? 'facture' : (fact.length ? 'partielle' : 'non_confirmee'), autre: autres.length ? autres[0].source : null };
+    };
+    const parMois = (parCle[c].moisVendus || []).map(m => { const s = syn[m], e = s && s.effetTarif; return e && e.disponible && e.exact ? { mois: m, disponible: true, marge: FrN(e.exact.margeEur), source: e.sourceTarif || null, parCouche: e.parCouche || null, confirmationSource: classerSourceConfirmation(e.parCouche) } : { mois: m, disponible: false, motif: e && e.motif ? e.motif : 'synthese_absente' }; });
     const ok = parMois.length > 0 && parMois.every(x => x.disponible);
     parCarbEffet[c] = { disponible: ok, marge: ok ? parMois.reduce((s, x) => s.plus(x.marge), ZERO) : null, parMois, motif: ok ? null : (parMois.length ? (parMois.find(x => !x.disponible) || {}).motif : 'aucune_vente') };
   });

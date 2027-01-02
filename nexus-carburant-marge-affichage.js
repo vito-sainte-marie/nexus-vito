@@ -253,8 +253,13 @@
       const nom = M.NOM_CARBURANT[c], longues = [];
       e.parCarburant[c].parMois.forEach(x => {
         const mois = NOMS_MOIS_LONGS[Number(x.mois.slice(5, 7)) - 1], s = x.source;
-        const court = s ? (SOURCE_COURTE[s.code] || s.libelle) : null;
-        if (s && s.libelle && s.libelle !== court && longues.indexOf(s.libelle) < 0) longues.push(s.libelle);   // la source LONGUE se donne UNE fois par carburant
+        // UNE SEULE VOIX (Guardian, #815) : la mention suit la confirmation calculée couche par couche (`confirmationSource` de analyserMarge), pas la source du tarif du mois. Libellés PROPOSÉS.
+        const cs = x.confirmationSource, autreCourt = cs && cs.autre ? (SOURCE_COURTE[cs.autre.code] || cs.autre.libelle) : null;
+        let court = s ? (SOURCE_COURTE[s.code] || s.libelle) : null, longueOk = true;
+        if (cs && cs.etat === 'facture') { court = 'Facture vérifiée'; longueOk = false; }
+        else if (cs && cs.etat === 'partielle') { court = 'Facture vérifiée pour une part, ' + (autreCourt || 'source non établie').toLowerCase() + ' pour le reste'; longueOk = false; }
+        else if (cs && cs.etat === 'aucune_livraison') { court = null; longueOk = false; }
+        if (longueOk && s && s.libelle && s.libelle !== court && longues.indexOf(s.libelle) < 0) longues.push(s.libelle);   // la source LONGUE se donne UNE fois par carburant, seulement si aucune ligne n'est confirmée
         out.push(nom + ' \u00b7 ' + (x.disponible ? 'Effet des changements de tarif sur la marge : ' + eurosSignes(x.marge) + ' en ' + mois + (court ? ' (' + court + ')' : '') + '.' : 'Effet des changements de tarif : non disponible en ' + mois + (x.motif === 'tarif_du_mois_absent' ? ' (tarif d\'achat du mois absent).' : '.')));
       });
       longues.forEach(l => out.push(nom + ' \u00b7 ' + l + '.'));
