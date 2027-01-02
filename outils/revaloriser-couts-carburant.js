@@ -268,13 +268,13 @@ async function rapportMarge(T, site, mois, racine) {
     if (!inst.instantane) { lignes.push({ mois: m, erreur: 'instantané illisible (' + inst.erreurs.join(', ') + ')' }); continue; }
     const r = noyau.analyserMarge({ aujourdhui: suivant, type: 'mois', quarts: d.quarts, quartsAttendus: d.quartsAttendus, tarifs: d.tarifs, instantane: inst.instantane, I, cles: M.CLES_CARBURANT, M, Q });
     if (!r.analyse) { lignes.push({ mois: m, erreur: 'période non comparable (' + (r.motifsComparaison || []).map((x) => x.code || x).join(', ') + ')' }); continue; }
-    M.CLES_CARBURANT.forEach((cle) => { const a1 = r.analyse && r.analyse.parCarburant[cle] && r.analyse.parCarburant[cle].per; if (a1) lignes.push({ mois: m, carburant: cle, litres: Number(a1.V), marge: a1.marge.euros(), estimee: !!a1.estimee }); });
+    M.CLES_CARBURANT.forEach((cle) => { const a1 = r.analyse && r.analyse.parCarburant[cle] && r.analyse.parCarburant[cle].per; if (a1) lignes.push({ mois: m, carburant: cle, litres: Number(a1.V), marge: a1.marge.euros(), estimee: !!a1.estimee, litresConfirmes: Number(a1.litresConfirmes) }); });
   }
   return lignes;
 }
 const fmt = (x) => (x == null ? 'n/d' : x.toFixed(2).replace('.', ','));
 function formaterRapport(avant, apres) {
-  const out = ['mois      carburant  litres        marge avant    marge après    écart        estimée (après)'];
+  const out = ['mois      carburant  litres        marge avant    marge après    écart        estimée (après)  litres confirmés (après)'];
   // Rapprochement par (mois, carburant), JAMAIS par rang : un carburant sans coût avant (ou après) n'a pas de ligne de ce côté, et un rang décalé ferait comparer deux lignes qui n'ont rien à voir.
   const cle = (x) => x.mois + '|' + (x.carburant || '');
   const deAvant = {}; avant.forEach((b) => { deAvant[cle(b)] = b; });
@@ -283,7 +283,7 @@ function formaterRapport(avant, apres) {
     const b = deAvant[cle(a)]; vus[cle(a)] = true;
     if (a.erreur || (b && b.erreur)) { out.push(a.mois + '  ' + (a.erreur || b.erreur)); return; }
     const ligne = (marge) => fmt(marge).padStart(14);
-    out.push([a.mois, a.carburant.padEnd(9), String(a.litres).padStart(8), ligne(b ? b.marge : null), ligne(a.marge), (b ? fmt(a.marge - b.marge) : 'n/d').padStart(12), a.estimee ? 'oui' : 'non'].join('  '));
+    out.push([a.mois, a.carburant.padEnd(9), String(a.litres).padStart(8), ligne(b ? b.marge : null), ligne(a.marge), (b ? fmt(a.marge - b.marge) : 'n/d').padStart(12), (a.estimee ? 'oui' : 'non').padEnd(15), a.litresConfirmes === undefined ? 'n/d' : String(a.litresConfirmes)].join('  '));   // part confirmée (origine du prix) : une cause de quantité ne l'efface pas
   });
   // une ligne qui n'existe plus après (un coût qui disparaît) reste visible
   avant.forEach((b) => { if (!b.erreur && !vus[cle(b)]) out.push([b.mois, b.carburant.padEnd(9), String(b.litres).padStart(8), fmt(b.marge).padStart(14), fmt(null).padStart(14), 'n/d'.padStart(12), 'n/d'].join('  ')); });

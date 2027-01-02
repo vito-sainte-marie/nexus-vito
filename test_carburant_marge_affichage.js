@@ -224,8 +224,8 @@ const MUT_AFF = [
   ['pastille au premier niveau (marge)', "eurosTexte(A.margePer) + '</div>'\n      + (A.litresPer > 0n", "eurosTexte(A.margePer) + etatMontant(E.totalEstime, 'f') + '</div>'\n      + (A.litresPer > 0n"],
   ['états du détail retirés', "    parts.push('<li>Marge brute : '", "    if (false) parts.push('<li>Marge brute : '"],
   // LOT 3
-  ['effet des tarifs indisponible affiché 0 €', "(e && e.disponible ? eurosSignes(e.marge) : 'Indisponible')", "(e && e.disponible ? eurosSignes(e.marge) : '0\\u00a0\\u20ac')"],
-  ['effet des tarifs : somme des arrondis', "(e && e.disponible ? eurosSignes(e.marge) : 'Indisponible')", "(e && e.disponible ? F().nombre(Object.keys(e.parCarburant).reduce((s, c) => s + eurosEntiers(e.parCarburant[c].marge), 0), 0) + '\\u00a0\\u20ac' : 'Indisponible')"],
+  ['effet des tarifs indisponible affiché 0 €', "(e && e.disponible ? eurosSignes(e.marge) + partiel : 'Indisponible')", "(e && e.disponible ? eurosSignes(e.marge) + partiel : '0\\u00a0\\u20ac')"],
+  ['effet des tarifs : somme des arrondis', "(e && e.disponible ? eurosSignes(e.marge) + partiel : 'Indisponible')", "(e && e.disponible ? F().nombre(Object.keys(e.parCarburant).reduce((s, c) => s + eurosEntiers(e.parCarburant[c].marge), 0), 0) + '\\u00a0\\u20ac' + partiel : 'Indisponible')"],
   ['mention provisoire toujours affichée', "if (!METHODE_A_PROVISOIRE) return '';", ""],
   ['constante provisoire vraie', "const METHODE_A_PROVISOIRE = false;", "const METHODE_A_PROVISOIRE = true;"],
   ['mention partielle retirée', "const mentions = mentionsPartielles(r).map(", "const mentions = [].map("],

@@ -446,13 +446,13 @@ function analyserMarge(entrees) {
     if (!Object.keys(cp.parVente).length) { info.disponible = false; info.motifIndisponible = 'aucun_cout'; parCle[cle] = info; return; }
     const intervalles = { per: [], ref: [] };
     let sansPrix = 0;
-    const parJour = {}, parMois = {}, causes = new Set(), moisVendus = new Set();   // MARGE-DETAIL : par jour de la période, quarts retenus et quarts valorisés ; par mois, quarts sans prix de vente
+    const parJour = {}, parMois = {}, causes = new Set(), causesQte = new Set(), moisVendus = new Set();   // MARGE-DETAIL : par jour de la période, quarts retenus et quarts valorisés ; par mois, quarts sans prix de vente
     ventes.forEach(v => {
       if (v.cote === 'per') { const pj = parJour[v.date] = parJour[v.date] || { n: 0, ok: 0 }; pj.n++; }
       const c = cp.parVente[v.date + '#' + v.quartTexte];
       let base = { litres: v.litres, prixVente: null, coutExact: c ? c.coutExact : null };
       const cas = c ? c.cas.slice() : [];
-      if (c) c.causes.forEach(x => causes.add(x));
+      if (c) { c.causes.forEach(x => causes.add(x)); c.causesQuantite.forEach(x => causesQte.add(x)); }
       // prix de vente
       const pv = prixVenteDuJour(M, entrees.tarifs && entrees.tarifs[cle], v.date);
       if (pv != null) base.prixVente = pv;
@@ -468,7 +468,8 @@ function analyserMarge(entrees) {
       const uniques = Array.from(new Set(cas));
       let iv = { ...base };
       uniques.forEach(x => { iv = intervalleDepuisCas(iv, x); });
-      if (c && c.estime) iv.coutEstime = true;                              // un mois estimé rend ses ventes estimées, même sans cas affichable
+      if (c && c.estime) iv.coutEstime = true;                              // un mois estimé rend ses ventes estimées (la MENTION), même sans cas affichable ; la part confirmée, elle, vient des couches (ci-dessous)
+      if (c && c.litresConfirmes) iv.litresConfirmesCout = c.litresConfirmes;   // litres venus de couches confirmées : une cause de quantité ne les efface pas
       iv.cas = uniques;
       info.quartsTotal++;
       if ((uniques.length || iv.coutEstime) && v.litres.n > 0n) { info.quartsEstimes++; uniques.forEach(x => { info.litresParCas[x] = (info.litresParCas[x] || 0) + Number(v.litres); }); }
@@ -477,6 +478,7 @@ function analyserMarge(entrees) {
     });
     info.causesCout = Array.from(causes).sort();
     info.moisVendus = Array.from(moisVendus).sort();   // les mois de la période où ce carburant a des ventes retenues (pour l'effet des tarifs)
+    info.causesQuantite = Array.from(causesQte).sort();   // NOUVEAU : les causes de QUANTITÉ ou de STOCK (écart de jauge d'origine inconnue, relevé pendant un quart, ventes manquantes...), sous-ensemble de causesCout, dites à part
     if (info.coutsAbsents.per > 0) { info.disponible = false; info.motifIndisponible = 'aucun_cout'; parCle[cle] = info; return; }
     info.joursValorises = Object.keys(parJour).filter(d => parJour[d].ok === parJour[d].n).length;   // jours dont TOUS les quarts retenus sont entrés dans `valorise`
     info.moisSansPrix = Object.keys(parMois).sort().map(m => ({ mois: m, quarts: parMois[m] }));
@@ -518,8 +520,18 @@ function analyserMarge(entrees) {
     const ok = parMois.length > 0 && parMois.every(x => x.disponible);
     parCarbEffet[c] = { disponible: ok, marge: ok ? parMois.reduce((s, x) => s.plus(x.marge), ZERO) : null, parMois, motif: ok ? null : (parMois.length ? (parMois.find(x => !x.disponible) || {}).motif : 'aucune_vente') };
   });
-  const effetOk = dansTotal.length > 0 && dansTotal.every(c => parCarbEffet[c].disponible);
-  const effetTarif = { disponible: effetOk, marge: effetOk ? dansTotal.reduce((s, c) => s.plus(parCarbEffet[c].marge), ZERO) : null, parCarburant: parCarbEffet };
+  // RÈGLE (décision du gérant relayée par Guardian sur #817, 02/01/2027) : un carburant SANS VENTE sur la période (aucun mois vendu) sort du total de l'effet des tarifs comme des litres, il est NOMMÉ (`sansVente`),
+  // et il ne rend JAMAIS le total indisponible. « Indisponible » reste réservé au cas où AUCUN carburant vendu n'a d'effet calculable. Un carburant VENDU dont l'effet n'est pas calculable est NOMMÉ (`nonCalculables`,
+  // avec son motif) : le total est alors celui des autres carburants, marqué partiel (`partiel`), jamais un zéro ni un silence.
+  const nomDe = (c) => NOM_CARBURANT[c] || c;
+  const sansVente = dansTotal.filter(c => parCarbEffet[c].parMois.length === 0).map(c => ({ cle: c, nom: nomDe(c) }));
+  const vendus = dansTotal.filter(c => parCarbEffet[c].parMois.length > 0);
+  const calculables = vendus.filter(c => parCarbEffet[c].disponible);
+  const nonCalculables = vendus.filter(c => !parCarbEffet[c].disponible).map(c => ({ cle: c, nom: nomDe(c), motif: parCarbEffet[c].motif }));
+  // un carburant vendu mais écarté du total de la marge (jours incomplets, coût absent, mois non calculable) n'a pas d'effet calculable non plus : nommé lui aussi
+  cles.filter(c => dansTotal.indexOf(c) < 0 && parCle[c].litresVendusPer && Number(parCle[c].litresVendusPer) > 0).forEach(c => { const e = ecartes.find(x => x.cle === c); nonCalculables.push({ cle: c, nom: nomDe(c), motif: e ? e.motif : 'ecarte_du_total' }); });
+  const effetOk = calculables.length > 0;
+  const effetTarif = { disponible: effetOk, partiel: effetOk && nonCalculables.length > 0, marge: effetOk ? calculables.reduce((s, c) => s.plus(parCarbEffet[c].marge), ZERO) : null, parCarburant: parCarbEffet, sansVente, nonCalculables };
   // JAUGEAGES à vérifier (écart de plus de 3 % du stock attendu, décision 2), par carburant et par mois de la période ; la date est celle du relevé du 1er
   const jaugeages = [];
   dansTotal.forEach(c => { const syn = coutsParVente(calcul, c).syntheses || {}; moisPer.filter(m => !exclusPer.has(m)).forEach(m => { const ee = syn[m] && syn[m].effetEcart; if (ee && ee.disponible && ee.jaugeageAVerifier) jaugeages.push({ cle: c, mois: m, date: m + '-01', ecartL: ee.ecartL, ecartPct: ee.ecartPct }); }); });
@@ -550,7 +562,11 @@ function agregerExact(intervalles) {
   for (const i of intervalles) {
     const l = litresExacts(i.litres), estimeCout = !!i.coutEstime, estimePrix = !!i.prixEstime;
     V = enFrL(V.plus(l)); R = R.plus(l.fois(new Fr(BigInt(i.prixVente)))); K = K.plus(i.coutExact);
-    if (estimeCout) litresCoutEst = enFrL(litresCoutEst.plus(l)); if (estimePrix) litresPrixEst = enFrL(litresPrixEst.plus(l)); if (!estimeCout && !estimePrix) litresSurs = enFrL(litresSurs.plus(l));
+    if (estimeCout) litresCoutEst = enFrL(litresCoutEst.plus(l)); if (estimePrix) litresPrixEst = enFrL(litresPrixEst.plus(l));
+    // PART CONFIRMÉE (décision du gérant, 02/01/2027) : quand le moteur donne les litres venus de couches confirmées (`litresConfirmesCout`), seuls ceux-là sont confirmés (le prix de vente estimé les annule) ;
+    // une cause de QUANTITÉ ou de STOCK rend l'intervalle « estimé » (coutEstime) sans retirer la confirmation de l'origine du prix. Sans cette donnée (entrées de l'ancien chemin), règle d'avant.
+    if (i.litresConfirmesCout !== undefined && i.litresConfirmesCout !== null) { if (!estimePrix) { const c = litresExacts(i.litresConfirmesCout); litresSurs = enFrL(litresSurs.plus(c.n * l.d > l.n * c.d ? l : c)); } }
+    else if (!estimeCout && !estimePrix) litresSurs = enFrL(litresSurs.plus(l));
   }
   const etat = { coutEstime: litresCoutEst.n > 0n, prixEstime: litresPrixEst.n > 0n, estimee: litresCoutEst.n > 0n || litresPrixEst.n > 0n, litresConfirmes: litresSurs };
   if (V.n === 0n) return { V, R: ZERO, K: ZERO, marge: ZERO, P: null, C: null, vide: true, ...etat };
@@ -611,7 +627,9 @@ function coutsParVente(calcul, cle) {
       const ex = v.exact.cout, coutExact = new Fr(BigInt(ex.n), BigInt(ex.d)).fois(E(UNITE));
       const cas = (v.cas || []).filter(c => CAS_ESTIMATION[c]);
       const causes = Array.from(new Set(syn.causesEstime.concat(v.cas || [])));
-      out.parVente[v.id] = { coutExact, estime: syn.etat === 'estime' || (v.cas || []).length > 0, cas, causes };
+      const confirmes = v.exact.litresConfirmes ? new FrL(BigInt(v.exact.litresConfirmes.n), BigInt(v.exact.litresConfirmes.d)) : null;   // litres venus de couches confirmées (fraction exacte)
+      const causesQuantite = (syn.causesQuantite || []).slice();   // causes de quantité ou de stock du mois, portées à part (la liste vit dans la fonction pure)
+      out.parVente[v.id] = { coutExact, estime: syn.etat === 'estime' || (v.cas || []).length > 0, cas, causes, causesQuantite, litresConfirmes: confirmes };
     });
   });
   return out;

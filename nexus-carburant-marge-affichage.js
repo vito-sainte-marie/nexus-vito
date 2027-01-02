@@ -109,7 +109,9 @@
   // Effet des changements de tarif sur la marge (décision 3) : montant signé, ou « Indisponible », jamais 0 € par défaut.
   function texteEffetTarif(r) {
     const e = r.effetTarif;
-    return 'Effet des changements de tarif sur la marge : ' + (e && e.disponible ? eurosSignes(e.marge) : 'Indisponible');
+    // Un carburant sans vente ne change rien ici (il est nommé au détail). Un carburant vendu dont l'effet n'est pas calculable : total « Marge partielle », carburant nommé (libellé PROPOSÉ).
+    const partiel = e && e.disponible && e.partiel ? ' \u00b7 Marge partielle : ' + e.nonCalculables.map(x => x.nom).join(', ') + ' non calculable' + (e.nonCalculables.length > 1 ? 's' : '') : '';
+    return 'Effet des changements de tarif sur la marge : ' + (e && e.disponible ? eurosSignes(e.marge) + partiel : 'Indisponible');
   }
 
   function barrePeriodes(typeActif) {
@@ -244,7 +246,9 @@
   function detailEffetTarif(r) {
     const e = r.effetTarif, M = MG(); if (!e) return [];
     const out = [];
-    out.push(e.disponible ? 'Effet cumulé des changements de tarif sur la marge : ' + eurosSignes(e.marge) + ', par rapport au tarif d\'achat du mois de vente.' : 'Effet des changements de tarif sur la marge : non disponible sur cette période.');
+    out.push(e.disponible ? 'Effet cumulé des changements de tarif sur la marge : ' + eurosSignes(e.marge) + ', par rapport au tarif d\'achat du mois de vente' + (e.partiel ? ' (Marge partielle)' : '') + '.' : 'Effet des changements de tarif sur la marge : non disponible sur cette période.');
+    (e.sansVente || []).forEach(x => out.push(x.nom + ' : aucune vente sur la période.'));   // PROPOSÉ : sort du total de l'effet comme des litres, sans le rendre indisponible
+    (e.nonCalculables || []).forEach(x => out.push(x.nom + ' : effet des changements de tarif non calculable, exclu du total de l\'effet.'));   // PROPOSÉ
     Object.keys(e.parCarburant).forEach(c => {
       const nom = M.NOM_CARBURANT[c], longues = [];
       e.parCarburant[c].parMois.forEach(x => {
@@ -307,9 +311,17 @@
   }
 
   // Causes d'estimation d'un carburant : libellés de la fonction pure (synthese.libellesCauses) de chaque mois de la période, sans doublon. Aucune cause n'est déduite ici.
-  function causesEstimees(r, c) {
+  // `quantite` : true rend les causes de QUANTITÉ ou de STOCK (écart de jauge d'origine inconnue, relevé pris pendant un quart, ventes manquantes), qui n'effacent pas la part confirmée ;
+  // false rend les causes d'ORIGINE du prix. Le classement vient de la fonction pure (synthese.causesQuantite), jamais d'ici. libellesCauses suit l'ordre de causesEstime.
+  function causesEstimees(r, c, quantite) {
     const syn = (r.syntheses && r.syntheses[c]) || {}, out = [];
-    (r.moisPer || Object.keys(syn)).forEach(m => { const s = syn[m]; if (s && Array.isArray(s.libellesCauses)) s.libellesCauses.forEach(l => { if (out.indexOf(l) < 0) out.push(l); }); });
+    (r.moisPer || Object.keys(syn)).forEach(m => {
+      const s = syn[m];
+      if (s && Array.isArray(s.libellesCauses)) s.libellesCauses.forEach((l, i) => {
+        const q = Array.isArray(s.causesQuantite) && Array.isArray(s.causesEstime) && s.causesQuantite.indexOf(s.causesEstime[i]) >= 0;
+        if (quantite === undefined || q === !!quantite) { if (out.indexOf(l) < 0) out.push(l); }
+      });
+    });
     return out;
   }
 
@@ -332,12 +344,15 @@
         const ct = v.marge.euros() * 100 / Number(v.V);
         h += '<p class="marge-detail-ligne">Marge sur les ventes valorisées : <strong>' + eurosTexte(v.marge) + '</strong>' + etatMontant(v.estimee, 'f')
           + ' \u00b7 <strong>' + ctTexte(ct) + '</strong>' + etatMontant(v.estimee, 'm') + ' (sur ' + litresTexte(v.V) + ' valorisés, ' + litresTexte(info.litresVendusPer) + ' vendus).</p>';
-        if (v.estimee) {
+        if (v.estimee || Number(v.litresConfirmes) < Number(v.V)) {
           // La CAUSE vient des libellés de la fonction pure (causes de chaque mois de la période) : origine du prix à confirmer, écart de jauge, relevé pendant un quart, ventes manquantes, chaîne interrompue, etc.
           // Repli (cas d'estimation propres au noyau) seulement si la fonction pure ne donne aucune cause.
-          const vrais = causesEstimees(r, c);
-          const causes = vrais.length ? vrais : [v.coutEstime ? 'coût repris ou estimé' : null, v.prixEstime ? 'prix de vente déduit' : null].filter(Boolean);
-          h += '<p class="marge-detail-ligne marge-detail-part">Part estimée : ' + causes.map(esc).join(' ; ') + '. Part confirmée : ' + litresTexte(v.litresConfirmes) + ' sur ' + litresTexte(v.V) + ' valorisés.</p>';
+          // Les causes de quantité ou de stock sont dites À PART : elles rendent la marge estimée mais ne réduisent pas la part confirmée du prix d'achat.
+          const origine = causesEstimees(r, c, false), quantite = causesEstimees(r, c, true), toutes = causesEstimees(r, c);
+          const repli = [v.coutEstime && !quantite.length ? 'coût repris ou estimé' : null, v.prixEstime ? 'prix de vente déduit' : null].filter(Boolean);
+          const partEstimee = origine.length ? origine : (toutes.length ? [] : repli);
+          h += '<p class="marge-detail-ligne marge-detail-part">' + (partEstimee.length ? 'Part estimée : ' + partEstimee.map(esc).join(' ; ') + '. ' : '') + 'Part confirmée : ' + litresTexte(v.litresConfirmes) + ' sur ' + litresTexte(v.V) + ' valorisés.</p>';
+          quantite.forEach(l => { h += '<p class="marge-detail-ligne marge-detail-quantite" data-etat="estime-quantite">' + esc(l) + '.</p>'; });   // PROPOSÉ : une ligne par cause de quantité, libellé de la fonction pure
         }
       } else {
         h += '<p class="marge-detail-ligne">Aucune vente valorisée sur la période.</p>';

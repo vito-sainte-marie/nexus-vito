@@ -35,7 +35,7 @@ function scenarios() {
     annee: { type: 'annee', aujourdhui: '2026-12-15' }, partiel: PARTIEL(), sansVentes: { quarts: [] }, troisMoisSansCout: { type: '3m', aujourdhui: '2026-12-15', instantane: sansCout() },
   };
 }
-const AJOUTS_CARB = ['valorise', 'joursEcartes', 'litresVendusPer', 'joursValorises', 'moisSansPrix', 'coutsAbsents', 'causesCout', 'moisNonCalculables', 'stockInitial', 'joursFermes', 'contradictions', 'moisVendus'];   // LOT 3 : moisVendus (mois retenus du carburant, pour l'effet des tarifs) ; LOT 2 : les champs ajoutés par le chemin de coût exact (transmis, jamais affichés) s'ajoutent à ceux du lot MARGE-DETAIL
+const AJOUTS_CARB = ['valorise', 'joursEcartes', 'litresVendusPer', 'joursValorises', 'moisSansPrix', 'coutsAbsents', 'causesCout', 'causesQuantite', 'moisNonCalculables', 'stockInitial', 'joursFermes', 'contradictions', 'moisVendus'];   // LOT 3 : moisVendus (mois retenus du carburant, pour l'effet des tarifs) ; LOT 2 : les champs ajoutés par le chemin de coût exact (transmis, jamais affichés) s'ajoutent à ceux du lot MARGE-DETAIL
 function sansAjouts(r, unite) { const c = O.serEuros(r, unite); delete c.signaux; delete c.joursFermes; delete c.contradictions; ['partiel', 'refPartielle', 'effetTarif', 'jaugeages', 'syntheses', 'moisPer'].forEach((a) => { delete c[a]; });   // LOT 3 : champs ajoutés (transmis par la fonction pure)
    Object.keys(c.parCarburant).forEach((k) => AJOUTS_CARB.forEach((a) => { delete c.parCarburant[k][a]; })); return c; }
 
@@ -159,7 +159,9 @@ function epreuves(srcNoyau, srcAff) {
     const conf = A.rendre({ type: 'mois', resultat: run({}) });   // LOT 2 : un quart manquant rend la chaîne des couches « estimée » (ventes manquantes) ; la scène confirmée est donc la recette complète
     const tc = texte(conf); assert.ok(/Marge sur les ventes valorisées : [^.]*€ confirmée · [^.]*ct\/L confirmé/.test(tc), 'confirmé'); assert.ok(!/Part estimée/.test(tc.split('Détail des marges')[1].split('Variation')[0] || ''), 'pas de part estimée affichée');
     const est = texte(A.rendre({ type: '3m', resultat: run(CAPTURE()) }));
-    assert.ok(/Part estimée : Marge partielle : des jours de ventes manquent\. Part confirmée : [\d ]+ L sur [\d ]+ L valorisés\./.test(est), 'part estimée dite : ' + est.slice(est.indexOf('Part estim') - 30, est.indexOf('Part estim') + 140));
+    // ATTENDU CHANGÉ (#814, séparation des causes) : « des jours de ventes manquent » est une cause de QUANTITÉ ; elle est dite à part et n'est plus une « part estimée » (la part confirmée ne dépend que de l'origine du prix).
+    assert.ok(/Part confirmée : [\d ]+ L sur [\d ]+ L valorisés\./.test(est), 'part confirmée dite : ' + est.slice(est.indexOf('Part confirm') - 30, est.indexOf('Part confirm') + 140));
+    assert.ok(/Marge partielle : des jours de ventes manquent\./.test(est) && !/Part estimée : Marge partielle/.test(est), 'cause de quantité dite à part');
     const inst = O.instantaneRecette(); inst.receptions.push({ id: 'rec-gnr-1210', date_visite: '2026-12-10', heure_debut: '14:00', carburant: 'gnr', quantite_mesuree_l: 5000, cout_achat_par_litre: 1.1, jaugeage_avant_l: null });   // GNR livré un jour de vente : coût estimé
     const t2 = texte(A.rendre({ type: 'mois', resultat: run({ instantane: inst }) })); assert.ok(/Part estimée : livraison reçue pendant le même quart que la vente \(ordre inconnu\)\. Part confirmée : [\d ]+ L sur/.test(t2), t2.slice(t2.indexOf('Part estimée') - 80, t2.indexOf('Part estimée') + 120));
   });
@@ -233,8 +235,8 @@ const MUT_AFF = [
   ['1 ter détail absent quand le total est indisponible', "lienDetail('Détail des marges', [METHODE_MARGE], sectionCarburants(r))", "''"],
   ['2 « confirmée » jamais écrit', "(estimee ? ['estimée', 'estimé'] : ['confirmée', 'confirmé'])[genre === 'm' ? 1 : 0]", "(estimee ? ['estimée', 'estimé'] : ['', ''])[genre === 'm' ? 1 : 0]"],
   ['2 bis tout est dit estimé', "etatMontant(v.estimee, 'f')", "etatMontant(true, 'f')"],
-  ['2 ter la part estimée ne dit pas laquelle (cause de la fonction pure ignorée)', "const vrais = causesEstimees(r, c);", "const vrais = [];"],
-  ['2 ter bis cause fausse « coût repris ou estimé » pour tout', "const causes = vrais.length ? vrais : [", "const causes = true ? ['coût repris ou estimé'] : ["],
+  ['2 ter la part estimée ne dit pas laquelle (cause de la fonction pure ignorée)', "const origine = causesEstimees(r, c, false), quantite = causesEstimees(r, c, true), toutes = causesEstimees(r, c);", "const origine = [], quantite = [], toutes = [];"],
+  ['2 ter bis cause fausse « coût repris ou estimé » pour tout', "const partEstimee = origine.length ? origine : (toutes.length ? [] : repli);", "const partEstimee = ['coût repris ou estimé'];"],
   ['2 quater carburant sans coût : litres non écrits', "litresTexte(info.litresVendusPer) + ' vendus sur les jours retenus.</p>'", "'</p>'"],
   ['2 quinquies dates à vérifier absentes', "concat(info.joursEcartes.map(", "concat([].map("],
   ['4 signal absent de l\'affichage', ".concat(sig.map(x =>", ".concat([].map(x =>"],
