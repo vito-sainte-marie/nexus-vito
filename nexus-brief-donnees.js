@@ -168,51 +168,23 @@
 
     const M = global.NexusCarburantMoteur;
     const D = global.NexusCarburantDonnees;
-    // B0-perf-2 : la chaîne cuves -> prix -> livraisons par carburant partait
-    // APRÈS la première salve (3 allers-retours en série de plus). Elle part
-    // maintenant en même temps ; mêmes requêtes, mêmes filtres, même limite (60),
-    // mêmes calculs, appliqués dans le même ordre de carburants.
-    const pCuves = D.chargerCuvesConfig(client, siteId);
-    const pPrix = D.chargerPrixCarburantsCourant(client, siteId);
-    const pLivraisons = pCuves.then(cfg => {
-      const cles = M.CLES_CARBURANT.filter(cle => !cfg.config || !cfg.config[cle] || cfg.config[cle].actif);
-      // Lot 5 (14/12/2026) : une page dont le client a installé les lectures partagées (l'accueil) lit les livraisons des carburants actifs en une fois.
-      if (client && client.__lecturePartagee && cles.length > 1 && typeof D.preparerLivraisonsCoutees === 'function') D.preparerLivraisonsCoutees(client, siteId, cles, 60);
-      return Promise.all(cles.map(cle => D.chargerLivraisonsCouteesCarburant(client, siteId, cle, 60).then(l => [cle, l])));
-    });
+    // LOT 3c (décision 8 du gérant, 01/01/2027) : l'ancienne chaîne cuves -> prix -> livraisons (coût moyen pondéré, effet prix du stock) est RETIRÉE du Brief ; la ligne « Effet des changements de tarif sur la marge » vient du résumé de la marge (fonction pure), lu par la page avec la session du compte.
     // B0-perf-5 : `controlePrealable` (promesse optionnelle) apporte le contrôle de
     // ce même jour lu en une seule plage avec le repli ; vide ou en échec, on relit
     // comme avant avec chargerControleJour (aucune autre formule).
     const pControle = controlePrealable
       ? Promise.resolve(controlePrealable).then(c => c || D.chargerControleJour(client, siteId, aujourdhui), () => D.chargerControleJour(client, siteId, aujourdhui))
       : D.chargerControleJour(client, siteId, aujourdhui);
-    const [controle, actuel, reference, cuvesConfig, prixVente, livraisonsParCle] = await Promise.all([
+    const [controle, actuel, reference] = await Promise.all([
       pControle,
       D.chargerVentesPeriode(client, siteId, debutActuelle, finActuelle),
       D.chargerVentesPeriode(client, siteId, debutPrecedente, finPrecedente),
-      pCuves, pPrix, pLivraisons,
     ]);
     const mix = M.calculerMixCarburant(actuel.ventes);
     const mixRef = M.calculerMixCarburant(reference.ventes);
     const evolution = mix && mixRef ? M.calculerEvolutionVolume(mix.total, mixRef.total) : null;
     const produitMoteur = M.identifierProduitMoteur(actuel.ventes);
 
-    // Task #480 (18/08/2026, "Brancher Brief/Rapport sur les indicateurs
-    // économiques carburant validés") : même lecture que Carburants
-    // Pilotage (chargerEtRendreEconomie) — coût moyen pondéré + effet prix
-    // stock hérité (Sprint C8), jamais un second calcul (Article 11), pour
-    // les carburants actifs du site. `stockActuelL` réutilise
-    // controle.parCarburant[cle].stockPhysiqueAffiche déjà chargé ci-dessus
-    // — jamais une deuxième mesure de stock. Réduit à UN SEUL carburant à
-    // mettre en avant via resumerEffetPrixCarburants (une carte Brief n'a
-    // la place que pour une ligne).
-    const effetsParCarburant = {};
-    livraisonsParCle.forEach(([cle, livraisons]) => {
-      const cmpData = M.calculerCmpProgressif(livraisons);
-      const stockActuelL = (controle && controle.parCarburant && controle.parCarburant[cle]) ? controle.parCarburant[cle].stockPhysiqueAffiche : null;
-      effetsParCarburant[cle] = M.calculerEffetPrixStockHerite({ cmp: cmpData.cmp, coutRemplacementActuel: cmpData.coutRemplacementActuel, prixVenteDuMois: prixVente ? prixVente[cle] : null, stockPhysiqueActuelL: stockActuelL });
-    });
-    const effetPrixResume = M.resumerEffetPrixCarburants(effetsParCarburant);
 
     // Lot R2 : faits déjà calculés ci-dessus, exposés sans calcul nouveau pour dire sur quoi reposent les litres (fenêtre, quarts captés, comparaison complète ou non).
     const clesDe = v => M.CLES_CARBURANT.filter(c => v && v[c] != null).join(',');
@@ -222,7 +194,7 @@
       dernierLitrageLe: datesLitrage.length ? String(datesLitrage[datesLitrage.length - 1]).slice(0, 10) : null,
       comparaisonPartielle: !!(mix && mixRef && clesDe(actuel.ventes) !== clesDe(reference.ventes)),
     };
-    return { controle, volumeSemaine: mix ? mix.total : null, evolution, produitMoteur, effetPrixResume, ventesFenetre };
+    return { controle, volumeSemaine: mix ? mix.total : null, evolution, produitMoteur, ventesFenetre };
   }
 
   // ============================================================
@@ -514,7 +486,7 @@
       // information réelle qui ne doit pas être mise de côté. Seul
       // `controle` (parCarburant/aucunReleve/releveDuJour — la seule donnée
       // que consomme la Maîtrise) vient du jour fiable ; `evolution`,
-      // `produitMoteur`, `volumeSemaine` et `effetPrixResume` (tout ce qui
+      // `produitMoteur` et `volumeSemaine` (tout ce qui
       // nourrit la Performance et les textes "changement"/"force") restent
       // ceux d'AUJOURD'HUI, jamais mélangés silencieusement avec J-1 dans le
       // même score (exigence explicite de Frédéric, v2.214).

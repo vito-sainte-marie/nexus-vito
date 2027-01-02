@@ -53,12 +53,13 @@ const H = LIRE('NEXUS-Carburants-Pilotage-v1.html');
 const e0 = executer(H, O.SRC); assert.deepStrictEqual(e0, [], e0.join('\n'));
 epreuves(H, O.SRC).forEach(([n]) => console.log('OK ' + n));
 
-// Brief et Rapport inchangés (épreuve 14) : ils ne chargent aucun des trois modules ; ils gardent resumerEffetPrixCarburants
-['NEXUS-Brief-v1.html', 'NEXUS-Rapport-v1.html', 'nexus-brief-donnees.js'].forEach(f => {
-  const s = LIRE(f); assert.ok(!/nexus-carburant-marge|NexusCarburantMarge/.test(s), f + ' ne branche pas la rubrique');
+// LOT 3c (décision 8) : ancien attendu « Brief et Rapport inchangés : ils ne chargent aucun des modules marge, ils gardent resumerEffetPrixCarburants » ; nouvel attendu : ils ne rendent PAS la rubrique
+// (ni carte, ni détail : NexusCarburantMargeAffichage.rendre n'y est jamais appelé), ils ne lisent que le résumé « Effet des changements de tarif sur la marge », et le module de données du Brief reste sans marge.
+['NEXUS-Brief-v1.html', 'NEXUS-Rapport-v1.html'].forEach(f => {
+  const s = LIRE(f); assert.ok(!/NexusCarburantMargeAffichage\.(rendre|brancher)\(|id="margeZone"/.test(s), f + ' ne rend pas la rubrique'); assert.ok(/NexusCarburantMargeResume\.chargerResumeEffetTarif\(/.test(s), f + ' lit le résumé');
 });
-assert.ok(LIRE('nexus-brief-donnees.js').includes('resumerEffetPrixCarburants'));
-console.log('OK Brief et Rapport inchangés : aucun des trois modules n\'y est chargé, resumerEffetPrixCarburants reste en place');
+assert.ok(!/nexus-carburant-marge|NexusCarburantMarge/.test(LIRE('nexus-brief-donnees.js')), 'le module de données du Brief ne branche pas la marge'); assert.ok(!LIRE('nexus-brief-donnees.js').includes('resumerEffetPrixCarburants'));
+console.log('OK Brief et Rapport : ils ne rendent pas la rubrique, ils lisent seulement le résumé de l\'effet des tarifs');
 
 // Pages gelées jamais touchées par ce lot : aucune ne cite la rubrique
 ['NEXUS-Inventaire-Manager-v1.html', 'NEXUS-Catalogue-Anomalies-v1.html', 'NEXUS-Controle-Catalogue-v1.html', 'NEXUS-Dates-Courtes-v1.html', 'NEXUS-Dates-Courtes-Releve-v1.html', 'nexus-lecture-code.js'].forEach(f => {

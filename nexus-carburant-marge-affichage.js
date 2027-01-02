@@ -353,6 +353,18 @@
     return '<div class="historique-souszone">Tarifs en vigueur</div><div class="controle-vide" data-etat="' + (refus ? 'refuse' : 'erreur') + '">' + (refus ? 'Indisponible : lecture non autorisée pour ce compte.' : 'Indisponible : la lecture des tarifs a échoué. Réessayez plus tard.') + '</div>';
   }
 
+  // ---------- LIGNE du Brief et du Rapport PDF (décision 8) : « Effet des changements de tarif sur la marge », montant, période et état de la carte ; « Indisponible » sinon, jamais 0 € ----------
+  // `res` vient de NexusCarburantMargeResume.chargerResumeEffetTarif. Libellés : « Marge partielle » et « Marge estimée » sont ceux de la carte ; la précision « lecture non autorisée pour ce compte » est PROPOSÉE.
+  const TITRE_EFFET_TARIF = 'Effet des changements de tarif sur la marge';
+  function texteEffetTarifResume(res) {   // sans le titre (le Rapport PDF le porte en sous-section)
+    if (!res || !res.disponible) {
+      const refus = res && res.motif === 'lecture_non_autorisee';
+      return 'Indisponible' + (refus ? ' (lecture non autorisée pour ce compte)' : '') + (res && res.periode ? ' \u00b7 ' + majuscule(res.periode.libelle) : '');
+    }
+    return eurosSignes(res.marge) + ' \u00b7 ' + majuscule(res.periode.libelle) + (res.partiel ? ' \u00b7 Marge partielle' : '') + (res.estime ? ' \u00b7 Marge estimée' : '');
+  }
+  const ligneEffetTarifResume = (res) => TITRE_EFFET_TARIF + ' : ' + texteEffetTarifResume(res);
+
   const MESSAGE_REFUS = 'Marge indisponible : lecture non autorisée pour ce compte.';
   const MESSAGE_LECTURE = 'Marge indisponible : la lecture des données de carburant a échoué. Réessayez plus tard.';
   const AIDE_BASE = 'Prix sans taxe : la marge est la différence entre le prix de vente et le coût d\'achat, avant remises fournisseur.';
@@ -399,7 +411,7 @@
     racine.addEventListener('keydown', (e) => { if (e.key === 'Escape') { fermerTout(); racine.querySelectorAll('[data-marge-aide]').forEach(x => x.removeAttribute('data-ancre')); } });
   }
 
-  const API = { rendre, brancher, piedTarifs, piedIndisponible, METHODE_A_PROVISOIRE, MESSAGE_REFUS, MESSAGE_LECTURE, mentionsPartielles, lignesJaugeage, texteEffetTarif, detailPartiel, detailEffetTarif, eurosTexte, eurosSignes, litresTexte, ctTexte, ctCourt, barrePeriodes, TXT_ESTIMEE, AIDE_BASE, BULLES, TYPES };
+  const API = { rendre, brancher, ligneEffetTarifResume, texteEffetTarifResume, TITRE_EFFET_TARIF, piedTarifs, piedIndisponible, METHODE_A_PROVISOIRE, MESSAGE_REFUS, MESSAGE_LECTURE, mentionsPartielles, lignesJaugeage, texteEffetTarif, detailPartiel, detailEffetTarif, eurosTexte, eurosSignes, litresTexte, ctTexte, ctCourt, barrePeriodes, TXT_ESTIMEE, AIDE_BASE, BULLES, TYPES };
   global.NexusCarburantMargeAffichage = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

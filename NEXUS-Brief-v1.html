@@ -478,6 +478,14 @@
 <script defer src="nexus-boussole-moteur.js?v=20261212smn"></script>
 <script defer src="nexus-carburant-moteur.js?v=20261230-pdm1"></script>
 <script defer src="nexus-carburant-donnees.js?v=20261214p5"></script>
+<!-- LOT 3c : la ligne « Effet des changements de tarif sur la marge » lit la marge par la fonction pure du lot 2 (session du compte, rôle vérifié avant toute lecture) -->
+<script defer src="nexus-carburant-cout-couches.js?v=20270101-lot3c"></script>
+<script defer src="nexus-carburant-cout-instantane.js?v=20270101-lot3c"></script>
+<script defer src="nexus-carburant-cout-chargement.js?v=20270101-lot3c"></script>
+<script defer src="nexus-carburant-marge.js?v=20270101-lot3c"></script>
+<script defer src="nexus-carburant-marge-donnees.js?v=20270101-lot3c"></script>
+<script defer src="nexus-carburant-marge-resume.js?v=20270101-lot3c"></script>
+<script defer src="nexus-carburant-marge-affichage.js?v=20270101-lot3c"></script>
 <!-- Moteur Commande Carburant (24/08/2026, §24-25 du cahier) — notification
      Brief (chargerCandidatCommandeCarburant, nexus-brief-donnees.js),
      réutilise l'évaluation déjà calculée, aucun second calcul (Article 11). -->
@@ -618,6 +626,7 @@
   // puis transmis. Jamais lu par une couche de données.
   let FUSEAU_STATION = null;
   let SUR_AXES_PARTIELS = null; // lot CH-2b : rappel posé par le premier chargement pour afficher les cartes Performance au fur et à mesure
+  let COMPTE_COURANT = null; // LOT 3c : le compte connecté, transmis tel quel au chargeur de la marge (refus de rôle avant toute lecture)
   let SITE_ACTUEL = null; // jamais 'vito-sainte-marie' par defaut (de-Vito-isation, 11/08/2026) - toujours ecrase par employee.site_id apres nexusRequireAuth()
   let employeeCourantId = null;
   let VALIDEES_SITE = new Set();
@@ -652,6 +661,18 @@
   // NexusBriefDonnees.xxx(nexusClient, SITE_ACTUEL, ...) dans construireBrief()
   // ci-dessous, sans indirection locale supplémentaire.
   // ------------------------------------------------------------
+  // LOT 3c (décision 8) : la ligne « Effet des changements de tarif sur la marge » : montant, période et état de la carte Marge de Pilotage, lus par la fonction pure avec la session du compte.
+  // Jamais bloquante : un échec donne « Indisponible » (jamais 0 €, jamais un silence), le reste du Brief ne change pas.
+  async function chargerEffetTarifMarge(carb) {
+    if (!carb) return carb;
+    let res;
+    try {
+      const jour = await nexusAujourdhuiStation(SITE_ACTUEL);
+      res = await NexusCarburantMargeResume.chargerResumeEffetTarif(nexusClient, SITE_ACTUEL, { compte: COMPTE_COURANT, aujourdhui: jour });
+    } catch (e) { console.warn('Brief : effet des tarifs indisponible', e); res = { disponible: false, motif: 'calcul_impossible' }; }
+    return Object.assign({}, carb, { effetTarifMarge: res });
+  }
+
   async function chargerJournalDecisions() {
     const { journal, validees } = await NexusBriefDonnees.chargerJournalDecisions(nexusClient, SITE_ACTUEL);
     JOURNAL_DECISIONS = journal;
@@ -816,7 +837,7 @@
       // ventes pas encore captés), affiche le dernier jour fiable plutôt
       // qu'un score dégradé artificiellement par une donnée simplement pas
       // encore fraîche.
-      NexusBriefDonnees.chargerCarburantsBriefAvecFallback(nexusClient, SITE_ACTUEL, undefined, FUSEAU_STATION, { ecrire: false }),
+      NexusBriefDonnees.chargerCarburantsBriefAvecFallback(nexusClient, SITE_ACTUEL, undefined, FUSEAU_STATION, { ecrire: false }).then(carb => chargerEffetTarifMarge(carb)),
       NexusRisquesDonnees.chargerAgregationCaisseTousQuarts(nexusClient, SITE_ACTUEL, 30),
       // Notification Commande Carburant (24/08/2026, cahier §24-25) —
       // réutilise l'évaluation déjà construite par NexusCarburantCommandeDonnees
@@ -1684,12 +1705,10 @@
       ligneVolume = `${Math.round(c.volumeSemaine).toLocaleString('fr-FR')} L vendus sur les 7 derniers jours${evolTxt}${moteurTxt}${reperes.length ? ` · ${reperes.join(' · ')}` : ''}`;
     }
 
-    // Task #480 (18/08/2026) : effet prix stock hérité (Sprint C8), réduit
-    // au carburant le plus significatif par chargerCarburantsBrief(). Reste
-    // silencieux (aucune ligne) tant qu'aucun coût d'achat n'a été saisi
-    // nulle part — jamais un "0 €" fabriqué (Article 5).
-    const ligneEconomie = c.effetPrixResume
-      ? `<div class="force-detail" style="margin-top:6px;">${NOM[c.effetPrixResume.cle]} — ${NexusCarburantMoteur.libelleEffetPrixStockHerite(c.effetPrixResume.effet)}</div>`
+    // LOT 3c (décision 8 du gérant) : l'ancienne ligne d'économie devient « Effet des changements de tarif sur la marge » : montant, période et état de la carte Marge de Pilotage,
+    // plus une prévision sur le stock en cuve. « Indisponible » si non calculable ou non autorisé : jamais 0 €, jamais un silence. Aucun calcul ici : le texte vient du module d'affichage.
+    const ligneEconomie = c.effetTarifMarge
+      ? `<div class="force-detail" style="margin-top:6px;" data-carb="effet-tarif">${String(NexusCarburantMargeAffichage.ligneEffetTarifResume(c.effetTarifMarge)).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</div>`
       : '';
 
     return `
@@ -2485,6 +2504,7 @@
       return;
     }
     employeeCourantId = employee.id;
+    COMPTE_COURANT = employee;
     ROLE_REEL_COURANT = employee.role_reel || employee.role || null;
     SITE_ACTUEL = employee.site_id;
     z2HauteursAppliquer(SITE_ACTUEL, document.getElementById('briefRoot')); // no-op si déjà posées au démarrage pour ce site

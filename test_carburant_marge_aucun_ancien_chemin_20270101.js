@@ -5,24 +5,19 @@
 // Décision de Guardian (#815, consigne 8289112223 et précision 8289223819) :
 //  - cmpAuxVentes RESTE dans le noyau verrouillé (nexus-carburant-marge.js), inactive : le retrait physique viendra dans un lot dédié. Elle est donc permise COMME DÉFINITION, jamais comme appel
 //    depuis un lecteur : l'épreuve vérifie que analyserMarge, la couche de données et les pages ne l'appellent pas.
-//  - Le lot 2 vise les lecteurs de MARGE. Trois lecteurs sont EXCLUS, parce qu'ils valorisent le STOCK RESTANT (calculerCmpProgressif), pas une marge :
-//    le pied de Pilotage, le Brief (nexus-brief-donnees.js) et le Rapport PDF (NEXUS-Rapport-v1.html).
-//    RAISON DE L'EXCLUSION : « ces trois lecteurs sont refaits dans la PR d'interface (décisions 7 et 8 du gérant) ».
-//    Dans la PR d'interface, cette épreuve sera étendue et la liste EXCLUS_PR_INTERFACE ci-dessous supprimée.
+//  - LOT 3c (01/01/2027, décisions 7 et 8 du gérant) : la liste des lecteurs EXCLUS est SUPPRIMÉE. Le pied de Pilotage, le Brief (nexus-brief-donnees.js, NEXUS-Brief-v1.html) et le Rapport PDF
+//    (NEXUS-Rapport-v1.html, nexus-rapport-direction-moteur.js) lisent l'effet des changements de tarif par la fonction pure ; AUCUN fichier de production n'appelle plus le coût moyen pondéré.
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const lire = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
 
 const INTERDITS_APPEL = ['cmpAuxVentes(', 'calculerCmpApresLivraison(', 'calculerCmpProgressif('];
-// Lecteurs exclus du lot 2, avec leur raison. Pour chacun, SEUL calculerCmpProgressif est toléré (le stock restant) : cmpAuxVentes et calculerCmpApresLivraison restent interdits partout.
-const RAISON_EXCLUSION = 'ces deux lecteurs (Brief, Rapport PDF) sont refaits dans la tranche 3c de la PR d\'interface (décision 8 du gérant) ; le pied de Pilotage est refait et n\'est plus exclu (tranche 3b, décision 7)';
-const EXCLUS_PR_INTERFACE = ['nexus-brief-donnees.js', 'NEXUS-Rapport-v1.html'];   // TRANCHE 3c À VENIR : la liste disparaît quand le Brief et le Rapport PDF sont refaits
 // Définitions permises : le noyau verrouillé (cmpAuxVentes) et le moteur (calculerCmpApresLivraison, calculerCmpProgressif), qui les DÉFINISSENT.
 const DEFINITIONS = ['nexus-carburant-marge.js', 'nexus-carburant-moteur.js'];
-// Lecteurs de marge scrutés (pages, modules, outils) : tout fichier de production du dépôt qui n'est ni une épreuve, ni un document, ni une définition, ni un lecteur exclu.
+// Lecteurs de marge scrutés (pages, modules, outils) : tout fichier de production du dépôt qui n'est ni une épreuve, ni un document, ni une définition (AUCUN lecteur exclu).
 function lecteursDeMarge(sources) {
-  return Object.keys(sources).filter((f) => !/^test_/.test(f) && !/^docs\//.test(f) && !/^marge-/.test(f) && DEFINITIONS.indexOf(f) < 0 && EXCLUS_PR_INTERFACE.indexOf(f) < 0);
+  return Object.keys(sources).filter((f) => !/^test_/.test(f) && !/^docs\//.test(f) && !/^marge-/.test(f) && DEFINITIONS.indexOf(f) < 0);
 }
 function corpsAnalyserMarge(src) { const a = src.indexOf('function analyserMarge('), b = src.indexOf('\n}\n', a); return src.slice(a, b); }
 
@@ -36,8 +31,14 @@ function violations(sources) {
   if (c.indexOf('const cp = coutsParVente(calcul, cle);') < 0 || c.indexOf('analyserExact(') < 0) v.push('analyserMarge ne passe plus par coutsParVente et analyserExact');
   // 2. les lecteurs de marge n'appellent aucun ancien chemin
   lecteursDeMarge(sources).forEach((f) => INTERDITS_APPEL.forEach((m) => { if (sources[f].indexOf(m) >= 0) v.push(f + ' appelle « ' + m + ' »'); }));
-  // 3. les lecteurs exclus : seul calculerCmpProgressif est toléré
-  EXCLUS_PR_INTERFACE.forEach((f) => ['cmpAuxVentes(', 'calculerCmpApresLivraison('].forEach((m) => { if (sources[f].indexOf(m) >= 0) v.push(f + ' (lecteur exclu) appelle « ' + m + ' » : seul calculerCmpProgressif est toléré'); }));
+  // 3. LOT 3c : le Brief et le Rapport lisent la ligne par le résumé de la marge, avec le compte (session) ; ni coût moyen, ni ancienne ligne « Économie carburant »
+  const brief = sources['NEXUS-Brief-v1.html'], rap = sources['NEXUS-Rapport-v1.html'], bd = sources['nexus-brief-donnees.js'], rm = sources['nexus-rapport-direction-moteur.js'];
+  if (!/chargerResumeEffetTarif\(nexusClient, SITE_ACTUEL, \{ compte: COMPTE_COURANT/.test(brief)) v.push('le Brief ne lit pas l\'effet des tarifs avec le compte');
+  if (!/chargerResumeEffetTarif\(nexusClient, SITE_ID, \{ compte: MANAGER_COURANT/.test(rap)) v.push('le Rapport ne lit pas l\'effet des tarifs avec le compte');
+  [['le Brief', brief], ['le Rapport', rap], ['la donnée du Brief', bd], ['le moteur du Rapport', rm]].forEach(([n, s]) => ['calculerEffetPrixStockHerite', 'resumerEffetPrixCarburants', 'libelleEffetPrixStockHerite', 'effetPrixResume', 'Économie carburant'].forEach((m) => { if (s.indexOf(m) >= 0) v.push(n + ' contient encore « ' + m + ' »'); }));
+  if (brief.indexOf('Effet des changements de tarif') < 0 && brief.indexOf('ligneEffetTarifResume') < 0) v.push('le Brief n\'affiche pas la ligne « Effet des changements de tarif sur la marge »');
+  if (rap.indexOf('TITRE_EFFET_TARIF') < 0) v.push('le Rapport n\'affiche pas « Effet des changements de tarif sur la marge »');
+  ['NEXUS-Brief-v1.html', 'NEXUS-Rapport-v1.html'].forEach((f) => ['nexus-carburant-cout-couches.js', 'nexus-carburant-cout-instantane.js', 'nexus-carburant-cout-chargement.js', 'nexus-carburant-marge.js', 'nexus-carburant-marge-donnees.js', 'nexus-carburant-marge-resume.js', 'nexus-carburant-marge-affichage.js'].forEach((s) => { if (sources[f].indexOf('src="' + s + '?v=') < 0) v.push(f + ' ne charge pas ' + s); }));
   // 4. la couche de données de la marge ne lit plus les livraisons ni les stocks initiaux de l'ancien chemin
   const d = sources['nexus-carburant-marge-donnees.js'], a = d.indexOf('async function chargerDonneesMarge'), corpsD = d.slice(a, d.indexOf('\n  }\n', a));
   ['chargerLivraisonsJusquA(', 'chargerStocksInitiaux('].forEach((m) => { if (corpsD.indexOf(m) >= 0) v.push('chargerDonneesMarge appelle « ' + m + ' »'); });
@@ -64,15 +65,11 @@ function lireSources() {
   return out;
 }
 const S = lireSources();
-assert.ok(RAISON_EXCLUSION.length > 20 && EXCLUS_PR_INTERFACE.length === 2, 'l\'exclusion est une liste nommée, avec sa raison');
-EXCLUS_PR_INTERFACE.forEach((f) => assert.ok(S[f], 'lecteur exclu existant : ' + f));
 const v0 = violations(S);
 assert.deepStrictEqual(v0, [], 'ancien chemin restant : ' + v0.join(' | '));
-console.log('OK aucun lecteur de marge n\'appelle cmpAuxVentes, calculerCmpApresLivraison ni calculerCmpProgressif (' + lecteursDeMarge(S).length + ' fichiers scrutés, ' + DEFINITIONS.length + ' définitions permises, ' + EXCLUS_PR_INTERFACE.length + ' lecteurs exclus : ' + EXCLUS_PR_INTERFACE.join(', ') + ')');
-console.log('OK exclusion déclarée : ' + RAISON_EXCLUSION);
-// Le Brief et le Rapport valorisent bien le stock restant par calculerCmpProgressif (l'exclusion n'est pas vide de sens : si elle l'était, on la retirerait)
-assert.ok(EXCLUS_PR_INTERFACE.every((f) => S[f].indexOf('calculerCmpProgressif') >= 0), 'chaque lecteur exclu appelle bien calculerCmpProgressif (sinon il n\'a plus besoin d\'être exclu)');
-console.log('OK chaque lecteur exclu appelle calculerCmpProgressif : l\'exclusion est justifiée');
+console.log('OK aucun lecteur de marge n\'appelle cmpAuxVentes, calculerCmpApresLivraison ni calculerCmpProgressif (' + lecteursDeMarge(S).length + ' fichiers scrutés, ' + DEFINITIONS.length + ' définitions permises, aucun lecteur exclu)');
+console.log('OK aucune liste d\'exclusion : le pied de Pilotage, le Brief et le Rapport PDF sont lus comme les autres lecteurs de marge');
+assert.ok(!/EXCLUS_PR_INTERFACE|RAISON_EXCLUSION/.test(fs.readFileSync(__filename, 'utf8').replace(/\/\/[^\n]*/g, '').replace(/console\.log\([^\n]*\n/g, '').replace(/assert\.ok\(!\/EXCLUS[^\n]*\n/, '')), 'la liste d\'exclusion est supprimée');
 
 // ---- mutants : chacun doit produire au moins une violation ----
 const MUTANTS = [
@@ -81,6 +78,16 @@ const MUTANTS = [
   ['la graine 0000-01-01 revient', 'nexus-carburant-marge.js', "const cp = coutsParVente(calcul, cle);", "const cp = coutsParVente(calcul, cle); const graine = { date: '0000-01-01' };"],
   ['analyserMarge ne passe plus par la fonction pure', 'nexus-carburant-marge.js', "const cp = coutsParVente(calcul, cle);", "const cp = { parVente: {} };"],
   ['le pied de Pilotage rappelle calculerCmpProgressif', 'NEXUS-Carburants-Pilotage-v1.html', "zone.innerHTML = R.piedTarifs(", "M.calculerCmpProgressif([]); zone.innerHTML = R.piedTarifs("],
+  ['le Brief rappelle calculerCmpProgressif', 'NEXUS-Brief-v1.html', "async function chargerEffetTarifMarge(carb) {", "async function chargerEffetTarifMarge(carb) { NexusCarburantMoteur.calculerCmpProgressif([]);"],
+  ['le Rapport rappelle le coût moyen', 'NEXUS-Rapport-v1.html', "let effetTarifMarge;", "NexusCarburantMoteur.calculerCmpProgressif([]); let effetTarifMarge;"],
+  ['la donnée du Brief rappelle le coût moyen', 'nexus-brief-donnees.js', "const mix = M.calculerMixCarburant(actuel.ventes);", "M.calculerCmpProgressif([]); const mix = M.calculerMixCarburant(actuel.ventes);"],
+  ['le Brief garde l\'ancienne ligne Économie carburant', 'NEXUS-Brief-v1.html', "data-carb=\"effet-tarif\"", "data-carb=\"effet-tarif\" data-ancien=\"Économie carburant\""],
+  ['le moteur du Rapport relit l\'effet prix du stock', 'nexus-rapport-direction-moteur.js', "const effetTarifMarge = carburantsDetail.effetTarifMarge ||", "const effetPrixResume = carburantsDetail.effetPrixResume; const effetTarifMarge = carburantsDetail.effetTarifMarge ||"],
+  ['le Brief lit l\'effet sans le compte', 'NEXUS-Brief-v1.html', "{ compte: COMPTE_COURANT, aujourdhui: jour }", "{ aujourdhui: jour }"],
+  ['le Rapport lit l\'effet sans le compte', 'NEXUS-Rapport-v1.html', "{ compte: MANAGER_COURANT, aujourdhui: jourEffet }", "{ aujourdhui: jourEffet }"],
+  ['le Brief ne charge plus le module de résumé', 'NEXUS-Brief-v1.html', 'src="nexus-carburant-marge-resume.js?v=', 'src="nexus-carburant-marge-autre.js?v='],
+  ['le Rapport ne charge plus le module de résumé', 'NEXUS-Rapport-v1.html', 'src="nexus-carburant-marge-resume.js?v=', 'src="nexus-carburant-marge-autre.js?v='],
+  ['le Rapport n\'affiche plus la ligne', 'NEXUS-Rapport-v1.html', "pdfSousSection(rapport, NexusCarburantMargeAffichage.TITRE_EFFET_TARIF);", "pdfSousSection(rapport, 'Titre');"],
   ['la page appelle cmpAuxVentes', 'NEXUS-Carburants-Pilotage-v1.html', "const resultat = NexusCarburantMarge.analyserMarge(", "NexusCarburantMarge.cmpAuxVentes(NexusCarburantMoteur, [], []); const resultat = NexusCarburantMarge.analyserMarge("],
   ['la page rappelle analyserMarge avec des livraisons', 'NEXUS-Carburants-Pilotage-v1.html', "tarifs: d.tarifs, instantane: inst.instantane,", "tarifs: d.tarifs, livraisons: d.livraisons, instantane: inst.instantane,"],
   ['la page appelle analyserMarge sans instantané', 'NEXUS-Carburants-Pilotage-v1.html', "instantane: inst.instantane, I: NexusCarburantCoutInstantane,", "I: NexusCarburantCoutInstantane,"],
@@ -92,7 +99,7 @@ const MUTANTS = [
   ['la couche de données relit les stocks initiaux', 'nexus-carburant-marge-donnees.js', "const [quarts, tarifs, attendus] = await Promise.all([", "await chargerStocksInitiaux(client, siteId); const [quarts, tarifs, attendus] = await Promise.all(["],
   ['l\'outil de revalorisation rappelle analyserMarge avec des livraisons', 'outils/revaloriser-couts-carburant.js', "quartsAttendus: d.quartsAttendus, tarifs: d.tarifs, instantane:", "quartsAttendus: d.quartsAttendus, livraisons: d.livraisons, tarifs: d.tarifs, instantane:"],
   ['un lecteur de marge (affichage) appelle calculerCmpApresLivraison', 'nexus-carburant-marge-affichage.js', "'use strict';", "'use strict'; const _x = () => M.calculerCmpApresLivraison({});"],
-  ['le Brief (lecteur exclu) appelle cmpAuxVentes', 'nexus-brief-donnees.js', "calculerCmpProgressif", "cmpAuxVentes(M, [], []); calculerCmpProgressif"],
+  ['le Brief appelle cmpAuxVentes', 'nexus-brief-donnees.js', "const mix = M.calculerMixCarburant(actuel.ventes);", "M.cmpAuxVentes(M, [], []); const mix = M.calculerMixCarburant(actuel.ventes);"],
 ];
 const surv = [];
 MUTANTS.forEach(([nom, f, avant, apres]) => {
