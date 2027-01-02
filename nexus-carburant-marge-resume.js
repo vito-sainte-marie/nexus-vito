@@ -27,7 +27,9 @@
       const periode = { debut: r.fenetre.debut, fin: r.fenetre.fin, libelle: MG.libelleDates(r.fenetre.debut, r.fenetre.fin) };
       if (!r.analyse || !r.effetTarif || !r.effetTarif.disponible) return { disponible: false, motif: r.analyse ? 'effet_non_calculable' : 'marge_indisponible', periode };
       const E = r.analyse.etats;
-      return { disponible: true, marge: r.effetTarif.marge, periode, partiel: !!(r.partiel && r.partiel.actif), estime: !!E.totalEstime, tronque: !!(d.tronque || inst.tronque) };
+      // partiel : marge partielle de la carte, OU un carburant vendu dont l'effet n'est pas calculable (nommé, `nonCalculables`). Un carburant sans vente ne rend rien partiel : il sort du total, comme des litres.
+      const nonCalculables = (r.effetTarif.nonCalculables || []).map((x) => x.nom);
+      return { disponible: true, marge: r.effetTarif.marge, periode, partiel: !!((r.partiel && r.partiel.actif) || r.effetTarif.partiel), nonCalculables, estime: !!E.totalEstime, tronque: !!(d.tronque || inst.tronque) };
     } catch (e) {
       if (g.console) g.console.error('Effet des tarifs (résumé) :', e);
       return { disponible: false, motif: 'calcul_impossible' };

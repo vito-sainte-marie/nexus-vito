@@ -399,7 +399,7 @@
       const refus = res && res.motif === 'lecture_non_autorisee';
       return 'Indisponible' + (refus ? ' (lecture non autorisée pour ce compte)' : '') + (res && res.periode ? ' \u00b7 ' + majuscule(res.periode.libelle) : '');
     }
-    return eurosSignes(res.marge) + ' \u00b7 ' + majuscule(res.periode.libelle) + (res.partiel ? ' \u00b7 Marge partielle' : '') + (res.estime ? ' \u00b7 Marge estimée' : '');
+    return eurosSignes(res.marge) + ' \u00b7 ' + majuscule(res.periode.libelle) + (res.partiel ? ' \u00b7 Marge partielle' + (res.nonCalculables && res.nonCalculables.length ? ' : ' + res.nonCalculables.join(', ') + ' non calculable' + (res.nonCalculables.length > 1 ? 's' : '') : '') : '') + (res.estime ? ' \u00b7 Marge estimée' : '');
   }
   const ligneEffetTarifResume = (res) => TITRE_EFFET_TARIF + ' : ' + texteEffetTarifResume(res);
 

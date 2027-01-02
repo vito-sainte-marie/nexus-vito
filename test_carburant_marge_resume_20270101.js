@@ -55,6 +55,14 @@ function epreuves(R, A) {
     const q = O.quartsRecette().filter((x) => !(x.date === '2026-12-10' && x.quart === '2')); const r = await R.chargerResumeEffetTarif({}, 'station-a-fictive', opts(deps({ quarts: q })));
     assert.strictEqual(r.disponible, true, r.motif); assert.strictEqual(r.partiel, true); assert.ok(A.ligneEffetTarifResume(r).includes('Marge partielle'));
   });
+  t('un carburant sans vente (GNR à zéro en décembre) ne rend pas l\'effet indisponible ; un carburant vendu non calculable est nommé et le total est « Marge partielle » (libellé PROPOSÉ)', async () => {
+    const qs = O.quartsRecette(); qs.forEach((x) => { if (x.date >= '2026-12-01') x.litrage_gnr = 0; });
+    const r = await R.chargerResumeEffetTarif({}, 'station-a-fictive', opts(deps({ quarts: qs, instantane: O.instantaneRecette({}, { quarts: qs }) })));
+    assert.strictEqual(r.disponible, true, r.motif); assert.strictEqual(JSON.stringify(r.nonCalculables), '[]'); assert.ok(!A.ligneEffetTarifResume(r).includes('Indisponible') && !A.ligneEffetTarifResume(r).includes('Marge partielle'), A.ligneEffetTarifResume(r));
+    const i = O.instantaneRecette(); i.tarifs = i.tarifs.filter((x) => x.carburant !== 'go'); i.traces = i.traces.filter((x) => !String(x.tarif_id || '').startsWith('ta-go'));
+    const r2 = await R.chargerResumeEffetTarif({}, 'station-a-fictive', opts(deps({ instantane: i })));
+    assert.strictEqual(r2.disponible, true); assert.strictEqual(r2.partiel, true); assert.strictEqual(JSON.stringify(r2.nonCalculables), '["GO"]'); assert.ok(A.ligneEffetTarifResume(r2).includes('Marge partielle : GO non calculable'), A.ligneEffetTarifResume(r2));
+  });
   t('jour inconnu ou modules absents : « Indisponible »', async () => {
     assert.strictEqual((await R.chargerResumeEffetTarif({}, 'station-a-fictive', { compte: COMPTE, deps: deps() })).motif, 'jour_inconnu');
     assert.strictEqual((await R.chargerResumeEffetTarif({}, 'station-a-fictive', { compte: COMPTE, aujourdhui: '2026-12-29', deps: { CH: null } })).motif, 'modules_absents');
@@ -76,13 +84,16 @@ async function executer(R, Aff) { const e = []; for (const [n, f] of epreuves(R,
     ['effet non calculable affiché 0', "if (!r.analyse || !r.effetTarif || !r.effetTarif.disponible) return { disponible: false,", "if (!r.analyse || !r.effetTarif) return { disponible: false,"],
     ['marge indisponible affichée disponible', "if (!r.analyse || !r.effetTarif", "if (false && !r.effetTarif"],
     ['lecture échouée ignorée', "if (d.erreurs.length) {", "if (false) {"],
-    ['état partiel perdu', "partiel: !!(r.partiel && r.partiel.actif)", "partiel: false"],
+    ['état partiel perdu', "partiel: !!((r.partiel && r.partiel.actif) || r.effetTarif.partiel)", "partiel: false"],
+    ['le partiel de l\'effet (carburant vendu non calculable) est perdu', " || r.effetTarif.partiel)", ")"],
+    ['le carburant non calculable n\'est pas nommé', "(r.effetTarif.nonCalculables || []).map((x) => x.nom)", "[]"],
     ['montant recalculé (arrondi avant la somme)', "marge: r.effetTarif.marge,", "marge: new MG.Fr(BigInt(MG.arrondirEuros(r.effetTarif.marge)) * BigInt(MG.UNITE), 1n),"],
   ];
   const MUT_A = [
     ['indisponible écrit 0 €', "return 'Indisponible' + (refus", "return '0\\u00a0\\u20ac' + (refus"],
     ['refus non dit', " (lecture non autorisée pour ce compte)' : '')", " (lecture non autorisée pour ce compte)' : '').replace(/ \\(.*\\)/, '')"],
-    ['partiel non dit', "(res.partiel ? ' \\u00b7 Marge partielle' : '')", "''"],
+    ['partiel non dit', "(res.partiel ? ' \\u00b7 Marge partielle' + (res.nonCalculables", "(false ? ' \\u00b7 Marge partielle' + (res.nonCalculables"],
+    ['carburant non calculable non nommé à l\'affichage', "(res.nonCalculables && res.nonCalculables.length ? ' : '", "(false ? ' : '"],
     ['estimé non dit', "(res.estime ? ' \\u00b7 Marge estimée' : '')", "''"],
   ];
   const surv = [];
