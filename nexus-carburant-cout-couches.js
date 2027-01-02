@@ -80,6 +80,7 @@ const LIBELLES_SOURCE_TARIF = Object.freeze({
   saisie_non_etablie: 'Saisie manager : source non établie',
   non_etablie: 'Source non établie',
 });
+const SOURCES_QUI_NE_CONFIRMENT_JAMAIS = ['gros_maximal_bareme', 'saisie_non_etablie', 'gros_maximal_lettre'];   // décision du gérant (fiche #813, réponse 4) : une lettre du fournisseur, un barème ou une saisie du manager ne confirment jamais ; seule une facture vérifiée confirme SES lignes
 const LIBELLES_CAUSES = Object.freeze({
   ecart_jaugeage: 'Marge estimée : écart de jauge d\'origine inconnue',
   prix_achat_manquant: LIBELLE_PRIX_ACHAT_MANQUANT,
@@ -93,6 +94,10 @@ const LIBELLES_CAUSES = Object.freeze({
   ecart_non_determine: 'Écart de jauge non déterminé : des ventes manquent avant l\'heure de la mesure',
 });
 const LIBELLE_JAUGEAGE = 'Jaugeage à vérifier';
+// SÉPARATION DES CAUSES (décision du gérant, 02/01/2027, relayée par Guardian, #814) : le coût d'achat CONFIRMÉ dépend seulement de l'ORIGINE du prix (une facture vérifiée sur la ligne, couche par couche).
+// Les causes de QUANTITÉ ou de STOCK ne touchent jamais la confirmation : elles rendent le mois « estimé » (état et libellé conservés) et sont portées à part, dans synthese.causesQuantite.
+// Toute autre cause d'estimation est une cause d'ORIGINE DU COÛT (synthese.causesOrigineCout).
+const CAUSES_QUANTITE = Object.freeze(['ecart_jaugeage', 'ecart_non_determine', 'quart_du_point_zero', 'point_zero_sans_heure', 'livraison_du_point_zero', 'ventes_manquantes', 'repartition_estimee']);
 // « Chaîne des coûts interrompue au <mois> » : <mois> au format MM/AAAA, celui du mois où la chaîne s'est rompue
 function libelleChaineInterrompue(mois) { return 'Chaîne des coûts interrompue au ' + String(mois).slice(5, 7) + '/' + String(mois).slice(0, 4); }
 function libelleMotif(motif, ctx) {
@@ -105,6 +110,7 @@ function libelleMotif(motif, ctx) {
     case 'ventes_superieures_au_stock': return 'Coût non calculable pour ' + (ctx.litres || '') + ' L : les ventes du mois dépassent le stock connu (stock du 1er et livraisons).';
     case 'tarif_mois_precedent_absent': return 'Coût non calculable : la chaîne des coûts est interrompue et le tarif d\'achat du mois précédent est absent.';
     case 'stock_initial_absent': return 'Coût non calculable : aucun stock initial ni couche du mois précédent.';
+    case 'stock_depart_incoherent': return 'Coût non calculable : le stock de départ du ' + nom + ' est incohérent.';
     case 'cout_livraison_inconnu': return 'Coût non calculable : une livraison sans coût n\'a aucun stock avant elle dont reprendre le coût.';
     default: return motif;
   }
@@ -150,9 +156,19 @@ function classerVentes(ventes, opt) {
 // couche : { litres: Fr, cout: Fr | null, cas: string | null, origine: 'stock_du_1er' | 'livraison', ligneId }
 const copierPile = (p) => p.map((c) => Object.assign({}, c));
 const litresDe = (pile) => sommeFr(pile.map((c) => c.litres));
-function lireCouches(liste, origine) {
-  return (liste || []).map((c) => ({ litres: fr(c.litres), cout: estNul(c.cout) ? null : fr(c.cout), cas: c.cas || (c.etat && c.etat !== 'confirme' ? c.etat : null) || null, origine: c.origine || origine, ligneId: c.ligneId || null }));
+// CONFIRMATION D'UNE COUCHE (partConfirmee, fraction exacte entre 0 et 1) : 1 pour une couche de livraison dont la ligne porte la trace `facture`, et SEULEMENT celle-là ;
+// 0 pour toute autre livraison (lettre du fournisseur, barème, saisie du manager, tarif sans trace, source non établie : seule une facture vérifiée confirme, Q16 et décision du gérant, fiche #813 réponse 4),
+// 0 pour une couche de reprise de chaîne interrompue (Q18) ; le stock du point zéro et une couche sans information d'origine gardent 1 (comportement d'avant, à arbitrer par le gérant). Chaque couche GARDE sa part d'un mois sur l'autre
+// (couchesFin -> couchesAttendues). Au prix moyen pondéré (GNR), la part est la fraction des litres du stock qui vient de couches confirmées.
+function partDeCouche(c) {
+  if (c.partConfirmee !== undefined && c.partConfirmee !== null) return fr(c.partConfirmee);
+  if (c.confirmee === false) return ZERO;
+  return (c.cas || (c.etat && c.etat !== 'confirme' ? c.etat : null)) ? ZERO : UN;
 }
+function lireCouches(liste, origine) {
+  return (liste || []).map((c) => ({ litres: fr(c.litres), cout: estNul(c.cout) ? null : fr(c.cout), cas: c.cas || (c.etat && c.etat !== 'confirme' ? c.etat : null) || null, origine: c.origine || origine, ligneId: c.ligneId || null, partConfirmee: partDeCouche(c) }));
+}
+const partDe = (c) => (c.partConfirmee === undefined || c.partConfirmee === null ? UN : c.partConfirmee);
 // UNE SEULE routine de sortie (fiche 3.6, règle 6) : sert à la valorisation affichée, à la pile attendue, aux scénarios et à la référence.
 // Fait sortir `litres` à partir de la position `debut` de la pile ; rend les parts, la position suivante et les litres sans couche.
 function sortir(pile, debut, litres) {
@@ -162,7 +178,7 @@ function sortir(pile, debut, litres) {
     const finC = pos.plus(c.litres);
     if (finC.cmp(cur) > 0) {
       const de = maxFr(pos, cur), dispo = finC.moins(de), pris = minFr(dispo, reste);
-      if (pris.signe() > 0) { parts.push({ litres: pris, cout: c.cout, cas: c.cas, origine: c.origine, ligneId: c.ligneId }); reste = reste.moins(pris); cur = cur.plus(pris); }
+      if (pris.signe() > 0) { parts.push({ litres: pris, cout: c.cout, cas: c.cas, origine: c.origine, ligneId: c.ligneId, partConfirmee: partDe(c) }); reste = reste.moins(pris); cur = cur.plus(pris); }
     }
     pos = finC;
   }
@@ -216,8 +232,8 @@ function restant(pile, vendus) {   // couches restantes après la sortie de `ven
     if (finC.cmp(vendus) > 0) {
       const reste = finC.moins(maxFr(pos, vendus));
       const l = out[out.length - 1];
-      if (l && ((l.cout === null && c.cout === null) || (l.cout && c.cout && l.cout.egal(c.cout)))) { l.litres = l.litres.plus(reste); if (c.cas) l.cas = l.cas || c.cas; }
-      else out.push({ litres: reste, cout: c.cout, cas: c.cas, origine: 'stock_du_1er', ligneId: null });
+      if (l && ((l.cout === null && c.cout === null) || (l.cout && c.cout && l.cout.egal(c.cout))) && l.partConfirmee.egal(partDe(c))) { l.litres = l.litres.plus(reste); if (c.cas) l.cas = l.cas || c.cas; }
+      else out.push({ litres: reste, cout: c.cout, cas: c.cas, origine: 'stock_du_1er', ligneId: null, partConfirmee: partDe(c) });
     }
     pos = finC;
   }
@@ -241,9 +257,9 @@ function sourceDuTarif(t) {
 
 // ---------- chaîne du prix moyen pondéré (GNR, fiche 3.3 et 3.5) ----------
 // stockBase : litres au point de départ (niveau mesuré L ou niveau attendu A). Rend { ok, ventes, couts, coutFinal, stockFin } ou { ok:false, motif, ... }.
-function chaineGnr(ctx, stockBase, coutInitial) {
+function chaineGnr(ctx, stockBase, coutInitial, partInitiale) {
   const livs = ctx.livraisons, ventes = ctx.ventes;
-  let cout = coutInitial, stock = stockBase;
+  let cout = coutInitial, stock = stockBase, part = partInitiale === undefined ? UN : partInitiale;   // part : fraction des litres du stock qui vient de couches confirmées
   const res = [], casGlobaux = new Set(), controles = []; let total = ZERO;
   const ordre = livs.slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   let iv = 0;
@@ -254,7 +270,7 @@ function chaineGnr(ctx, stockBase, coutInitial) {
       const cas = v.litres.signe() > 0 && ordre.some((l) => l.date === v.date) ? ['livraison_dans_le_quart'] : [];
       cas.forEach((c) => casGlobaux.add(c));
       const c = v.litres.fois(cout); total = total.plus(c);
-      res.push({ id: v.id, date: v.date, quart: v.quart, litres: v.litres, parts: [{ litres: v.litres, cout, cas: null, origine: 'stock_du_1er', ligneId: null }], cout: c, cas });
+      res.push({ id: v.id, date: v.date, quart: v.quart, litres: v.litres, parts: [{ litres: v.litres, cout, cas: null, origine: 'stock_du_1er', ligneId: null, partConfirmee: cas.length ? ZERO : part }], cout: c, cas });   // livraison dans le quart : ordre inconnu, vente non confirmée
       if (v.position === 'apres') stock = stock.moins(v.litres);
     }
     return { ok: true };
@@ -275,11 +291,13 @@ function chaineGnr(ctx, stockBase, coutInitial) {
     if (cl === null) { if (cout === null) return { ok: false, motif: 'cout_livraison_inconnu', dateLivraison: l.date }; cl = cout; casGlobaux.add('livraison_sans_cout'); }
     else if (l.cas) casGlobaux.add(l.cas);
     const nouveauStock = stock.plus(l.litres);
+    const confirmesAvant = stock.signe() > 0 ? stock.fois(part) : ZERO, confirmesApres = confirmesAvant.plus(l.confirmee ? l.litres : ZERO);
+    if (nouveauStock.signe() > 0) part = confirmesApres.sur(nouveauStock);
     cout = (cout === null || stock.signe() === 0) ? cl : stock.fois(cout).plus(l.litres.fois(cl)).sur(nouveauStock);
     stock = nouveauStock;
   }
   const r = sortirVentesJusqua('9999-12-31'); if (!r.ok) return r;
-  return { ok: true, ventes: res, total, coutFinal: cout, cas: [...casGlobaux], controles };
+  return { ok: true, ventes: res, total, coutFinal: cout, partFinale: part, cas: [...casGlobaux], controles };
 }
 
 // ---------- la fonction ----------
@@ -329,7 +347,7 @@ function coutDesVentesDuMois(e) {
     return {
       statut: 'non_calculable', motif, ventes: [], couchesFin: null, couchesFinEnregistrees: null, chaineEnregistreeComplete: false, litresAExpliquer: null,
       synthese: Object.assign({}, sortieBase, {
-        etat: 'non_calculable', motifs: [motif], libelleMotif: libelleMotif(motif, Object.assign({ nom, carburant }, extra.ctx || {})), causesEstime: [], couverture,
+        etat: 'non_calculable', motifs: [motif], libelleMotif: libelleMotif(motif, Object.assign({ nom, carburant }, extra.ctx || {})), causesEstime: [], causesQuantite: [], causesOrigineCout: [], couverture,
         litresVendusConnus: extra.litresVendusConnus || ZERO.nombre(), litresNonCouverts: litresHorsCalcul.nombre(), coutReference: null, coutCalcule: null,
         effetTarif: { disponible: false, motif }, effetEcart: { disponible: false, motif },
         soldeAExpliquer: { litres: null, ecartNouveauL: null, historique: (e.historiqueSoldes || []).slice(), motif },
@@ -338,6 +356,8 @@ function coutDesVentesDuMois(e) {
     };
   };
 
+  // ----- 0. stock de départ incohérent (décision 5 du gérant, arbitrage de Guardian du 01/01) : SEUL ce carburant est non calculable, et SEULEMENT le mois du point zéro (chaîne interrompue là : la Q18 reprend aux mois suivants), avec un motif nommé ; jamais ignoré en silence, jamais tout l'écran -----
+  if (e.stockDepartIncoherent) return refus('stock_depart_incoherent');
   // ----- 1. méthode : aucun défaut -----
   if (methode !== FIFO && methode !== PMP) return refus('methode_non_definie');
 
@@ -345,7 +365,7 @@ function coutDesVentesDuMois(e) {
   const relv = e.releveDu1er && !estNul(e.releveDu1er.litres) ? { litres: fr(e.releveDu1er.litres), date: e.releveDu1er.date || null, dateMesure: e.releveDu1er.dateMesure || e.releveDu1er.date || null } : null;
   let attendues, enregistrees, repriseChaine = false, controleJauge = [];
   if (graine) {
-    attendues = [{ litres: graine.litres, cout: graine.cout, cas: null, origine: 'stock_du_1er', ligneId: null }];
+    attendues = [{ litres: graine.litres, cout: graine.cout, cas: null, origine: 'stock_du_1er', ligneId: null, partConfirmee: UN }];
     enregistrees = copierPile(attendues);
   } else if (e.couchesAttendues && e.couchesAttendues.length) {
     attendues = lireCouches(e.couchesAttendues, 'stock_du_1er');
@@ -356,13 +376,13 @@ function coutDesVentesDuMois(e) {
     if (!relv) return refus('stock_du_1er_absent', { ctx: { dateRelevee: mois + '-01' } });
     if (estNul(e.chaineInterrompue.prixMoisPrecedent)) return refus('tarif_mois_precedent_absent');
     const fermee = sommeFr(incluses.filter((v) => v.position === 'avant').map((v) => v.litres));   // ventes déjà sorties du niveau mesuré : le stock d'ouverture les contient
-    attendues = [{ litres: relv.litres.plus(fermee), cout: fr(e.chaineInterrompue.prixMoisPrecedent), cas: 'chaine_interrompue:' + e.chaineInterrompue.mois, origine: 'stock_du_1er', ligneId: null }];
+    attendues = [{ litres: relv.litres.plus(fermee), cout: fr(e.chaineInterrompue.prixMoisPrecedent), cas: 'chaine_interrompue:' + e.chaineInterrompue.mois, origine: 'stock_du_1er', ligneId: null, partConfirmee: ZERO }];
     enregistrees = copierPile(attendues);
     repriseChaine = true;
   } else return refus('stock_initial_absent');
 
   // livraisons du mois (hors point zéro si premier mois)
-  const livraisonsBrutes = (e.livraisons || []).map((l) => ({ date: l.date, litres: fr(l.litres), cout: estNul(l.cout) ? null : fr(l.cout), cas: l.cas || (l.etat && l.etat !== 'confirme' ? l.etat : null) || null, ligneId: l.ligneId || null, position: l.position || null, jaugeAvantL: estNul(l.jaugeAvantL) ? null : fr(l.jaugeAvantL) }));
+  const livraisonsBrutes = (e.livraisons || []).map((l) => ({ date: l.date, litres: fr(l.litres), cout: estNul(l.cout) ? null : fr(l.cout), cas: l.cas || (l.etat && l.etat !== 'confirme' ? l.etat : null) || null, ligneId: l.ligneId || null, confirmee: !estNul(l.cout) && !!l.ligneId && traces[l.ligneId] === 'facture', position: l.position || null, jaugeAvantL: estNul(l.jaugeAvantL) ? null : fr(l.jaugeAvantL) }));
   // Point zéro (3.9) : une livraison POSTÉRIEURE à la mesure du point zéro compte ; une livraison d'avant la mesure est déjà dans le stock mesuré ; sans heure, elle est écartée et signalée.
   const livraisonComptee = (l) => !graine || l.date > graine.date || (l.date === graine.date && l.position === 'apres');
   const livraisonDuPointZero = graine ? livraisonsBrutes.some((l) => l.date === graine.date && l.position !== 'apres' && l.position !== 'avant') : false;
@@ -398,7 +418,7 @@ function coutDesVentesDuMois(e) {
   // ----- 5. valorisation -----
   const litresLivres = sommeFr(livraisons.map((l) => l.litres));
   let sansCouche = ZERO;
-  let quartPZ = null, valAffichee, valPile, scen = null, ventesSortie, coutTotal, pileAffichee, pileEnr, alt = null, cas = new Set(), coutFinalPmp = null;
+  let quartPZ = null, valAffichee, valPile, scen = null, ventesSortie, coutTotal, pileAffichee, pileEnr, alt = null, cas = new Set(), coutFinalPmp = null, partFinalePmp = UN;
 
   // livraisons -> couches
   const pileLivraisons = (pileDepart) => {
@@ -406,7 +426,7 @@ function coutDesVentesDuMois(e) {
     livraisons.forEach((l) => {
       let cout = l.cout, c = l.cas;
       if (cout === null) { const prec = p.length ? p[p.length - 1].cout : null; cout = prec; c = 'livraison_sans_cout'; }
-      p.push({ litres: l.litres, cout, cas: c, origine: 'livraison', ligneId: l.ligneId });
+      p.push({ litres: l.litres, cout, cas: c, origine: 'livraison', ligneId: l.ligneId, partConfirmee: l.confirmee ? UN : ZERO });
     });
     return p;
   };
@@ -456,15 +476,16 @@ function coutDesVentesDuMois(e) {
     const Tl = T; const coutInit = Tl.signe() > 0 ? sommeFr(attendues.map((c) => c.litres.fois(c.cout || ZERO))).sur(Tl) : null;
     if (attendues.some((c) => c.cout === null)) return refus('stock_initial_absent');
     const depart = base ? (base.litres) : Tl.moins(Sclos);
-    const chaine = chaineGnr(ctxGnr, depart, coutInit);
+    const partInit = Tl.signe() > 0 ? sommeFr(attendues.map((c) => c.litres.fois(partDe(c)))).sur(Tl) : UN;
+    const chaine = chaineGnr(ctxGnr, depart, coutInit, partInit);
     if (!chaine.ok) return refus(chaine.motif, { ctx: { dateLivraison: chaine.dateLivraison } });
     (chaine.cas || []).forEach((c) => cas.add(c));
-    ventesSortie = chaine.ventes; coutTotal = chaine.total; coutFinalPmp = chaine.coutFinal; controleJauge = chaine.controles;
+    ventesSortie = chaine.ventes; coutTotal = chaine.total; coutFinalPmp = chaine.coutFinal; partFinalePmp = chaine.partFinale; controleJauge = chaine.controles;
     const total = litresDe(attendues).plus(litresLivres);
     if (litresVendusConnus.cmp(total) > 0) sansCouche = litresVendusConnus.moins(total);
     // la chaîne calculée sur le niveau ATTENDU (A) sert à mesurer l'effet de l'écart : même routine, autre point de départ
     if (ecart.disponible && livraisons.length) {
-      const chA = chaineGnr(ctxGnr, Amax, coutInit);
+      const chA = chaineGnr(ctxGnr, Amax, coutInit, partInit);
       if (chA.ok) alt = chA;
     }
     pileAffichee = null;
@@ -475,6 +496,9 @@ function coutDesVentesDuMois(e) {
     r.synthese.litresNonCouverts = litresHorsCalcul.plus(sansCouche).nombre();
     return r;
   }
+
+  // litres de chaque vente qui viennent de couches confirmées (fraction exacte) : la part CONFIRMÉE du coût d'achat, indépendante des causes de quantité
+  ventesSortie.forEach((v) => { v.litresConfirmes = sommeFr(v.parts.map((p) => p.litres.fois(partDe(p)))); });
 
   // ----- 6. causes d'estimation -----
   ventesSortie.forEach((v) => v.cas.forEach((c) => cas.add(c)));
@@ -576,6 +600,9 @@ function coutDesVentesDuMois(e) {
     const coutEurExact = sommeFr(parCouche.map((c) => c.exact.coutEur));
     const coutRef = litresVendusConnus.fois(tarif.prixFr);
     if (src.code === 'origine_a_confirmer' && !coutEurExact.egal(ZERO)) causes.add('origine_prix_a_confirmer');   // le montant reste dans le calcul ; le mois n'est plus « calculé »
+    // Un barème, ou une saisie du manager sans lettre ni barème, ne CONFIRME JAMAIS un coût (Q16 et décision 4 du gérant, arbitrage de Guardian du 01/01) : seule une facture vérifiée confirme, et seulement les lignes qu'elle couvre.
+    // Tant qu'une livraison vendue ce mois-là tire son coût d'un tel tarif sans trace « facture » sur sa ligne, le mois est estimé (source « Prix de gros maximal »), que le coût de la ligne égale ou non le prix du tarif.
+    if (parCouche.some((c) => c.origine === 'livraison' && c.litres > 0 && SOURCES_QUI_NE_CONFIRMENT_JAMAIS.indexOf(c.source.code) >= 0)) causes.add('origine_prix_a_confirmer');
     effetTarif = { disponible: true, sourceTarif: src, coutEur: coutEurExact.euros(), margeEur: coutEurExact.oppose().euros(), parCouche, exact: { coutEur: coutEurExact, margeEur: coutEurExact.oppose(), coutReference: coutRef } };
   }
 
@@ -587,11 +614,11 @@ function coutDesVentesDuMois(e) {
   } else {
     const fin = litresDe(attendues).plus(litresLivres).moins(litresVendusConnus);
     const finEnr = litresDe(enregistrees).plus(litresLivres).moins(litresVendusConnus);
-    couchesFin = [{ litres: fin, cout: coutFinalPmp, cas: casCouchePmp, origine: 'stock_du_1er', ligneId: null }];
-    couchesFinEnr = [{ litres: finEnr, cout: coutFinalPmp, cas: casCouchePmp, origine: 'stock_du_1er', ligneId: null }];
+    couchesFin = [{ litres: fin, cout: coutFinalPmp, cas: casCouchePmp, origine: 'stock_du_1er', ligneId: null, partConfirmee: partFinalePmp }];
+    couchesFinEnr = [{ litres: finEnr, cout: coutFinalPmp, cas: casCouchePmp, origine: 'stock_du_1er', ligneId: null, partConfirmee: partFinalePmp }];
   }
   // fin de mois « estimée » : le coût d'une couche porte son cas
-  const sortieCouches = (p) => p.map((c) => ({ litres: c.litres, cout: c.cout, cas: c.cas || null }));
+  const sortieCouches = (p) => p.map((c) => ({ litres: c.litres, cout: c.cout, cas: c.cas || null, partConfirmee: partDe(c) }));
 
   // ----- 10. solde à expliquer (3.13) : L - A_enr - E, jamais une somme -----
   const historique = (e.historiqueSoldes || []).map((h) => ({ mois: h.mois, litres: h.litres }));
@@ -615,9 +642,11 @@ function coutDesVentesDuMois(e) {
   // ----- 11. synthèse -----
   const causesListe = [...causes];
   const etat = causesListe.length ? 'estime' : 'calcule';
+  const causesQuantite = causesListe.filter((c) => CAUSES_QUANTITE.indexOf(c) >= 0), causesOrigineCout = causesListe.filter((c) => CAUSES_QUANTITE.indexOf(c) < 0);
+  const litresConfirmesCout = sommeFr(ventesSortie.map((v) => v.litresConfirmes));
   const coutReference = tarif ? litresVendusConnus.fois(tarif.prixFr) : null;
   const synthese = Object.assign({}, sortieBase, {
-    etat, motifs: [], causesEstime: causesListe, libellesCauses: causesListe.map((c) => (c === 'chaine_interrompue' ? libelleChaineInterrompue(moisInterrompu) : (LIBELLES_CAUSES[c] || c))), couverture,
+    etat, motifs: [], causesEstime: causesListe, causesQuantite, causesOrigineCout, confirmationCout: { litresConfirmes: litresConfirmesCout.nombre(), litresVendus: litresVendusConnus.nombre(), exact: { litresConfirmes: litresConfirmesCout } }, libellesCauses: causesListe.map((c) => (c === 'chaine_interrompue' ? libelleChaineInterrompue(moisInterrompu) : (LIBELLES_CAUSES[c] || c))), couverture,
     litresVendusConnus: litresVendusConnus.nombre(), litresNonCouverts: litresHorsCalcul.nombre(),
     coutReference: coutReference ? coutReference.euros() : null, coutCalcule: coutTotal.euros(),
     effetTarif, effetEcart, soldeAExpliquer: solde, quartDuPointZero: quartPZ, controleJaugeAvantLivraison: controleJauge,
@@ -626,7 +655,7 @@ function coutDesVentesDuMois(e) {
   });
   return {
     statut: 'ok', motif: null,
-    ventes: ventesSortie.map((v) => ({ id: v.id, date: v.date, quart: v.quart, litres: v.litres.nombre(), coutEur: v.cout.euros(), coutParLitre: v.litres.signe() ? v.cout.sur(v.litres) : null, parts: v.parts.map((p) => ({ litres: p.litres, cout: p.cout, cas: p.cas })), cas: v.cas, exact: { cout: v.cout } })),
+    ventes: ventesSortie.map((v) => ({ id: v.id, date: v.date, quart: v.quart, litres: v.litres.nombre(), litresConfirmes: v.litresConfirmes.nombre(), coutEur: v.cout.euros(), coutParLitre: v.litres.signe() ? v.cout.sur(v.litres) : null, parts: v.parts.map((p) => ({ litres: p.litres, cout: p.cout, cas: p.cas })), cas: v.cas, exact: { cout: v.cout, litresConfirmes: v.litresConfirmes } })),
     couchesFin: sortieCouches(couchesFin), couchesFinEnregistrees: sortieCouches(couchesFinEnr), chaineEnregistreeComplete: chaineComplete && chaineEnrOk,
     litresAExpliquer: effetEcart.disponible && !effetEcart.intervalle ? effetEcart.litresAExpliquer : null,
     synthese,
@@ -658,7 +687,7 @@ function phraseEcart(ev, k) {
   return { texte: 'Si les ' + N + ' L manquants provenaient de l\'ancien stock, la marge serait ' + sens(o) + ' de ' + fmtEur(o) + ' au plus.', borne: o.euros(), sens: o.signe() > 0 ? 'superieure' : 'inferieure', auPlus: true };
 }
 
-const API = { libelleChaineInterrompue, coutDesVentesDuMois, classerVentes, heureLocale, minutesDe, sourceDuTarif, sortir, retirer, METHODES_COUT_CARBURANT, LIBELLES_SOURCE_TARIF, LIBELLES_CAUSES, LIBELLE_PRIX_ACHAT_MANQUANT, LIBELLE_JAUGEAGE, libelleMotif, Fr, fr, UNITE, SEUIL_ECART_PCT, MOIS_NOMS };
+const API = { CAUSES_QUANTITE, libelleChaineInterrompue, coutDesVentesDuMois, classerVentes, heureLocale, minutesDe, sourceDuTarif, sortir, retirer, METHODES_COUT_CARBURANT, LIBELLES_SOURCE_TARIF, LIBELLES_CAUSES, LIBELLE_PRIX_ACHAT_MANQUANT, LIBELLE_JAUGEAGE, libelleMotif, Fr, fr, UNITE, SEUIL_ECART_PCT, MOIS_NOMS };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 global.NexusCarburantCoutCouches = API;
 })(typeof window !== 'undefined' ? window : globalThis);

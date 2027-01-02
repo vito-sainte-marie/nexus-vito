@@ -78,14 +78,17 @@ function ecarts(attendu, reel, m) {
   const confirmee = await mesurer(page, rendu(N, A));
   assert.deepStrictEqual(ecarts(attendu, confirmee), [], 'recette confirmée');
   // 3. Même scène AVEC un stock initial du GNR valorisé au coût de la dernière facture (confirmé) par la facture (point zéro posé) : toujours identique, aucune mention, aucun montant changé.
-  const graine = { gnr: { cout: 1.06, litresStock: 3500, dateRef: '2026-11-01' } };
-  const initialConfirme = await mesurer(page, rendu(N, A, { stocksInitiaux: graine }));
+  // LOT 2 : le stock initial du GNR est le POINT ZÉRO de l'instantané (GNR 2 000 L à 1,06 € au 31/10, facturé, confirmé) ; la scène est celle de la recette, dont les montants sont ceux de la maquette.
+  const graine = { instantane: O.instantaneRecette() };
+  const initialConfirme = await mesurer(page, rendu(N, A, graine));
   assert.deepStrictEqual(ecarts(attendu, initialConfirme), [], 'stock initial du GNR valorisé au coût de la dernière facture (confirmé)');
   assert.strictEqual(norm(initialConfirme.texte).join('|'), norm(confirmee.texte).join('|'), 'le point zéro confirmé ne change aucun texte ni aucun montant du premier écran');
   // 4. Part estimée À L'AVENIR (décision du gérant du 30/12, 19:58, exception à la règle 3.1 limitée à cette carte) : UNE SEULE mention au premier niveau (la note d'aide), les pastilles par chiffre dans le détail.
   //    Scènes construites SANS le stock initial : une livraison reçue pendant le quart (coût estimé) et une livraison sans coût (réception sans facture). Valeurs fictives.
-  const l1 = O.livraisonsRecette(); l1.go.push(O.livraison('2026-12-10', 1.61));
-  const l2 = O.livraisonsRecette(); l2.go.push(O.livraison('2026-12-10', null, { override: false }));
+  // livraison reçue pendant le quart : du GNR livré le 10/12, jour de vente de GNR (prix moyen, ordre inconnu : coût estimé) ; livraison sans coût : du GO livré le 10/12 sans prix d'achat
+  const recu = (c, q, cout) => ({ id: 'rec-' + c + '-1210', date_visite: '2026-12-10', heure_debut: '14:00', carburant: c, quantite_mesuree_l: q, cout_achat_par_litre: cout, jaugeage_avant_l: null });
+  const l1 = { instantane: O.instantaneRecette({}, {}) }; l1.instantane.receptions.push(recu('gnr', 5000, 1.15));
+  const l2 = { instantane: O.instantaneRecette({}, {}) }; l2.instantane.receptions.push(recu('go', 5000, null));
   const attendEstime = (m, nom) => {
     const f = ecarts(attendu, m).filter((x) => !/^texte de la maquette absent/.test(x) && !/pastille|mot estimé|note « estimée »/.test(x));
     assert.deepStrictEqual(f, [], nom);
@@ -94,8 +97,8 @@ function ecarts(attendu, reel, m) {
     assert.ok(/Marge brute : [^\n]*estimée/.test(m.texteDetail) && /Variation : [^\n]*estimé/.test(m.texteDetail), nom + ' : états de la marge brute et de la variation dans le détail');
     assert.ok(m.detail.estimes >= 1 && m.detail.confirmes >= 1, nom + ' : les états par chiffre sont dans le détail (' + JSON.stringify(m.detail) + ')');
   };
-  const e1 = await mesurer(page, rendu(N, A, { livraisons: l1 })); attendEstime(e1, 'livraison reçue pendant le quart');
-  const e2 = await mesurer(page, rendu(N, A, { livraisons: l2 })); attendEstime(e2, 'livraison sans coût');
+  const e1 = await mesurer(page, rendu(N, A, l1)); attendEstime(e1, 'livraison reçue pendant le quart');
+  const e2 = await mesurer(page, rendu(N, A, l2)); attendEstime(e2, 'livraison sans coût');
   assert.strictEqual(confirmee.detail.estimes, 0, 'scène confirmée : aucune pastille « estimé » même dans le détail'); assert.ok(confirmee.detail.confirmes >= 1 && /Marge brute : [^\n]*confirmée/.test(confirmee.texteDetail), 'scène confirmée : les états « confirmé » sont dans le détail');
   console.log('OK : première écran confirmé identique à la maquette #795 (' + attendu.length + ' lignes comparées), avec et sans point zéro confirmé');
 
@@ -129,7 +132,7 @@ function ecarts(attendu, reel, m) {
     const c = A.split(a).length - 1; assert.strictEqual(c, 1, 'mutant « ' + nom + ' » : motif trouvé ' + c + ' fois');
     let a2 = a, b2 = bb; if (nom.indexOf('note d\'aide disparaît') >= 0) b2 = bb.replace("(EE.totalEstime || EE.variationEstimee", "(EE.totalEstime || EE.variationEstimee");
     const af = A.replace(a2, b2).replace(nom.indexOf('disparaît') >= 0 ? "|| EE.ecartReferenceEstime) html +=" : '§§', nom.indexOf('disparaît') >= 0 ? "|| EE.ecartReferenceEstime)) html +=" : '§§');
-    const scenes = [rendu(N, af, { stocksInitiaux: graine }), rendu(N, af, { livraisons: l1 })];
+    const scenes = [rendu(N, af, graine), rendu(N, af, l1)];
     const ms = [await mesurer(page, scenes[0]), await mesurer(page, scenes[1])];
     let tue = ecarts(attendu, ms[0]).length > 0 || ms[0].detail.estimes > 0 || ms[0].detail.confirmes < 1;
     try { attendEstime(ms[1], 'm'); } catch (e) { tue = true; }

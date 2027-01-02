@@ -24,10 +24,11 @@ function rendus(srcAff) {
   const fen = {}; const MG = O.chargerModule(O.SRC.noyau, fen); fen.NexusCarburantMarge = MG; fen.NexusFormats = O.chargerModule(O.lire('nexus-formats-fr.js'), {});
   const A = O.chargerModule(srcAff, fen);
   const run = (s) => MG.analyserMarge(O.entreesRecette(M, Q, s));
-  const l = O.livraisonsRecette(); l.go.push(O.livraison('2026-12-10', 1.61));
+  // coût estimé : du GNR livré le 10/12, jour de vente de GNR (prix moyen, ordre inconnu). LOT 2 : la scène vient de l'instantané (le coût estimé ne vient plus d'une livraison de l'ancien chemin).
+  const inst = O.instantaneRecette(); inst.receptions.push({ id: 'rec-gnr-1210', date_visite: '2026-12-10', heure_debut: '14:00', carburant: 'gnr', quantite_mesuree_l: 5000, cout_achat_par_litre: 1.1, jaugeage_avant_l: null });
   return {
     confirmee: A.rendre({ type: 'mois', resultat: run() }),
-    estimee: A.rendre({ type: 'mois', resultat: run({ livraisons: l }) }),
+    estimee: A.rendre({ type: 'mois', resultat: run({ instantane: inst }) }),
   };
 }
 

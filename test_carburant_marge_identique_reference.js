@@ -6,6 +6,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const O = require('./marge-outils-epreuves.js');
+const { assemblageAncien } = require('./marge-assemblage-ancien-reference.js');
 const REF_CHEMIN = path.join(__dirname, 'docs', 'conception', 'maquettes', 'marge-stock-carburant-calculs.js');
 const REF_TXT = fs.readFileSync(REF_CHEMIN, 'utf8').split('\n');
 const REF = require(REF_CHEMIN);
@@ -75,7 +76,7 @@ const CAS = {
 
 // Chemin de bout en bout : les lignes lues (quarts, livraisons, tarifs) passent par l'assemblage de production et retrouvent les valeurs de la fiche.
 function recetteDeBoutEnBout(prod) {
-  const r = prod.analyserMarge(O.entreesRecette(M, Q));
+  const r = assemblageAncien(prod)(O.entreesRecetteAncienne(M, Q));   // l'ANCIEN assemblage (déplacé hors de la production au lot 2) : ce cas protège l'ancien noyau, ses attentes sont celles d'avant
   const A = r.analyse, e = (f) => Math.round(f.euros() * 1e6) / 1e6;
   return { ref: e(A.margeRef), per: e(A.margePer), litres: String(A.litresPer), ct: Math.round(A.ctParLitre * 100) / 100, ecart: e(A.ecartReference), variation: e(A.variation),
     go: [e(A.parCarburant.go.per.marge), e(A.parCarburant.go.effets.vente), e(A.parCarburant.go.effets.achat), e(A.parCarburant.go.effets.volume)],

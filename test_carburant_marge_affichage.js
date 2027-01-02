@@ -43,8 +43,9 @@ function cas(srcAffichage, srcNoyau) {
   t('phrase fixe de l\'aide : prix sans taxe', () => { assert.ok(tRec.includes('Prix sans taxe : la marge est la différence entre le prix de vente et le coût d\'achat, avant remises fournisseur.')); });
 
   // ---- estimé : la mention est écrite à côté de chaque chiffre estimé, cartes ET tableaux ----
-  const l = O.livraisonsRecette(); l.go.push(O.livraison('2026-12-10', 1.61));
-  const est = run({ livraisons: l }), hEst = A.rendre({ type: 'mois', resultat: est }), tEst = sansNbsp(texte(hEst));
+  // GO sans lettre du fournisseur : son coût est « à confirmer » (estimé) ; le SP95 et le GNR restent confirmés
+  const goSansLettre = () => O.instantaneRecette({ traces: O.instantaneRecette().traces.filter(t => t.cible_type === 'ligne_reception' || String(t.tarif_id).indexOf('-go-') < 0) });
+  const est = run({ instantane: goSansLettre() }), hEst = A.rendre({ type: 'mois', resultat: est }), tEst = sansNbsp(texte(hEst));
   // Décision du gérant (30/12, 19:58, exception à la règle 3.1 limitée à cette carte) : AUCUNE pastille au premier niveau, UNE note d'aide, les états par chiffre dans le détail.
   const sansDetails = (h) => h.replace(/<details[\s\S]*?<\/details>/g, ''), details = (h) => (h.match(/<details[\s\S]*?<\/details>/g) || []).join('');
   const premier = sansNbsp(sansDetails(hEst)), detail = sansNbsp(details(hEst));
@@ -70,7 +71,7 @@ function cas(srcAffichage, srcNoyau) {
   });
   t('coût estimé : la note d\'aide unique renvoie au détail', () => { assert.ok(tEst.includes('Une part est estimée (coût d\'achat ou prix de vente pas encore connu avec certitude) : l\'état de chaque chiffre est indiqué dans « Détail des marges » et « Expliquer l\'écart ».')); });
   t('effets estimés : l\'état « estimé » suit chaque effet concerné, dans le détail de la variation', () => {
-    const t0 = O.tarifsRecette(); const r = run({ tarifs: t0, livraisons: (() => { const x = O.livraisonsRecette(); x.go = x.go.map(y => ({ ...y, override: false, sourceId: 'zz' })); return x; })() });
+    const t0 = O.tarifsRecette(); const r = run({ tarifs: t0, instantane: goSansLettre() });
     const h = sansNbsp(A.rendre({ type: 'mois', resultat: r })), d = sansNbsp(details(A.rendre({ type: 'mois', resultat: r })));
     assert.ok(!/marge-mention/.test(sansNbsp(sansDetails(A.rendre({ type: 'mois', resultat: r })))), 'aucune pastille au premier niveau');
     assert.ok(/GO : Vente [^<]*<span[^>]*>(estimé|confirmé)<\/span>, Achat [^<]*<span class="marge-mention" data-etat="estime">estimé</.test(d), 'au moins l\'effet Achat du GO est estimé, dans le détail');
@@ -100,8 +101,8 @@ function cas(srcAffichage, srcNoyau) {
     assert.ok(tt.includes('Prix de vente retrouvé des quarts de 12/2026 (à confirmer, rien n\'est enregistré) : GO 1,754 €/L, SP95 1,765 €/L'), tt.slice(tt.indexOf('Prix de vente retrouvé'), tt.indexOf('Prix de vente retrouvé') + 140));
   });
   t('marge indisponible (aucun coût) : rien n\'est calculé ni affiché comme marge', () => {
-    const x = O.livraisonsRecette(); x.go = []; x.sp95 = []; x.gnr = [];
-    const h = A.rendre({ type: 'mois', resultat: run({ livraisons: x }) }); const tt = sansNbsp(texte(h));
+    const x = O.instantaneRecette({ pointZero: null, releves: [] });
+    const h = A.rendre({ type: 'mois', resultat: run({ instantane: x }) }); const tt = sansNbsp(texte(h));
     assert.ok(tt.includes('Marge indisponible') && tt.includes('GO, SP95 et GNR : coût du stock inconnu')); assert.ok(!h.includes('marge-gros'), 'aucun chiffre de marge');
   });
   t('référence incomplète : « Comparaison indisponible » avec le motif, la marge de la période reste affichée', () => {

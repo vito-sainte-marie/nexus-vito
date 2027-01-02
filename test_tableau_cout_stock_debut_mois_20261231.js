@@ -10,9 +10,17 @@ const Module = require('module');
 
 const FICHIER = path.join(__dirname, 'outils', 'tableau-cout-stock-debut-mois.js');
 const SRC = fs.readFileSync(FICHIER, 'utf8');
+// L'assemblage (validation, entrées d'un mois, série de mois) est un module PUR PARTAGÉ avec le chargement en mémoire de l'écran : les mutants visent les DEUX fichiers.
+const FICHIER_I = path.join(__dirname, 'nexus-carburant-cout-instantane.js');
+const SRC_I = fs.readFileSync(FICHIER_I, 'utf8');
+let INST_COURANT = SRC_I;
 const EXEMPLE = path.join(__dirname, 'docs', 'conception', 'marge-cout-stock-debut-mois-exemple-fictif.json');
 const DOC = path.join(__dirname, 'docs', 'conception', 'marge-cout-stock-debut-mois-instantane.md');
-function charger(texte) { const m = new Module(FICHIER, module); m.filename = FICHIER; m.paths = Module._nodeModulePaths(path.dirname(FICHIER)); m._compile(texte, FICHIER); return m.exports; }
+function chargerInstantane(texteI) {
+  const mi = new Module(FICHIER_I, module); mi.filename = FICHIER_I; mi.paths = Module._nodeModulePaths(path.dirname(FICHIER_I)); mi._compile(texteI, FICHIER_I); mi.loaded = true;
+  require.cache[FICHIER_I] = mi; INST_COURANT = texteI;
+}
+function charger(texte, texteI) { chargerInstantane(texteI === undefined ? SRC_I : texteI); const m = new Module(FICHIER, module); m.filename = FICHIER; m.paths = Module._nodeModulePaths(path.dirname(FICHIER)); m._compile(texte, FICHIER); return m.exports; }
 const copie = (x) => JSON.parse(JSON.stringify(x));
 const exemple = () => copie(JSON.parse(fs.readFileSync(EXEMPLE, 'utf8')));
 const ligne = (calc, mois, c) => calc.lignes.find((l) => l.mois === mois && l.carburant === c);
@@ -27,7 +35,10 @@ const ep = (nom, f) => EPREUVES.push([nom, f]);
 ep('1 : aucune connexion : ni base, ni client, ni réseau, ni commande exécutée', (T, texte) => {
   const sans = texte.replace(/\/\/[^\n]*/g, '');
   const requis = [...sans.matchAll(/require\(\s*['"]([^'"]+)['"]\s*\)/g)].map((m) => m[1]).sort();
-  assert.deepStrictEqual(requis, ['../nexus-carburant-cout-couches.js', 'fs', 'path'], 'seuls fs, path et le module pur sont chargés');
+  assert.deepStrictEqual(requis, ['../nexus-carburant-cout-couches.js', '../nexus-carburant-cout-instantane.js', 'fs', 'path', 'vm'], 'seuls fs, path, vm (bac à sable de la qualification des journées, sans réseau) et les deux modules purs sont chargés');
+  const sansI = INST_COURANT.replace(/\/\/[^\n]*/g, '');
+  assert.deepStrictEqual([...sansI.matchAll(/require\(\s*['"]([^'"]+)['"]\s*\)/g)].map((m) => m[1]), ['./nexus-carburant-cout-couches.js'], 'le module partagé ne charge que la fonction pure : ni fs, ni réseau');
+  assert.ok(!/\bfetch\s*\(|XMLHttpRequest|child_process|process\.env|@supabase|createClient|\.rpc\(|\.from\(|\bfs\./.test(sansI), 'le module partagé n\'a aucun accès interdit');
   assert.ok(!/\bfetch\s*\(|XMLHttpRequest|child_process|\bspawn\b|\bexec(Sync)?\b|process\.env|\bhttps?:\/\/|@supabase|\bpg\b|createClient|\.rpc\(|\.from\(/.test(sans), 'aucun accès interdit');
 });
 ep('2 : un instantané mal formé est refusé en entier, avec un message clair par erreur, sans rien calculer ni écrire', (T) => {
@@ -46,7 +57,6 @@ ep('2 : un instantané mal formé est refusé en entier, avec un message clair p
     ['ligne d\'un autre site', (o) => { o.receptions[0].site = 'station-b'; }, /filtrée par site/],
     ['liste absente', (o) => { delete o.ventes; }, /« ventes »/],
     ['heure de quart mauvaise', (o) => { o.quarts['1'].debut = '5h'; }, /quarts\.1/],
-    ['point zéro sans coût', (o) => { delete o.pointZero.lignes.go.cout; }, /pointZero\.lignes\.go/],
   ];
   for (const [nom, mod, motif] of cas) {
     const texte = typeof mod === 'string' ? mod : (() => { const o = exemple(); mod(o); return JSON.stringify(o); })();
@@ -56,6 +66,16 @@ ep('2 : un instantané mal formé est refusé en entier, avec un message clair p
     assert.ok(motif.test(m.erreurs.join('\n')), nom + ' : message attendu ' + motif + ', obtenu ' + m.erreurs.join(' / '));
   }
   assert.strictEqual(T.lireInstantane(fs.readFileSync(EXEMPLE, 'utf8')).ok, true, 'l\'exemple fictif est valide');
+  // CHANGEMENT (décision 5 du gérant, arbitrage de Guardian du 01/01) : un stock de départ incohérent ne refuse PLUS l'instantané : seul ce carburant est « non calculable », avec son motif nommé dans le tableau
+  const inco = exemple(); delete inco.pointZero.lignes.go.cout;
+  const mi = mem({ 'i.json': JSON.stringify(inco) }); assert.strictEqual(T.main(['i.json', '--sortie', 'o.txt', '--json', 'o.json'], mi.io), 0, mi.erreurs.join(' / '));
+  const texte = mi.ecrits['o.txt'] || mi.sorties.join('\n'), js = JSON.parse(mi.ecrits['o.json']);
+  assert.ok(/le stock de départ du Gazole est incohérent/.test(texte), 'le motif nommé est écrit dans le tableau');
+  const lgo = js.lignes.filter((l) => l.carburant === 'go');
+  assert.ok(lgo[0].mois === '2026-11' && lgo[0].statut === 'non_calculable' && lgo[0].motif === 'stock_depart_incoherent', 'le GO est non calculable le PREMIER mois (mois du point zéro), motif stable');
+  assert.ok(lgo.length === 2 && lgo[1].statut === 'ok' && lgo[1].motif !== 'stock_depart_incoherent', 'décembre : la chaîne interrompue en novembre est reprise (Q18), le mois n\'est pas refusé');
+  assert.ok(/Chaîne des coûts interrompue au 11\/2026/.test(texte), 'le tableau écrit la cause de reprise avec le mois de rupture');
+  assert.ok(js.lignes.filter((l) => l.carburant === 'gnr').every((l) => l.statut === 'ok'), 'le GNR reste calculé');
 });
 ep('3 : l\'exemple fictif sort les chiffres de la fiche : GO 23 200,00 et 19 600,00 € ; GNR 380,00 et 420,00 € ; effet tarif +1 000,00 € et +800,00 € ; cumul +1 800,00 €', (T) => {
   const calc = T.calculer(exemple());
@@ -76,12 +96,12 @@ ep('4 : sortie identique à la fonction pure : le tableau n\'ajoute aucune formu
   const nov = C.coutDesVentesDuMois({ carburant: 'go', mois: '2026-11', methode: C.METHODES_COUT_CARBURANT.go, grainePointZero: { date: '2026-11-01', litres: 10000, cout: 1.0 },
     livraisons: [{ date: '2026-11-05', litres: 10000, cout: 1.1, ligneId: 'lr-go-1' }, { date: '2026-11-12', litres: 10000, cout: 1.1, ligneId: 'lr-go-2' }],
     ventes: o.ventes.filter((r) => r.date.slice(0, 7) === '2026-11').map((r) => ({ id: r.date + '#1', date: r.date, quart: '1', litres: r.litrage_gazole, position: 'apres' })),
-    joursAttendus: Array.from({ length: 30 }, (_, i) => '2026-11-' + String(i + 1).padStart(2, '0')), tarifDuMois: { prix: 1.1, sourceType: 'facture_fournisseur', traceSource: 'lettre_fournisseur', referenceTarif: 'LETTRE-FICTIVE-B' }, tracesLignes: { 'lr-go-3': 'facture' } });
+    joursAttendus: Array.from({ length: 30 }, (_, i) => '2026-11-' + String(i + 1).padStart(2, '0')), tarifDuMois: { prix: 1.1, sourceType: 'facture_fournisseur', traceSource: 'lettre_fournisseur', referenceTarif: 'LETTRE-FICTIVE-B' }, tracesLignes: { 'lr-go-1': 'facture', 'lr-go-2': 'facture', 'lr-go-3': 'facture' } });
   assert.strictEqual(JSON.stringify(ligne(calc, '2026-11', 'go').resultat.synthese), JSON.stringify(nov.synthese), 'novembre : synthèse identique octet pour octet');
   const dec = C.coutDesVentesDuMois({ carburant: 'go', mois: '2026-12', methode: C.METHODES_COUT_CARBURANT.go, couchesAttendues: nov.couchesFin, couchesEnregistrees: nov.couchesFinEnregistrees, historiqueSoldes: nov.synthese.soldeAExpliquer.historique,
     releveDu1er: { litres: 8000, date: '2026-12-01', dateMesure: '2026-12-01' }, livraisons: [{ date: '2026-12-03', litres: 15000, cout: 1.2, ligneId: 'lr-go-3' }],
     ventes: o.ventes.filter((r) => r.date.slice(0, 7) === '2026-12').map((r) => ({ id: r.date + '#1', date: r.date, quart: '1', litres: r.litrage_gazole, position: r.date === '2026-12-01' ? 'avant' : 'apres' })),
-    joursAttendus: o.ventes.filter((r) => r.date.slice(0, 7) === '2026-12').map((r) => r.date), tarifDuMois: { prix: 1.2, sourceType: 'facture_fournisseur', traceSource: 'lettre_fournisseur', referenceTarif: 'LETTRE-FICTIVE-A' }, tracesLignes: { 'lr-go-3': 'facture' } });
+    joursAttendus: o.ventes.filter((r) => r.date.slice(0, 7) === '2026-12').map((r) => r.date), tarifDuMois: { prix: 1.2, sourceType: 'facture_fournisseur', traceSource: 'lettre_fournisseur', referenceTarif: 'LETTRE-FICTIVE-A' }, tracesLignes: { 'lr-go-1': 'facture', 'lr-go-2': 'facture', 'lr-go-3': 'facture' } });
   assert.strictEqual(JSON.stringify(ligne(calc, '2026-12', 'go').resultat.synthese), JSON.stringify(dec.synthese), 'décembre : synthèse identique octet pour octet');
   assert.strictEqual(ligne(calc, '2026-12', 'go').resultat.synthese.effetTarif.sourceTarif.code, 'gros_maximal_lettre');
   assert.strictEqual(ligne(calc, '2026-12', 'go').resultat.synthese.effetTarif.parCouche.find((c) => c.origine === 'livraison').source.code, 'facture_fournisseur');
@@ -154,7 +174,7 @@ ep('10 : le format est documenté : chaque champ lu par l\'outil figure dans la 
 });
 ep('11 : point zéro daté du 1er et mesuré le matin : la livraison de l\'après-midi du même jour est comptée, celle d\'avant la mesure non ; sans mesure_le : écartée et signalée', (T) => {
   const base = () => { const o = exemple(); o.mois = ['2026-11']; o.ventes.push({ date: '2026-11-01', quart: '1', litrage_gazole: 200, litrage_sp95: null, litrage_gnr: 0 }); return o; };   // mesure 05 h 00 locale : le quart 1 (05 h à 13 h) commence à la mesure
-  const av = (o, h) => { o.receptions.push({ id: 'lr-go-p', date_visite: '2026-11-01', heure_debut: h, statut: 'terminee', carburant: 'go', quantite_mesuree_l: 5000, cout_achat_par_litre: 1.1 }); return o; };
+  const av = (o, h) => { o.receptions.push({ id: 'lr-go-p', date_visite: '2026-11-01', heure_debut: h, statut: 'terminee', carburant: 'go', quantite_mesuree_l: 5000, cout_achat_par_litre: 1.1 }); o.traces.push({ cible_type: 'ligne_reception', ligne_id: 'lr-go-p', source: 'facture', created_at: '2026-11-02T08:00:00Z' }); return o; };   // ligne facturée : seule une facture confirme (fiche #813, réponse 4)
   const fin = (o) => { const r = ligne(T.calculer(o), '2026-11', 'go').resultat; return { r, litres: r.couchesFin.reduce((a, c) => a + require('./nexus-carburant-cout-couches.js').fr(c.litres).nombre(), 0) }; };
   const apres = fin(av(base(), '14:00')), avant = fin(av(base(), '04:00')), egal = fin(av(base(), '05:00')), sans = fin(av(base(), null));
   assert.strictEqual(apres.r.synthese.litresVendusConnus, 22200, 'les 200 L du quart 1 du 1er (commencé à la mesure) comptent');
@@ -245,7 +265,7 @@ const MUTANTS = [
   ['heure de la mesure ignorée', 'mesureLe: rel.mesure_le || rel.created_at || null', 'mesureLe: null', [6]],
   ['cumul non cumulé', 'cumuls[c].coutEur = cumuls[c].coutEur.plus(et.exact.coutEur);', 'cumuls[c].coutEur = et.exact.coutEur;', [3, 9]],
   ['mois avant le point zéro calculés', 'if (pzMois && mois < pzMois)', 'if (false)', [7]],
-  ['litrage non renseigné compté zéro', 'litres: r[COLONNE_VENTES[c]] == null ? null : r[COLONNE_VENTES[c]] }', 'litres: r[COLONNE_VENTES[c]] == null ? 0 : r[COLONNE_VENTES[c]] }', [8]],
+  ['litrage non renseigné compté zéro', 'litres: jourEcarte[r.date] || r[COLONNE_VENTES[c]] == null ? null : r[COLONNE_VENTES[c]] }', 'litres: jourEcarte[r.date] || r[COLONNE_VENTES[c]] == null ? 0 : r[COLONNE_VENTES[c]] }', [8]],
   ['sortie écrasant l\'entrée', 'path.resolve(opts[k]) === path.resolve(entree)', 'false', [9]],
   ['jours attendus non bornés', 'const jusqu = o.jusqu_au || \'9999-12-31\';', 'const jusqu = \'9999-12-31\';', [8]],
   ['niveau dérivé ignoré', 'const derive = (o.niveaux_derives || []).find((r) => r.date === premier && r[c] != null);', 'const derive = null;', [5]],
@@ -255,16 +275,16 @@ const MUTANTS = [
   ['point zéro : heure comptée présente sans mesure_le', 'avecHeure: !!(o.pointZero.mesure_le)', 'avecHeure: true', [11]],
   ['trace de ligne perdue', 'tracesLignes[k] = tracesLignes[k].source; });', 'tracesLignes[k] = null; });', [4]],
 ];
-const echecsRef = jouer(charger(SRC), SRC);
+const echecsRef = jouer(charger(SRC, SRC_I), SRC);
 let rouges = 0;
 EPREUVES.forEach(([nom]) => { const e = echecsRef.find((x) => x[0] === nom); if (e) { rouges++; console.log('✗ ' + nom + '\n    ' + String(e[1] && e[1].stack || e[1]).split('\n').slice(0, 4).join('\n    ')); } else console.log('✓ ' + nom); });
 if (rouges) { console.log('\n' + rouges + ' épreuve(s) en échec : les mutants ne sont pas joués.'); process.exit(1); }
 let non = 0;
 for (const [nom, de, vers, attendues] of MUTANTS) {
-  const n = SRC.split(de).length - 1;
+  const nO = SRC.split(de).length - 1, nI = SRC_I.split(de).length - 1, n = nO + nI;
   if (n !== 1) { console.log('✗ mutant « ' + nom + ' » : le texte à remplacer apparaît ' + n + ' fois (attendu : 1)'); non++; continue; }
-  const texte = SRC.replace(de, () => vers); let echecs;
-  try { echecs = jouer(charger(texte), texte); } catch (e) { echecs = [['chargement', e]]; }
+  const dansI = nI === 1, texte = dansI ? SRC : SRC.replace(de, () => vers), texteI = dansI ? SRC_I.replace(de, () => vers) : SRC_I; let echecs;
+  try { echecs = jouer(charger(texte, texteI), texte); } catch (e) { echecs = [['chargement', e]]; }
   const numeros = echecs.map((x) => Number(x[0].split(' ')[0])), manquants = (attendues || []).filter((k) => numeros.indexOf(k) < 0);
   if (!echecs.length) { non++; console.log('✗ mutant SURVIVANT « ' + nom + ' »'); }
   else if (manquants.length) { non++; console.log('✗ mutant « ' + nom + ' » tué, mais pas par les épreuves ' + manquants.join(', ') + ' (tué par : ' + numeros.join(', ') + ')'); }

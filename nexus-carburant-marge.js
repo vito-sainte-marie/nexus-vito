@@ -327,7 +327,20 @@ const CLES = ['go', 'sp95', 'gnr'];
 const CHAMP_LITRAGE = { go: 'litrage_gazole', sp95: 'litrage_sp95', gnr: 'litrage_gnr' };
 const NOM_CARBURANT = { go: 'GO', sp95: 'SP95', gnr: 'GNR' };
 const enUnite = (euros) => Math.round(Number(euros) * UNITE);                // €/L -> cent-millièmes d'euro par litre (entier ; un coût à 5 décimales est conservé, LOT D)
-const litresEntiers = (l) => Math.round(Number(l));                          // le noyau exige des litres entiers (BigInt)
+const litresEntiers = (l) => Math.round(Number(l));                          // le noyau exige des litres entiers (BigInt) : ANCIEN chemin seulement, le chemin exact ne l'utilise plus
+// LITRES EXACTS (décision du gérant du 01/01, défaut « CA sur litres arrondis ») : le CA, le coût, la marge et la marge au litre portent sur les litres EXACTS de chaque quart ; l'arrondi est celui de l'affichage.
+// FrL : une fraction exacte qui se lit aussi comme un nombre (valueOf), si bien que `V > 0n`, `Number(V)` et les affichages existants continuent de fonctionner sans aucune conversion.
+class FrL extends Fr { valueOf() { return Number(this.n) / Number(this.d); } toString() { return String(this.valueOf()); } }
+const enFrL = (f) => new FrL(f.n, f.d);
+function litresExacts(l) {   // nombre décimal (ou texte, ou fraction, ou BigInt) -> FrL exact ; absent = 0, comme l'ancien chemin
+  if (l === null || l === undefined || l === '') return new FrL(0n);
+  if (typeof l === 'bigint') return new FrL(l);
+  if (typeof l === 'object' && l.n !== undefined && l.d !== undefined) return new FrL(BigInt(l.n), BigInt(l.d));
+  let t = String(typeof l === 'number' ? l : String(l).trim().replace(',', '.'));
+  if (/e/i.test(t)) t = Number(t).toFixed(12).replace(/0+$/, '').replace(/\.$/, '');
+  const m = /^(-?)(\d+)(?:\.(\d+))?$/.exec(t); if (!m) throw new Error('litres invalides : ' + String(l));
+  const dec = m[3] || ''; return new FrL(BigInt((m[1] || '') + m[2] + dec), 10n ** BigInt(dec.length));
+}
 
 function joursDe(debut, fin) { const out = []; for (let d = debut; d <= fin; d = (() => { const x = dt(d); x.setUTCDate(x.getUTCDate() + 1); return iso(x); })()) out.push(d); return out; }
 
@@ -362,47 +375,46 @@ function prixRetrouvesParMois(quarts) {
 
 function fusionnerCas(base, cas) { return base.cas ? { ...base, cas2: cas } : { ...base, cas }; }
 
-// Valeur initiale d'un carburant, lue du point zéro : { cout (€/L), litresStock, dateRef }. Décision du gérant (30/12, 19:58) : le stock d'avant NEXUS est valorisé EN TOTALITÉ au coût de la dernière
-// facture, comme coût CONFIRMÉ : aucune part estimée. Refusée (null) si une donnée manque ou est incohérente : jamais un coût inventé.
-function stockInitialValide(x) {
-  if (!x || x.cout == null || x.litresStock == null || x.dateRef == null) return null;
-  const cout = Number(x.cout), litresStock = Number(x.litresStock);
-  if (!(cout >= 0) || !(litresStock > 0)) return null;
-  return { cout, litresStock: Math.round(litresStock), dateRef: String(x.dateRef) };
-}
-// entrees : { aujourdhui, type, quarts, quartsAttendus, livraisons: {cle:[{date, stockAvantL, quantiteL, cout, override, sourceId}]}, tarifs: {cle:[{id, date_effet, source_type, prix_vente_par_litre}]}, cles, M, Q,
-//             stocksInitiaux: { cle: { cout, litresStock, dateRef } } (optionnel : valeur initiale lue du point zéro ; un carburant sans entrée garde le comportement d'avant) }
-// STOCK INITIAL (LOT D) : un carburant qui a une valeur initiale démarre avec ce coût comme coût moyen, CONFIRMÉ (une livraison fictive datée « avant tout », stock avant nul : aucune seconde formule,
-// le coût moyen de la livraison suivante est pondéré par calculerCmpApresLivraison). Il ne passe plus par `aucun_cout` ni `stock_initial_sans_cout`. Aucun cas d'estimation n'est ajouté.
+// entrees : { aujourdhui, type, quarts, quartsAttendus, tarifs: {cle:[{id, date_effet, source_type, prix_vente_par_litre}]} (prix de vente),
+//             instantane (format nexus-cout-stock-debut-mois/1 : stock du 1er, réceptions, relevés, tarifs d'achat), I (NexusCarburantCoutInstantane), cles, M, Q }.
+// COÛT DES VENTES (lot 2 de MARGE-COUT-STOCK-DEBUT-MOIS, arbitrage A (ii) de Guardian) : le coût de chaque vente vient de la fonction pure coutDesVentesDuMois, par le module partagé I,
+// depuis le stock du 1er du mois (premier entré, premier sorti pour GO et SP95, prix moyen pondéré pour le GNR). Aucune seconde formule de coût ici : ce texte assemble, il ne calcule pas le coût.
+// Même forme de résultat qu'avant. Les causes nouvelles (chaîne interrompue, origine du prix à confirmer, écart de jauge, ventes manquantes) sont TRANSMISES dans `info.causesCout`, jamais affichées.
 function analyserMarge(entrees) {
-  const { aujourdhui, type, M, Q } = entrees;
+  const { aujourdhui, type, M, Q, instantane, I } = entrees;
   const cles = (entrees.cles || CLES).filter(c => CLES.indexOf(c) >= 0);
   const f = fenetres(type, aujourdhui);
   const quartsAttendus = entrees.quartsAttendus && entrees.quartsAttendus.length ? entrees.quartsAttendus : ['1', '2'];
-  const premierQuart = Number(quartsAttendus[0]) || 1;
   const parDate = {};
   (entrees.quarts || []).forEach(q => { (parDate[q.date] = parDate[q.date] || []).push(q); });
   const retrouves = prixRetrouvesParMois((entrees.quarts || []).filter(q => q.date >= f.refDebut && q.date <= f.fin));
+  const calcul = entrees.calcul || I.calculer(instantane, { qualifier: Q.qualifierJourVentes });
   const parCle = {}, donnees = {};
-  const sourceParId = {};
-  CLES.forEach(c => (entrees.tarifs && entrees.tarifs[c] || []).forEach(t => { sourceParId[t.id] = t; }));
+  const dansFenetre = (d) => d >= f.refDebut && d <= f.fin;
+  const fermes = I && typeof I.joursFermes === 'function' ? I.joursFermes(instantane) : {};
+  const ligneAVendu = (r) => CLES.some(c => r[CHAMP_LITRAGE[c]] != null && Number(r[CHAMP_LITRAGE[c]]) > 0);
 
   cles.forEach(cle => {
     const champ = CHAMP_LITRAGE[cle];
-    const info = { cle, disponible: true, motifIndisponible: null, jours: { per: { total: 0, exclus: 0, motifs: {} }, ref: { total: 0, exclus: 0, motifs: {} } }, litresParCas: {}, quartsEstimes: 0, quartsTotal: 0, livraisonsSansCout: 0, joursEcartes: [], joursValorises: 0, moisSansPrix: [], litresVendusPer: 0n, valorise: null };
-    // 1. livraisons de ce carburant, avec l'état de leur coût
-    const livs = (entrees.livraisons && entrees.livraisons[cle] || []).slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
-    const livsNoyau = livs.map(l => ({ date: l.date, quartDuJour: premierQuart, stockAvantL: l.stockAvantL, quantiteL: l.quantiteL, cout: l.cout == null ? null : Number(l.cout), _etat: etatCoutLigne(l, sourceParId[l.sourceId] || null, l.date) }));
-    const si = stockInitialValide(entrees.stocksInitiaux && entrees.stocksInitiaux[cle]);
-    const graine = si ? { date: '0000-01-01', quartDuJour: null, stockAvantL: 0, quantiteL: si.litresStock, cout: si.cout } : null;
-    const premiereCoutee = graine || livsNoyau.find(l => l.cout != null);
-    if (si) info.stockInitial = { cout: si.cout, litresStock: si.litresStock, dateRef: si.dateRef };
-    info.livraisonsSansCout = livsNoyau.filter(l => l.cout == null).length;
+    const info = { cle, disponible: true, motifIndisponible: null, jours: { per: { total: 0, exclus: 0, motifs: {} }, ref: { total: 0, exclus: 0, motifs: {} } }, litresParCas: {}, quartsEstimes: 0, quartsTotal: 0, livraisonsSansCout: 0, joursEcartes: [], joursValorises: 0, moisSansPrix: [], litresVendusPer: 0n, valorise: null,
+      coutsAbsents: { per: 0, ref: 0 }, causesCout: [], moisNonCalculables: {}, joursFermes: [], contradictions: [] };
+    const cp = coutsParVente(calcul, cle);
+    info.moisNonCalculables = cp.moisNonCalculables;
+    const pz = instantane && instantane.pointZero && instantane.pointZero.lignes && instantane.pointZero.lignes[cle];
+    if (pz && !Object.keys(info.moisNonCalculables || {}).some((m) => info.moisNonCalculables[m] === 'stock_depart_incoherent')) info.stockInitial = { cout: Number(pz.cout), litresStock: Math.round(Number(pz.litres)), dateRef: String(instantane.pointZero.date) };
+    info.livraisonsSansCout = ((instantane && instantane.receptions) || []).filter(r => r.carburant === cle && dansFenetre(r.date_visite) && ['en_cours', 'annulee_doublon'].indexOf(r.statut) < 0 && r.cout_achat_par_litre == null).length;
     // 2. ventes retenues (jours complets pour ce carburant), période et référence ; jours écartés comptés avec leur motif
-    const ventes = [], marque = {};
+    const ventes = [];
     [['per', f.debut, f.fin], ['ref', f.refDebut, f.refFin]].forEach(([cote, d1, d2]) => {
       joursDe(d1, d2).forEach(d => {
         const rows = parDate[d] || [];
+        // FERMETURE DÉCLARÉE (station_fermetures, ligne non annulée) : ce jour n'a ni caisse, ni shift, ni relevé. Il n'est PAS attendu : ni « quart manquant », ni jour compté, ni caisse à zéro créée.
+        // Des ventes malgré la fermeture sont une CONTRADICTION : transmise (jamais ignorée en silence) ; le jour est alors traité comme un jour ordinaire (aucune vente n'est écartée sans le dire).
+        const ferme = fermes[d];
+        if (ferme) {
+          if (!rows.some(ligneAVendu)) { info.joursFermes.push({ date: d, cote, motif: 'fermeture_declaree', fermeture: ferme }); return; }
+          info.contradictions.push({ date: d, cote, motif: 'ventes_un_jour_ferme', fermeture: ferme, quarts: rows.filter(ligneAVendu).map(r => String(r.quart)).filter((q, i, a) => a.indexOf(q) === i).sort() });
+        }
         const qj = Q.qualifierJourVentes(rows, quartsAttendus);
         info.jours[cote].total++;
         if (qj.ventes[cle] == null) {
@@ -413,66 +425,63 @@ function analyserMarge(entrees) {
           if (cote === 'per') {
             const quartsLignes = rows.map(r => String(r.quart)).filter((q, i, a) => a.indexOf(q) === i).sort();
             const quarts = motif === 'quart_manquant' ? qj.quartsManquants.slice() : (motif === 'litrage_non_renseigne' ? rows.filter(r => r[champ] == null).map(r => String(r.quart)).sort() : quartsLignes);
-            info.joursEcartes.push({ date: d, quarts, motif });
+            info.joursEcartes.push({ date: d, quarts, motif, quartsSaisis: quartsLignes, journeeEntiere: true });   // la journée ENTIÈRE est hors marge, y compris les quarts bien saisis (quartsSaisis) : aucune vente n'est reconstituée sans pièce
           }
           return;
         }
-        rows.forEach(r => { const v = { date: d, quart: Number(r.quart), litres: litresEntiers(r[champ]), cote }; ventes.push(v); marque[d + '|' + v.quart] = v; });
+        rows.forEach(r => { ventes.push({ date: d, quart: Number(r.quart), quartTexte: String(r.quart), litres: litresExacts(r[champ]), cote }); });
       });
     });
-    info.litresVendusPer = ventes.filter(v => v.cote === 'per').reduce((s, v) => s + BigInt(v.litres), 0n);   // MARGE-DETAIL : les litres des jours retenus, pour un carburant sans coût (aucune marge)
-    if (!premiereCoutee) { info.disponible = false; info.motifIndisponible = 'aucun_cout'; parCle[cle] = info; return; }
-    // 3. coût moyen à chaque vente : le calcul du noyau (cmpAuxVentes -> calculerCmpApresLivraison du moteur), jamais une seconde formule
-    const sorties = cmpAuxVentes(M, graine ? [graine].concat(livsNoyau) : livsNoyau, ventes.map(v => ({ date: v.date, quart: v.quart, litres: v.litres })));
-    const parVente = {}; sorties.forEach(s => { parVente[s.date + '|' + s.quart] = s; });
+    info.litresVendusPer = ventes.filter(v => v.cote === 'per').reduce((s, v) => enFrL(s.plus(v.litres)), new FrL(0n));   // MARGE-DETAIL : les litres des jours retenus, pour un carburant sans coût (aucune marge)
+    // Aucune vente de ce carburant n'a de coût dans la fonction pure (ni stock du 1er, ni mois calculable) : pas de marge, motif existant « aucun coût ».
+    if (!Object.keys(cp.parVente).length) { info.disponible = false; info.motifIndisponible = 'aucun_cout'; parCle[cle] = info; return; }
     const intervalles = { per: [], ref: [] };
     let sansPrix = 0;
-    const parJour = {}, parMois = {};   // MARGE-DETAIL : par jour de la période, quarts retenus et quarts valorisés ; par mois, quarts sans prix de vente
+    const parJour = {}, parMois = {}, causes = new Set(), causesQte = new Set();   // MARGE-DETAIL : par jour de la période, quarts retenus et quarts valorisés ; par mois, quarts sans prix de vente
     ventes.forEach(v => {
       if (v.cote === 'per') { const pj = parJour[v.date] = parJour[v.date] || { n: 0, ok: 0 }; pj.n++; }
-      const s = parVente[v.date + '|' + v.quart];
-      let base = { litres: v.litres, prixVente: null, cout: null };
-      const cas = [];
-      // coût
-      if (s.cmp == null) { base.cout = enUnite(premiereCoutee.cout); cas.push('stock_initial_sans_cout'); }
-      else base.cout = enUnite(s.cmp);
-      if (s.estime && s.motif) cas.push(s.motif);
-      else if (livsNoyau.some(l => l.date === v.date && l.quantiteL > 0)) cas.push('livraison_dans_le_quart');   // heure de livraison non rapprochée des quarts : tous les quarts du jour sont estimés
-      const chaine = livsNoyau.find(l => l.cout != null && l.date <= v.date && l._etat.estime);
-      if (chaine) cas.push(chaine._etat.cas);
+      const c = cp.parVente[v.date + '#' + v.quartTexte];
+      let base = { litres: v.litres, prixVente: null, coutExact: c ? c.coutExact : null };
+      const cas = c ? c.cas.slice() : [];
+      if (c) { c.causes.forEach(x => causes.add(x)); c.causesQuantite.forEach(x => causesQte.add(x)); }
       // prix de vente
-      let prixEstime = false;
       const pv = prixVenteDuJour(M, entrees.tarifs && entrees.tarifs[cle], v.date);
       if (pv != null) base.prixVente = pv;
       else {
         const r = retrouves[v.date.slice(0, 7)];
-        if (r && r[cle] != null) { base.prixVente = r[cle]; prixEstime = true; cas.push('prix_retrouve_non_confirme'); }
+        if (r && r[cle] != null) { base.prixVente = r[cle]; cas.push('prix_retrouve_non_confirme'); }
       }
       if (base.prixVente == null) {
-        if (v.litres === 0) { base.prixVente = 0; base.cout = 0; }                // une vente nulle n'a pas besoin de prix : jamais un jour écarté pour rien
+        if (v.litres.n === 0n) { base.prixVente = 0; base.coutExact = ZERO; }        // une vente nulle n'a pas besoin de prix : jamais un jour écarté pour rien
         else { sansPrix++; info.jours[v.cote].motifs.prix_vente_absent = (info.jours[v.cote].motifs.prix_vente_absent || 0) + 1; if (v.cote === 'per') parMois[v.date.slice(0, 7)] = (parMois[v.date.slice(0, 7)] || 0) + 1; return; }
       }
+      if (base.coutExact == null) { if (v.litres.n === 0n) base.coutExact = ZERO; else { info.coutsAbsents[v.cote]++; return; } }   // vente sans coût (mois non calculable) : jamais un coût inventé
       const uniques = Array.from(new Set(cas));
       let iv = { ...base };
-      uniques.forEach(c => { iv = intervalleDepuisCas(iv, c); });             // intervalleDepuisCas ne garde qu'un seul `cas` ; les drapeaux coutEstime / prixEstime sont cumulés
+      uniques.forEach(x => { iv = intervalleDepuisCas(iv, x); });
+      if (c && c.estime) iv.coutEstime = true;                              // un mois estimé rend ses ventes estimées (la MENTION), même sans cas affichable ; la part confirmée, elle, vient des couches (ci-dessous)
+      if (c && c.litresConfirmes) iv.litresConfirmesCout = c.litresConfirmes;   // litres venus de couches confirmées : une cause de quantité ne les efface pas
       iv.cas = uniques;
       info.quartsTotal++;
-      if (uniques.length && v.litres > 0) { info.quartsEstimes++; uniques.forEach(c => { info.litresParCas[c] = (info.litresParCas[c] || 0) + v.litres; }); }
+      if ((uniques.length || iv.coutEstime) && v.litres.n > 0n) { info.quartsEstimes++; uniques.forEach(x => { info.litresParCas[x] = (info.litresParCas[x] || 0) + Number(v.litres); }); }
       intervalles[v.cote].push(iv);
       if (v.cote === 'per') parJour[v.date].ok++;
     });
+    info.causesCout = Array.from(causes).sort();
+    info.causesQuantite = Array.from(causesQte).sort();   // NOUVEAU : les causes de QUANTITÉ ou de STOCK (écart de jauge d'origine inconnue, relevé pendant un quart, ventes manquantes...), sous-ensemble de causesCout, dites à part
+    if (info.coutsAbsents.per > 0) { info.disponible = false; info.motifIndisponible = 'aucun_cout'; parCle[cle] = info; return; }
     info.joursValorises = Object.keys(parJour).filter(d => parJour[d].ok === parJour[d].n).length;   // jours dont TOUS les quarts retenus sont entrés dans `valorise`
     info.moisSansPrix = Object.keys(parMois).sort().map(m => ({ mois: m, quarts: parMois[m] }));
     info.sansPrix = sansPrix;
     donnees[cle] = { per: intervalles.per, ref: intervalles.ref };
-    // MARGE-DETAIL : la marge « sur les ventes valorisées » de CE carburant, par la MÊME fonction analyser (aucune seconde formule), sur ses seuls jours retenus.
-    info.valorise = analyser({ [cle]: { ref: [], per: intervalles.per } }).parCarburant[cle].per;
+    // MARGE-DETAIL : la marge « sur les ventes valorisées » de CE carburant, par la MÊME fonction d'agrégation exacte (aucune seconde formule), sur ses seuls jours retenus.
+    info.valorise = analyserExact({ [cle]: { ref: [], per: intervalles.per } }).parCarburant[cle].per;
     parCle[cle] = info;
   });
 
   // 4. total : un carburant incomplet sur la période sort du total (jamais un total partiel présenté comme total de la station)
   const completPer = (c) => parCle[c].disponible && parCle[c].jours.per.exclus === 0 && !(parCle[c].jours.per.motifs.prix_vente_absent);
-  const completRef = (c) => parCle[c].disponible && parCle[c].jours.ref.exclus === 0 && !(parCle[c].jours.ref.motifs.prix_vente_absent);
+  const completRef = (c) => parCle[c].disponible && parCle[c].jours.ref.exclus === 0 && !(parCle[c].jours.ref.motifs.prix_vente_absent) && !parCle[c].coutsAbsents.ref;
   const dansTotal = cles.filter(completPer);
   const ecartes = cles.filter(c => !completPer(c)).map(c => ({ cle: c, nom: NOM_CARBURANT[c], motif: parCle[c].disponible ? 'jours_incomplets' : parCle[c].motifIndisponible, jours: parCle[c].jours.per.exclus, motifs: parCle[c].jours.per.motifs }));
   const comparable = dansTotal.length > 0 && dansTotal.every(completRef);
@@ -481,7 +490,7 @@ function analyserMarge(entrees) {
   if (dansTotal.length) {
     const d = {};
     dansTotal.forEach(c => { d[c] = comparable ? donnees[c] : { ref: [], per: donnees[c].per }; });
-    analyse = analyser(d);
+    analyse = analyserExact(d);
   }
   // MARGE-DETAIL : signal « à vérifier : saisi à 0 », sans effet sur le calcul. Un quart de la période où GO ou SP95 est saisi à 0 alors que l'autre (GO ou SP95)
   // est vendu sur ce même quart. Le GNR (ventes rares) n'est ni porteur du zéro ni référence. Le litrage reste compté à 0 ; une valeur absente (null) n'est jamais un zéro.
@@ -495,11 +504,95 @@ function analyserMarge(entrees) {
       });
     }));
   }
-  return { fenetre: f, cles, parCarburant: parCle, dansTotal, ecartes, comparable, motifsComparaison, analyse, quartsAttendus, retrouves, signaux };
+  // Jours de fermeture déclarée et contradictions, une seule fois par jour (tous carburants confondus), transmis tels quels
+  const uniques = (liste) => { const vus = {}; return liste.filter(x => { const k = x.cote + '#' + x.date; if (vus[k]) return false; vus[k] = true; return true; }).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)); };
+  const joursFermes = uniques([].concat(...cles.map(c => parCle[c].joursFermes))), contradictions = uniques([].concat(...cles.map(c => parCle[c].contradictions)));
+  return { fenetre: f, cles, parCarburant: parCle, dansTotal, ecartes, comparable, motifsComparaison, analyse, quartsAttendus, retrouves, signaux, joursFermes, contradictions };
 }
 
 
-const API = { intervallesDepuisQuarts, arrondirEuros, detailArrondi, libelleEcartArrondi, CAS_ESTIMATION, intervalleDepuisCas, deduirePrixDuMois, Fr, E, ZERO, agreger, variationCarburant, analyser, fenetres, libelleDates, qualifierPeriode, cmpAuxVentes,
+// ---------- 3 bis. CHEMIN DE COÛT EXACT (décision du gérant du 01/01, arbitrage A (ii) de Guardian) ----------
+// AJOUTÉ à côté du noyau, l'ancien chemin (agreger, analyser : coût par litre ENTIER en cent-millièmes) est INCHANGÉ. Le coût du chemin exact vient de la fonction pure
+// coutDesVentesDuMois (fractions exactes) : chaque intervalle porte `coutExact` (Fr, cent-millièmes d'euro, pour TOUT l'intervalle) au lieu d'un coût entier par litre.
+// Précision de calcul seulement : aucune règle métier (méthode, estimation, prix de vente) n'est touchée. Même forme de résultat que agreger / analyser.
+function agregerExact(intervalles) {
+  let V = new FrL(0n), R = ZERO, K = ZERO, litresCoutEst = new FrL(0n), litresPrixEst = new FrL(0n), litresSurs = new FrL(0n);
+  for (const i of intervalles) {
+    const l = litresExacts(i.litres), estimeCout = !!i.coutEstime, estimePrix = !!i.prixEstime;
+    V = enFrL(V.plus(l)); R = R.plus(l.fois(new Fr(BigInt(i.prixVente)))); K = K.plus(i.coutExact);
+    if (estimeCout) litresCoutEst = enFrL(litresCoutEst.plus(l)); if (estimePrix) litresPrixEst = enFrL(litresPrixEst.plus(l));
+    // PART CONFIRMÉE (décision du gérant, 02/01/2027) : quand le moteur donne les litres venus de couches confirmées (`litresConfirmesCout`), seuls ceux-là sont confirmés (le prix de vente estimé les annule) ;
+    // une cause de QUANTITÉ ou de STOCK rend l'intervalle « estimé » (coutEstime) sans retirer la confirmation de l'origine du prix. Sans cette donnée (entrées de l'ancien chemin), règle d'avant.
+    if (i.litresConfirmesCout !== undefined && i.litresConfirmesCout !== null) { if (!estimePrix) { const c = litresExacts(i.litresConfirmesCout); litresSurs = enFrL(litresSurs.plus(c.n * l.d > l.n * c.d ? l : c)); } }
+    else if (!estimeCout && !estimePrix) litresSurs = enFrL(litresSurs.plus(l));
+  }
+  const etat = { coutEstime: litresCoutEst.n > 0n, prixEstime: litresPrixEst.n > 0n, estimee: litresCoutEst.n > 0n || litresPrixEst.n > 0n, litresConfirmes: litresSurs };
+  if (V.n === 0n) return { V, R: ZERO, K: ZERO, marge: ZERO, P: null, C: null, vide: true, ...etat };
+  return { V, R, K, marge: R.moins(K), P: R.fois(new Fr(V.d, V.n)), C: K.fois(new Fr(V.d, V.n)), vide: false, ...etat };
+}
+// Variation (effets Vente, Achat, Volume) sur des litres EXACTS : les mêmes trois formules que variationCarburant du noyau verrouillé, écrites à part car ce dernier exige des litres entiers.
+function variationCarburantExact(ref, per) {
+  if (per.vide && ref.vide) return { statut: 'sans_vente', variation: ZERO, effets: null, variationEstimee: false };
+  if (ref.vide) return { statut: 'sans_vente_reference', variation: per.marge, effets: null, variationEstimee: !!per.estimee };
+  if (per.vide) return { statut: 'sans_vente_periode', variation: ZERO.moins(ref.marge), effets: null, variationEstimee: !!ref.estimee };
+  const V1 = new Fr(per.V.n, per.V.d), V0 = new Fr(ref.V.n, ref.V.d);
+  const vente = V1.fois(per.P.moins(ref.P)), achat = V1.fois(ref.C.moins(per.C)), volume = V1.moins(V0).fois(ref.P.moins(ref.C));
+  const variation = per.marge.moins(ref.marge);
+  if (!vente.plus(achat).plus(volume).egal(variation)) throw new Error('IDENTITÉ ROMPUE : la somme des effets ne retrouve pas la variation (chemin exact)');
+  const estimes = { vente: ref.prixEstime || per.prixEstime, achat: ref.coutEstime || per.coutEstime, volume: ref.coutEstime || ref.prixEstime };
+  return { statut: 'comparable', variation, effets: { vente, achat, volume }, effetsEstimes: estimes, variationEstimee: ref.estimee || per.estimee };
+}
+// Le même calcul que analyser (mêmes champs, mêmes identités), sur agregerExact. Écrit à part, jamais en copie du texte du noyau verrouillé.
+function analyserExact(donnees, referenceCtParLitre) {
+  const refCt = BigInt(referenceCtParLitre === undefined ? 14 : referenceCtParLitre) * (BigInt(UNITE) / 100n);
+  const tot = { ref: ZERO, per: ZERO, litPer: new FrL(0n), litRef: new FrL(0n), varT: ZERO, effets: ZERO, aPart: ZERO, confPer: new FrL(0n) };
+  const drap = { estPer: false, estRef: false, estVar: false };
+  const parCarburant = {};
+  for (const cle of Object.keys(donnees)) {
+    const r0 = agregerExact(donnees[cle].ref), r1 = agregerExact(donnees[cle].per), v = variationCarburantExact(r0, r1);
+    parCarburant[cle] = { ref: r0, per: r1, ...v, ecartReference: r1.marge.moins(new Fr(r1.V.n * refCt, r1.V.d)) };
+    tot.ref = tot.ref.plus(r0.marge); tot.per = tot.per.plus(r1.marge); tot.litPer = enFrL(tot.litPer.plus(r1.V)); tot.litRef = enFrL(tot.litRef.plus(r0.V)); tot.confPer = enFrL(tot.confPer.plus(r1.litresConfirmes));
+    drap.estPer = drap.estPer || r1.estimee; drap.estRef = drap.estRef || r0.estimee; drap.estVar = drap.estVar || v.variationEstimee;
+    tot.varT = tot.varT.plus(v.variation);
+    if (v.effets) tot.effets = tot.effets.plus(v.effets.vente).plus(v.effets.achat).plus(v.effets.volume); else tot.aPart = tot.aPart.plus(v.variation);
+  }
+  if (!tot.effets.plus(tot.aPart).egal(tot.varT)) throw new Error('IDENTITÉ TOTALE ROMPUE (chemin exact)');
+  if (!tot.varT.egal(tot.per.moins(tot.ref))) throw new Error('variation totale différente de M1 - M0 (chemin exact)');
+  return {
+    parCarburant, margeRef: tot.ref, margePer: tot.per, litresPer: tot.litPer, litresRef: tot.litRef, variation: tot.varT, sommeEffets: tot.effets, sommeAPart: tot.aPart,
+    ctParLitre: tot.litPer.n > 0n ? (tot.per.euros() * 100) / Number(tot.litPer) : null,
+    ecartReference: tot.per.moins(new Fr(tot.litPer.n * refCt, tot.litPer.d)),
+    etats: { totalEstime: drap.estPer, ctEstime: drap.estPer, ecartReferenceEstime: drap.estPer, referenceEstimee: drap.estRef, variationEstimee: drap.estVar,
+      litresConfirmes: tot.confPer, litresTotal: tot.litPer, couvertureConfirmee: tot.litPer.n > 0n ? Number(tot.confPer) / Number(tot.litPer) : null },
+  };
+}
+
+// ---------- 6 bis. Coûts par vente, venus de la fonction pure (chemin exact) ----------
+// calcul : la sortie de NexusCarburantCoutInstantane.calculer ; cle : 'go' | 'sp95' | 'gnr'.
+// Rend { parVente: { 'AAAA-MM-JJ#quart': { coutExact (Fr, cent-millièmes d'euro), estime, cas (SEULEMENT les cas déjà connus de CAS_ESTIMATION), causes (toutes les causes, transmises sans être affichées) } },
+//        moisNonCalculables: { 'AAAA-MM': motif }, causesParMois: { 'AAAA-MM': [causes] } }.
+// Un mois « estimé » rend estimées toutes ses ventes. Les causes nouvelles (chaîne interrompue, origine du prix à confirmer, écart de jauge, ventes manquantes) ne sont PAS des cas d'estimation
+// affichables : elles sont transmises dans `causes`, leurs libellés viendront avec la PR d'interface (décision B de Guardian).
+function coutsParVente(calcul, cle) {
+  const out = { parVente: {}, moisNonCalculables: {}, causesParMois: {} };
+  (calcul.lignes || []).filter(l => l.carburant === cle).forEach(l => {
+    const r = l.resultat;
+    if (r.statut !== 'ok') { out.moisNonCalculables[l.mois] = r.motif || 'non_calculable'; return; }
+    const syn = r.synthese; out.causesParMois[l.mois] = syn.causesEstime.slice();
+    r.ventes.forEach(v => {
+      if (!v.exact || !v.exact.cout) return;
+      const ex = v.exact.cout, coutExact = new Fr(BigInt(ex.n), BigInt(ex.d)).fois(E(UNITE));
+      const cas = (v.cas || []).filter(c => CAS_ESTIMATION[c]);
+      const causes = Array.from(new Set(syn.causesEstime.concat(v.cas || [])));
+      const confirmes = v.exact.litresConfirmes ? new FrL(BigInt(v.exact.litresConfirmes.n), BigInt(v.exact.litresConfirmes.d)) : null;   // litres venus de couches confirmées (fraction exacte)
+      const causesQuantite = (syn.causesQuantite || []).slice();   // causes de quantité ou de stock du mois, portées à part (la liste vit dans la fonction pure)
+      out.parVente[v.id] = { coutExact, estime: syn.etat === 'estime' || (v.cas || []).length > 0, cas, causes, causesQuantite, litresConfirmes: confirmes };
+    });
+  });
+  return out;
+}
+
+const API = { litresExacts, agregerExact, analyserExact, coutsParVente, intervallesDepuisQuarts, arrondirEuros, detailArrondi, libelleEcartArrondi, CAS_ESTIMATION, intervalleDepuisCas, deduirePrixDuMois, Fr, E, ZERO, agreger, variationCarburant, analyser, fenetres, libelleDates, qualifierPeriode, cmpAuxVentes,
   CLES, NOM_CARBURANT, etatCoutLigne, prixVenteDuJour, prixRetrouvesParMois, analyserMarge, joursDe, enUnite, UNITE };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 global.NexusCarburantMarge = API;
