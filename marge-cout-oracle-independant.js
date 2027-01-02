@@ -65,7 +65,7 @@ function coutEntre(inst, cle, d1, d2) {
 }
 // RÈGLE D'ORIGINE (Q16, décision 4 du gérant, arbitrage de Guardian du 01/01) : un barème ou une saisie du manager ne CONFIRME JAMAIS un coût ; seule une facture sur la ligne confirme, et seulement cette ligne.
 // Rend l'ensemble des mois d'un carburant premier entré, premier sorti (GO, SP95) où une livraison DU MÊME MOIS est vendue ce mois-là sans facture sur sa ligne, alors que le tarif du mois vient d'un barème ou d'une saisie du manager.
-// Une lettre du fournisseur (trace lettre_fournisseur, ou correction_tarif avec référence) n'entre pas dans cette règle ; les traces retour et non_precise non plus.
+// Une lettre du fournisseur (trace lettre_fournisseur, ou correction_tarif avec référence) entre dans cette règle (décision du gérant, fiche #813, réponse 4, qui remplace « règle inchangée ») ; les traces retour et non_precise n'y entrent pas.
 function moisEstimesParOrigine(inst, cle) {
   if (cle === 'gnr') throw new Error('oracle : règle d\'origine écrite pour le premier entré, premier sorti seulement');
   const pz = inst.pointZero.lignes[cle], d0 = inst.pointZero.date;
@@ -78,7 +78,8 @@ function moisEstimesParOrigine(inst, cle) {
     const cands = inst.tarifs.filter((t) => t.carburant === cle && t.date_effet <= dernier && (t.date_fin == null || t.date_fin >= premier)).sort((x, y) => (x.date_effet < y.date_effet ? 1 : x.date_effet > y.date_effet ? -1 : String(x.created_at || '') < String(y.created_at || '') ? 1 : -1));
     if (!cands.length) return null;
     const t = cands[0], tr = inst.traces.filter((x) => x.cible_type === 'tarif_achat' && x.tarif_id === t.id).sort((x, y) => (String(x.created_at) < String(y.created_at) ? 1 : -1))[0];
-    if (tr && (tr.source === 'lettre_fournisseur' || (tr.source === 'correction_tarif' && String(tr.reference_tarif || '').trim() !== '') || tr.source === 'retour' || tr.source === 'non_precise')) return null;
+    if (tr && (tr.source === 'retour' || tr.source === 'non_precise')) return null;
+    if (tr && (tr.source === 'lettre_fournisseur' || (tr.source === 'correction_tarif' && String(tr.reference_tarif || '').trim() !== ''))) return 'lettre_fournisseur';   // décision du gérant (fiche #813, réponse 4) : une lettre du fournisseur ne confirme pas non plus
     return t.source_type === 'bareme' || t.source_type === 'saisie_manager' ? t.source_type : null;
   };
   const out = {}; let i = 0;
@@ -96,7 +97,7 @@ function moisEstimesParOrigine(inst, cle) {
 }
 // PART CONFIRMÉE DU COÛT D'ACHAT (décision du gérant, 02/01/2027), écrite sans une ligne du code testé. Règle : chaque COUCHE a une origine et la garde d'un mois sur l'autre.
 //   - le stock du point zéro : confirmé (comportement d'avant, à arbitrer) ;
-//   - une livraison : confirmée si sa ligne porte la trace `facture`, ou si le tarif de son mois vient d'une lettre du fournisseur (règle validée inchangée) ; sinon NON confirmée (barème, saisie du manager, tarif sans trace) ;
+//   - une livraison : confirmée SEULEMENT si sa ligne porte la trace `facture` ; sinon NON confirmée (lettre du fournisseur, barème, saisie du manager, tarif sans trace) ;
 //   - GO et SP95 : premier entré, premier sorti, chaque litre vendu garde l'origine de sa couche ;
 //   - GNR : prix moyen pondéré, la part confirmée du stock est la fraction des litres venus de couches confirmées ; une vente en confirme autant que cette fraction, le stock garde la même fraction ; une livraison l'ajoute à ses litres.
 // Rend { 'AAAA-MM-JJ#quart': litres confirmés (fraction) }. Périmètre de coutsDesVentes (stock de départ connu, chaîne ininterrompue).
@@ -105,17 +106,10 @@ function litresConfirmesDesVentes(inst, cle) {
   if (!pz) throw new Error('oracle : pas de stock de départ pour ' + cle);
   const d0 = inst.pointZero.date;
   const derniereTrace = (pred) => inst.traces.filter(pred).sort((a, b) => (String(a.created_at) < String(b.created_at) ? 1 : -1))[0] || null;
-  const lettreDuMois = (mois) => {
-    const [a, m] = mois.split('-').map(Number), dernier = new Date(Date.UTC(a, m, 0)).toISOString().slice(0, 10), premier = mois + '-01';
-    const cands = inst.tarifs.filter((t) => t.carburant === cle && t.date_effet <= dernier && (t.date_fin == null || t.date_fin >= premier)).sort((x, y) => (x.date_effet < y.date_effet ? 1 : x.date_effet > y.date_effet ? -1 : String(x.created_at || '') < String(y.created_at || '') ? 1 : -1));
-    if (!cands.length) return false;
-    const tr = derniereTrace((x) => x.cible_type === 'tarif_achat' && x.tarif_id === cands[0].id);
-    return !!tr && (tr.source === 'lettre_fournisseur' || (tr.source === 'correction_tarif' && String(tr.reference_tarif || '').trim() !== ''));
-  };
   const livs = inst.receptions.filter((r) => r.carburant === cle && r.date_visite > d0 && ['en_cours', 'annulee_doublon'].indexOf(r.statut) < 0)
     .map((r) => {
       const tr = derniereTrace((x) => x.cible_type === 'ligne_reception' && x.ligne_id === r.id);
-      return { date: r.date_visite, litres: decimal(r.quantite_mesuree_l), confirmee: r.cout_achat_par_litre != null && ((!!tr && tr.source === 'facture') || lettreDuMois(r.date_visite.slice(0, 7))) };
+      return { date: r.date_visite, litres: decimal(r.quantite_mesuree_l), confirmee: r.cout_achat_par_litre != null && !!tr && tr.source === 'facture' };   // seule une facture sur la ligne confirme
     }).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   const ventes = inst.ventes.filter((v) => v.date > d0 && v[COL[cle]] != null).map((v) => ({ id: v.date + '#' + v.quart, date: v.date, quart: Number(v.quart), litres: decimal(v[COL[cle]]) }))
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.quart - b.quart));

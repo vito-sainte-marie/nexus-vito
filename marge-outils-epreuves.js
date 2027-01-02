@@ -81,6 +81,8 @@ function instantaneRecette(surcharge, options) {
   Object.keys(achat).forEach((c) => [['2026-11-01', 0], ['2026-12-01', 1]].forEach(([d, i]) => { const id = 'ta-' + c + '-' + d; tarifs.push({ id, carburant: c, date_effet: d, prix_achat_par_litre: achat[c][i], source_type: 'facture_fournisseur' }); traces.push({ cible_type: 'tarif_achat', tarif_id: id, source: 'lettre_fournisseur', created_at: '2026-10-30T12:00:00Z' }); }));
   const receptions = [];
   Object.keys(LIV).forEach((c) => LIV[c].forEach(([date, l, cout]) => receptions.push({ id: 'rec-' + c + '-' + date, date_visite: date, heure_debut: '14:00', carburant: c, quantite_mesuree_l: l, cout_achat_par_litre: cout, jaugeage_avant_l: null })));
+  // Décision du gérant (fiche #813, réponse 4) : seule une facture vérifiée confirme ses lignes ; la recette « entièrement confirmée » porte donc une trace `facture` sur chaque ligne de livraison (le tarif reste celui d'une lettre du fournisseur).
+  receptions.forEach((r) => traces.push({ cible_type: 'ligne_reception', ligne_id: r.id, source: 'facture', created_at: '2026-10-30T13:00:00Z' }));
   const o = {
     format: 'nexus-cout-stock-debut-mois/1', site: 'station-a-fictive', fuseau: 'America/Martinique', mois: ['2026-10', '2026-11', '2026-12'], jusqu_au: '2026-12-28',
     quarts: { '1': { debut: '05:00', fin: '13:00' }, '2': { debut: '13:00', fin: '21:00' } },

@@ -104,7 +104,8 @@ function jeu(MG) {
       ['barème, livraison vendue, facture de LA ligne', sous('bareme', (i) => factureLigne('rec-go-2026-12-10')(vendre(i))), {}],
       ['barème, facture d\'une AUTRE ligne', sous('bareme', (i) => factureLigne('rec-go-autre')(vendre(i))), { '2026-12': 'bareme' }],
       ['barème, aucune livraison vendue', sous('bareme'), {}],
-      ['lettre du fournisseur, livraison vendue (règle inchangée)', vendre(O.instantaneRecette()), {}],
+      ['lettre du fournisseur, livraison vendue SANS facture (décision du gérant, fiche #813, réponse 4 : une lettre ne confirme pas ; avant : règle inchangée, {})', vendre(O.instantaneRecette()), { '2026-12': 'lettre_fournisseur' }],
+      ['lettre du fournisseur, livraison vendue, facture de LA ligne', factureLigne('rec-go-2026-12-10')(vendre(O.instantaneRecette())), {}],
     ];
     scenes.forEach(([nom, i, attendu]) => {
       assert.deepStrictEqual(OR.moisEstimesParOrigine(i, 'go'), attendu, 'oracle : ' + nom);

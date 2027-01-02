@@ -34,7 +34,7 @@ function jeu(MG) {
     assert.ok(r.parCarburant.go.causesCout.indexOf('origine_prix_a_confirmer') >= 0, 'cause transmise'); assert.deepStrictEqual(r.parCarburant.go.litresParCas, {}, 'aucun cas affiché');
   });
   cas('une lettre du fournisseur en novembre seulement : la période (décembre) est estimée, la référence (novembre) reste confirmée', () => {
-    const r = run({ instantane: inst(i => { i.traces = i.traces.filter(t => t.tarif_id.indexOf('2026-11') >= 0); }) });
+    const r = run({ instantane: inst(i => { i.traces = i.traces.filter(t => t.cible_type === 'ligne_reception' || String(t.tarif_id).indexOf('2026-11') >= 0); }) });
     assert.strictEqual(r.analyse.etats.totalEstime, true); assert.strictEqual(r.analyse.etats.referenceEstimee, false);
   });
   cas('tarif corrigé avec sa référence de pièce : confirmé', () => {
@@ -54,7 +54,10 @@ function jeu(MG) {
   cas('barème, livraison VENDUE, aucune facture sur sa ligne : ESTIMÉ (un barème ne confirme jamais), cause transmise, source « Prix de gros maximal »', () => {
     const i = inst(sousTarif('bareme')), q = venteDeLaLivraison(i), r = run({ instantane: i, quarts: q }), A = r.analyse;
     assert.strictEqual(A.etats.totalEstime, true); assert.ok(r.parCarburant.go.causesCout.indexOf('origine_prix_a_confirmer') >= 0, 'cause transmise');
-    const temoin = inst(sousTarif('facture_fournisseur', true)), tq = venteDeLaLivraison(temoin); assert.strictEqual(run({ instantane: temoin, quarts: tq }).analyse.etats.totalEstime, false, 'même vente, tarif avec lettre : pas estimé par cette règle');
+    // ATTENDU CHANGÉ (fiche #813, réponse 4) : avant, « même vente, tarif avec lettre : pas estimé » ; une lettre ne confirme pas, seule la facture de la LIGNE confirme
+    const temoin = inst(sousTarif('facture_fournisseur', true)), tq = venteDeLaLivraison(temoin); assert.strictEqual(run({ instantane: temoin, quarts: tq }).analyse.etats.totalEstime, true, 'même vente, tarif avec lettre mais sans facture sur la ligne : estimé');
+    const facturee = inst(sousTarif('facture_fournisseur', true)), fq = venteDeLaLivraison(facturee); facturee.traces.push({ cible_type: 'ligne_reception', ligne_id: 'rec-go-2026-12-10', source: 'facture', created_at: '2026-12-01T10:00:00Z' });
+    assert.strictEqual(run({ instantane: facturee, quarts: fq }).analyse.etats.totalEstime, false, 'même vente, tarif avec lettre ET facture sur la ligne : pas estimé');
   });
   cas('barème, livraison vendue, facture de LA ligne : confirmé ; la facture d\'une autre ligne ne confirme pas celle-ci', () => {
     const i = inst(sousTarif('bareme')); i.traces.push({ cible_type: 'ligne_reception', ligne_id: 'rec-go-2026-12-10', source: 'facture', created_at: '2026-12-01T10:00:00Z' });

@@ -44,7 +44,7 @@ function cas(srcAffichage, srcNoyau) {
 
   // ---- estimé : la mention est écrite à côté de chaque chiffre estimé, cartes ET tableaux ----
   // GO sans lettre du fournisseur : son coût est « à confirmer » (estimé) ; le SP95 et le GNR restent confirmés
-  const goSansLettre = () => O.instantaneRecette({ traces: O.instantaneRecette().traces.filter(t => t.tarif_id.indexOf('-go-') < 0) });
+  const goSansLettre = () => O.instantaneRecette({ traces: O.instantaneRecette().traces.filter(t => t.cible_type === 'ligne_reception' || String(t.tarif_id).indexOf('-go-') < 0) });
   const est = run({ instantane: goSansLettre() }), hEst = A.rendre({ type: 'mois', resultat: est }), tEst = sansNbsp(texte(hEst));
   // Décision du gérant (30/12, 19:58, exception à la règle 3.1 limitée à cette carte) : AUCUNE pastille au premier niveau, UNE note d'aide, les états par chiffre dans le détail.
   const sansDetails = (h) => h.replace(/<details[\s\S]*?<\/details>/g, ''), details = (h) => (h.match(/<details[\s\S]*?<\/details>/g) || []).join('');
