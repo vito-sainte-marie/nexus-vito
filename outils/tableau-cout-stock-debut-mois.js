@@ -45,13 +45,15 @@ function ligneTableau(l) {
   (s.controleJaugeAvantLivraison || []).forEach((k) => { ecart += ' ; contrôle avant la livraison du ' + fD(k.date) + ' : jaugé ' + fL(k.jaugeAvantL) + ', chaîne ' + fL(k.stockChaineL) + ', écart ' + fL(k.ecartL) + (k.approximatif ? ' (ventes le jour de la livraison : approximatif)' : ''); });
   return {
     mois: l.mois, carburant: NOMS[l.carburant], etat: ETATS[s.etat], motifs: motifs.join(' ; ') || '-', couvert,
+    confirmation: s.confirmationCout ? fL(s.confirmationCout.litresConfirmes).replace(/^\+/, '') + ' sur ' + fL(s.confirmationCout.litresVendus).replace(/^\+/, '') : 'n. d.',
+    causesQuantite: (s.causesQuantite || []).length ? s.causesQuantite.map((c) => C.LIBELLES_CAUSES[c] || c).join(' ; ') : 'aucune',
     sourceTarif: et && et.disponible ? et.sourceTarif.libelle : '-', effetTarif: et && et.disponible ? fE(et.margeEur) + ' de marge (' + fE(et.coutEur) + ' sur le coût)' : 'non disponible',
     ecart, litresAExpliquer: l.resultat.litresAExpliquer === null || l.resultat.litresAExpliquer === undefined ? 'n. d.' : fL(l.resultat.litresAExpliquer),
     solde: so && so.litres !== null ? fL(so.litres) + ' (nouveau : ' + fL(so.ecartNouveauL) + ')' : 'n. d.' + (so && so.motif ? ' (' + so.motif + ')' : ''),
     manquantes: s.ventesManquantes.jours.length ? s.ventesManquantes.jours.map(fD).join(', ') + ' : marge partielle' : 'aucune',
   };
 }
-const COLONNES = [['mois', 'Mois'], ['carburant', 'Carburant'], ['etat', 'État'], ['motifs', 'Motifs'], ['couvert', 'Dates couvertes'], ['sourceTarif', 'Source du tarif'], ['effetTarif', 'Effet des changements de tarif'],
+const COLONNES = [['mois', 'Mois'], ['carburant', 'Carburant'], ['etat', 'État'], ['motifs', 'Motifs'], ['couvert', 'Dates couvertes'], ['confirmation', 'Part confirmée du coût d\'achat'], ['causesQuantite', 'Causes de quantité ou de stock (à part)'], ['sourceTarif', 'Source du tarif'], ['effetTarif', 'Effet des changements de tarif'],
   ['ecart', 'Écart de jauge et effet possible'], ['litresAExpliquer', 'Litres à vérifier'], ['solde', 'Solde à expliquer'], ['manquantes', 'Dates manquantes']];
 function tableau(calcul) {
   const out = ['Tableau du coût des ventes à partir du stock du 1er. Site : ' + calcul.site + '. Lecture seule, aucune valeur écrite en base.', ''];

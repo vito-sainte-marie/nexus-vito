@@ -46,11 +46,12 @@ function jeu(MG) {
       Object.keys(o).forEach((id) => { if (id.slice(0, 7) > '2026-10') assert.ok(cp.parVente[id] && egalFr(enEuros(cp.parVente[id].coutExact), o[id]), cle + ' ' + id); });
     });
   });
-  cas('un mois « estimé » par la fonction pure rend estimées les ventes du mois (le litrage confirmé tombe), sans changer une valeur', () => {
+  cas('un mois « estimé » par la fonction pure (ici des ventes manquantes : cause de QUANTITÉ) rend la marge « estimée » sans changer une valeur ; la part confirmée, qui ne dépend que de l\'origine du prix, ne tombe pas', () => {
     const i = O.instantaneRecette(); i.jusqu_au = '2026-12-31';        // 29, 30 et 31 décembre attendus mais sans vente : ventes manquantes
     const r = run({ instantane: i });
     assert.ok(r.analyse.etats.totalEstime, 'période estimée');
     assert.ok(egalFr(enEuros(r.analyse.margePer), enEuros(base.analyse.margePer)), 'valeur inchangée');
+    assert.strictEqual(Number(r.analyse.etats.litresConfirmes), Number(base.analyse.etats.litresConfirmes), 'part confirmée inchangée par une cause de quantité'); assert.ok(r.parCarburant.go.causesQuantite.indexOf('ventes_manquantes') >= 0, 'cause de quantité dite à part');
     assert.ok(r.parCarburant.go.causesCout.length > 0, 'la cause est TRANSMISE');
     assert.deepStrictEqual(Object.keys(r.parCarburant.go.litresParCas), [], 'et n\'est pas un cas affiché');
   });

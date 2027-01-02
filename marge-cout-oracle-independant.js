@@ -94,4 +94,58 @@ function moisEstimesParOrigine(inst, cle) {
   });
   return out;
 }
-module.exports = { fr, plus, moins, fois, sur, decimal, coutsDesVentes, coutEntre, moisEstimesParOrigine };
+// PART CONFIRMÉE DU COÛT D'ACHAT (décision du gérant, 02/01/2027), écrite sans une ligne du code testé. Règle : chaque COUCHE a une origine et la garde d'un mois sur l'autre.
+//   - le stock du point zéro : confirmé (comportement d'avant, à arbitrer) ;
+//   - une livraison : confirmée si sa ligne porte la trace `facture`, ou si le tarif de son mois vient d'une lettre du fournisseur (règle validée inchangée) ; sinon NON confirmée (barème, saisie du manager, tarif sans trace) ;
+//   - GO et SP95 : premier entré, premier sorti, chaque litre vendu garde l'origine de sa couche ;
+//   - GNR : prix moyen pondéré, la part confirmée du stock est la fraction des litres venus de couches confirmées ; une vente en confirme autant que cette fraction, le stock garde la même fraction ; une livraison l'ajoute à ses litres.
+// Rend { 'AAAA-MM-JJ#quart': litres confirmés (fraction) }. Périmètre de coutsDesVentes (stock de départ connu, chaîne ininterrompue).
+function litresConfirmesDesVentes(inst, cle) {
+  const pz = inst.pointZero && inst.pointZero.lignes && inst.pointZero.lignes[cle];
+  if (!pz) throw new Error('oracle : pas de stock de départ pour ' + cle);
+  const d0 = inst.pointZero.date;
+  const derniereTrace = (pred) => inst.traces.filter(pred).sort((a, b) => (String(a.created_at) < String(b.created_at) ? 1 : -1))[0] || null;
+  const lettreDuMois = (mois) => {
+    const [a, m] = mois.split('-').map(Number), dernier = new Date(Date.UTC(a, m, 0)).toISOString().slice(0, 10), premier = mois + '-01';
+    const cands = inst.tarifs.filter((t) => t.carburant === cle && t.date_effet <= dernier && (t.date_fin == null || t.date_fin >= premier)).sort((x, y) => (x.date_effet < y.date_effet ? 1 : x.date_effet > y.date_effet ? -1 : String(x.created_at || '') < String(y.created_at || '') ? 1 : -1));
+    if (!cands.length) return false;
+    const tr = derniereTrace((x) => x.cible_type === 'tarif_achat' && x.tarif_id === cands[0].id);
+    return !!tr && (tr.source === 'lettre_fournisseur' || (tr.source === 'correction_tarif' && String(tr.reference_tarif || '').trim() !== ''));
+  };
+  const livs = inst.receptions.filter((r) => r.carburant === cle && r.date_visite > d0 && ['en_cours', 'annulee_doublon'].indexOf(r.statut) < 0)
+    .map((r) => {
+      const tr = derniereTrace((x) => x.cible_type === 'ligne_reception' && x.ligne_id === r.id);
+      return { date: r.date_visite, litres: decimal(r.quantite_mesuree_l), confirmee: r.cout_achat_par_litre != null && ((!!tr && tr.source === 'facture') || lettreDuMois(r.date_visite.slice(0, 7))) };
+    }).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const ventes = inst.ventes.filter((v) => v.date > d0 && v[COL[cle]] != null).map((v) => ({ id: v.date + '#' + v.quart, date: v.date, quart: Number(v.quart), litres: decimal(v[COL[cle]]) }))
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.quart - b.quart));
+  const out = {};
+  if (cle === 'gnr') {
+    let stock = decimal(pz.litres), conf = stock, iv = 0;
+    const vendreJusqua = (date) => { while (iv < ventes.length && ventes[iv].date <= date) { const v = ventes[iv++]; const part = stock.n > 0n ? sur(conf, stock) : fr(1); const sortie = fois(v.litres, part); out[v.id] = livs.some((l) => l.date === v.date) && v.litres.n > 0n ? fr(0) : sortie; conf = moins(conf, sortie); stock = moins(stock, v.litres); } };
+    // (une vente le jour d'une livraison : ordre inconnu, coût estimé, cas validé « livraison dans le quart » : jamais confirmée)
+    livs.forEach((l) => { vendreJusqua(l.date); stock = plus(stock, l.litres); if (l.confirmee) conf = plus(conf, l.litres); });
+    vendreJusqua('9999-12-31');
+    return out;
+  }
+  const pile = [{ litres: decimal(pz.litres), confirmee: true }].concat(livs.map((l) => ({ litres: l.litres, confirmee: l.confirmee })));
+  let i = 0;
+  ventes.forEach((v) => {
+    let reste = v.litres, confirmes = fr(0);
+    while (reste.n > 0n) {
+      if (i >= pile.length) throw new Error('oracle : vente supérieure au stock (' + v.id + ')');
+      const c = pile[i], pris = c.litres.n * reste.d <= reste.n * c.litres.d ? c.litres : reste;
+      if (c.confirmee) confirmes = plus(confirmes, pris);
+      c.litres = moins(c.litres, pris); reste = moins(reste, pris); if (c.litres.n === 0n) i++;
+    }
+    out[v.id] = confirmes;
+  });
+  return out;
+}
+// Somme des litres confirmés des ventes dont la date est dans [d1, d2] : fraction.
+function litresConfirmesEntre(inst, cle, d1, d2) {
+  const c = litresConfirmesDesVentes(inst, cle); let t = fr(0);
+  Object.keys(c).forEach((id) => { const d = id.slice(0, 10); if (d >= d1 && d <= d2) t = plus(t, c[id]); });
+  return t;
+}
+module.exports = { fr, plus, moins, fois, sur, decimal, coutsDesVentes, coutEntre, moisEstimesParOrigine, litresConfirmesDesVentes, litresConfirmesEntre };
