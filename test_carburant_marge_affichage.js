@@ -69,7 +69,8 @@ function cas(srcAffichage, srcNoyau) {
     const td = sansNbsp(texte(details(hEst)));
     assert.ok(td.includes('Couverture : ' + new Intl.NumberFormat('fr-FR').format(Number(A1.litresConfirmes)).replace(/[\u202f\u00a0]/g, ' ') + ' L sur 160 000 L (' + pc + ' %) avec un coût confirmé'), td.slice(td.indexOf('Couverture'), td.indexOf('Couverture') + 100));
   });
-  t('coût estimé : la note d\'aide unique renvoie au détail', () => { assert.ok(tEst.includes('Une part est estimée (coût d\'achat ou prix de vente pas encore connu avec certitude) : l\'état de chaque chiffre est indiqué dans « Détail des marges » et « Expliquer l\'écart ».')); });
+  // Correction de recette (Guardian 8294560379, point 4) : ancien attendu « Une part est estimée (...) : l'état de chaque chiffre est indiqué dans « Détail des marges » et « Expliquer l'écart ». » ; nouvel attendu : la note acceptée.
+  t('coût estimé : la note d\'aide unique renvoie au détail, sans « Expliquer l\'écart » (réservé à la carte Variation)', () => { assert.ok(tEst.includes('Détail des marges donne la raison des parts estimées.')); assert.ok(!tEst.includes('Une part est estimée') && !/estimées\.[^<]*Expliquer/.test(tEst)); });
   t('effets estimés : l\'état « estimé » suit chaque effet concerné, dans le détail de la variation', () => {
     const t0 = O.tarifsRecette(); const r = run({ tarifs: t0, instantane: goSansLettre() });
     const h = sansNbsp(A.rendre({ type: 'mois', resultat: r })), d = sansNbsp(details(A.rendre({ type: 'mois', resultat: r })));
@@ -115,7 +116,7 @@ function cas(srcAffichage, srcNoyau) {
     const h = A.rendre({ type: 'mois', resultat: run({ quarts: q }) }); const tt = sansNbsp(texte(h));
     assert.ok(tt.includes('Marge partielle · ventes manquantes : 10/12'), 'mention au-dessus du montant'); assert.ok(h.indexOf('data-etat="partiel"') < h.indexOf('marge-gros'), 'la mention est AU-DESSUS du montant');
     assert.ok(tt.includes('10/12 exclu (litrage non renseigné)'), 'détail'); assert.ok(!tt.includes('écarté du total'), 'le carburant n\'est plus écarté');
-    assert.ok(tt.includes('Comparaison indisponible') && tt.includes('Total partiel : ventes manquantes le 10/12. La variation n\'est pas calculée.'));
+    assert.ok(tt.includes('Comparaison indisponible') && tt.includes('Total partiel : ventes manquantes : 10/12. La variation n\'est pas calculée.'));
   });
   t('un quart manquant : libellé VALIDÉ « Marge partielle · quart 2 du 10/12 manquant » ; la journée entière est exclue, le quart saisi n\'entre pas', () => {
     const q = O.quartsRecette().filter(x => !(x.date === '2026-12-10' && x.quart === '2')); const tt = sansNbsp(texte(A.rendre({ type: 'mois', resultat: run({ quarts: q }) })));
@@ -147,6 +148,24 @@ function cas(srcAffichage, srcNoyau) {
     assert.ok(tt.includes('GO · Jaugeage du 1er déc. à vérifier : −300 L (−3,75 %).'), tt.slice(0, 400)); assert.ok(tt.includes('SP95 · Jaugeage du 1er déc. à vérifier : +400 L (+4,10 %).'));
     assert.strictEqual((h.match(/data-etat="jaugeage"/g) || []).length, 2); assert.ok(!/perte/i.test(tt), 'jamais « perte »');
     assert.ok(!sansNbsp(tRec).includes('Jaugeage'), 'aucune ligne quand l\'écart ne dépasse pas 3 %');
+  });
+  t('texte de méthode : coût des ventes depuis le stock du 1er, FIFO pour GO et SP95, prix moyen pondéré pour le GNR ; plus aucune trace de « coût moyen du stock »', () => {
+    const tt = sansNbsp(texte(hRec)); assert.ok(tt.includes('Méthode : le coût des ventes part du stock du 1er du mois, en premier entré, premier sorti pour le GO et le SP95, en prix moyen pondéré pour le GNR.'));
+    assert.ok(!/coût moyen du stock|quart par quart/.test(tt + sansNbsp(texte(A.rendre({ type: 'mois', resultat: rec })))), 'ancienne méthode'); assert.ok(!/coût moyen/i.test((srcAffichage || O.SRC.affichage).replace(/\/\/[^\n]*/g, '')), 'ancienne méthode dans le module');
+  });
+  t('carte Variation et carte Marge disent les jours manquants avec le MÊME libellé ; jaugeage en intervalle avec ses pourcentages', () => {
+    const q = O.quartsRecette().filter(x => !(x.date === '2026-12-10' && x.quart === '2')); const tt = sansNbsp(texte(A.rendre({ type: 'mois', resultat: run({ quarts: q }) })));
+    assert.ok(tt.includes('Marge partielle · quart 2 du 10/12 manquant') && tt.includes('Total partiel : quart 2 du 10/12 manquant. La variation n\'est pas calculée.'), tt.slice(0, 600)); assert.ok(!tt.includes('ventes manquantes le'));
+    const r2 = Object.assign({}, rec, { jaugeages: [{ cle: 'go', mois: '2026-12', date: '2026-12-01', ecartL: { min: -200, max: 400 }, ecartPct: { min: -2.5, max: 5.4 } }] });
+    assert.ok(sansNbsp(texte(A.rendre({ type: 'mois', resultat: r2 }))).includes('GO · Jaugeage du 1er déc. à vérifier : entre −200 L (−2,50 %) et +400 L (+5,40 %).'));
+  });
+  t('effet des tarifs par mois : la source LONGUE une seule fois par carburant, le nom court sur chaque ligne ; « caisse non saisie » et non « audit absent »', () => {
+    const f = (n) => new MG.Fr(BigInt(n), 1n), longue = 'Prix de gros maximal, tant que la facture de cette livraison ne confirme pas le coût', src = { code: 'gros_maximal_lettre', libelle: longue };
+    const mois = (m) => ({ mois: m, disponible: true, marge: f(100000), source: src });
+    const r2 = Object.assign({}, rec, { effetTarif: { disponible: true, marge: f(300000), parCarburant: { go: { disponible: true, marge: f(300000), parMois: [mois('2026-10'), mois('2026-11'), mois('2026-12')] } } } });
+    const tt = sansNbsp(texte(A.rendre({ type: 'mois', resultat: r2 })));
+    assert.strictEqual((tt.match(/tant que la facture de cette livraison ne confirme pas le coût/g) || []).length, 1, 'source longue une seule fois'); assert.strictEqual((tt.match(/\(Prix de gros maximal\)/g) || []).length, 3, 'nom court sur chaque mois');
+    assert.ok(!/audit absent/.test((srcAffichage || O.SRC.affichage).replace(/\/\/[^\n]*/g, '')));
   });
   t('méthode provisoire : la constante est FAUSSE, la mention n\'apparaît nulle part ; constante vraie : elle apparaît pour GO ou SP95, jamais pour le GNR seul', () => {
     assert.strictEqual(A.METHODE_A_PROVISOIRE, false); assert.ok(!/provisoire/i.test(hRec), 'aucune mention provisoire');
@@ -180,6 +199,12 @@ assert.deepStrictEqual(e0, [], e0.join('\n'));
 cas().forEach(([nom]) => console.log('OK ' + nom));
 
 const MUT_AFF = [
+  ['source longue répétée sur chaque ligne', "const court = s ? (SOURCE_COURTE[s.code] || s.libelle) : null;", "const court = s ? s.libelle : null;"],
+  ['audit absent réintroduit', "quart_manquant: 'caisse non saisie'", "quart_manquant: 'audit absent'"],
+  ['ancienne note sous les cartes', "const TXT_ESTIMEE = 'Détail des marges donne la raison des parts estimées.';", "const TXT_ESTIMEE = 'Une part est estimée (coût d\\'achat ou prix de vente pas encore connu avec certitude) : l\\'état de chaque chiffre est indiqué dans « Détail des marges » et « Expliquer l\\'écart ».';"],
+  ['ancien texte de méthode (coût moyen du stock, quart par quart)', "Méthode : le coût des ventes part du stock du 1er du mois, en premier entré, premier sorti pour le GO et le SP95, en prix moyen pondéré pour le GNR. La marge est le prix de vente moins ce coût, multipliée par les litres vendus.", "Méthode : la marge est le prix de vente moins le coût moyen du stock, multiplié par les litres vendus, calculée quart par quart puis additionnée."],
+  ['jaugeage en intervalle sans pourcentage', "' à vérifier : entre ' + litresSignes(g.ecartL.min) + pc(p.min) + ' et ' + litresSignes(g.ecartL.max) + pc(p.max)", "' à vérifier : entre ' + litresSignes(g.ecartL.min) + ' et ' + litresSignes(g.ecartL.max)"],
+  ['carte Variation : libellé de jours différent de la carte Marge', "causes.push(textesJoursManquants(r));", "causes.push('ventes manquantes le ' + jourMois(r.partiel.jours[0].date));"],
   ['état estimé retiré du détail', "(estimee ? ['estimée', 'estimé'] : ['confirmée', 'confirmé'])[genre === 'm' ? 1 : 0]", "(['confirmée', 'confirmé'])[genre === 'm' ? 1 : 0]"],
   ['« estimé » pour un chiffre féminin', "(estimee ? ['estimée', 'estimé'] : ['confirmée', 'confirmé'])[genre === 'm' ? 1 : 0]", "(estimee ? ['estimé', 'estimé'] : ['confirmé', 'confirmé'])[0]"],
   ['signe + supprimé', "return (n < 0 ? MOINS : '+') + F().nombre", "return (n < 0 ? MOINS : '') + F().nombre"],

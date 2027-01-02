@@ -37,10 +37,10 @@
       + '<span class="marge-aide-i" aria-hidden="true">i</span></button><span role="tooltip" id="marge-bulle-' + cle + '" class="marge-bulle" hidden>' + esc(BULLES[cle]) + '</span></th>';
   }
 
-  const TXT_ESTIMEE = 'Une part est estimée (coût d\'achat ou prix de vente pas encore connu avec certitude) : l\'état de chaque chiffre est indiqué dans « Détail des marges » et « Expliquer l\'écart ».';
+  const TXT_ESTIMEE = 'Détail des marges donne la raison des parts estimées.';   // note acceptée (recette de Guardian, point 4) ; « Expliquer l\'écart » reste pour la carte Variation seulement
   const LIBELLES_CAS = {
     livraison_dans_le_quart: 'livraison reçue pendant le quart de la vente (ordre inconnu)',
-    livraison_sans_cout: 'livraison sans coût : coût moyen d\'avant repris',
+    livraison_sans_cout: 'prix d\'achat manquant : calcul estimé à partir du coût du stock avant livraison',
     cout_non_revalorise: 'coût non revalorisé (tarif d\'un mois antérieur repris)',
     stock_initial_sans_cout: 'stock d\'avant la première livraison coûtée',
     cout_repli_reference_fournisseur: 'coût estimé : prix de référence du fournisseur, faute de prix facturé enregistré',
@@ -68,6 +68,19 @@
     const annees = new Set((periodeMois || mois).map(m => m.slice(0, 4)));
     return mois.map(m => NOMS_MOIS_LONGS[Number(m.slice(5, 7)) - 1] + (annees.size > 1 ? ' ' + m.slice(0, 4) : ''));
   }
+  // UNE SEULE source de libellé pour les jours de ventes manquants (carte Marge ET carte Variation) : « quart 2 du 31/12 manquant » (validé) ou « ventes manquantes : 12/12 et 13/12 » (proposé).
+  function textesJoursManquants(r) {
+    const P = r.partiel; if (!P || !P.jours.length) return '';
+    const parDate = {};
+    P.jours.forEach(j => { const o = parDate[j.date] = parDate[j.date] || { quarts: new Set(), motifs: new Set() }; j.quarts.forEach(q => o.quarts.add(String(q))); o.motifs.add(j.motif); });
+    const dates = Object.keys(parDate).sort();
+    if (dates.length === 1 && parDate[dates[0]].motifs.size === 1 && parDate[dates[0]].motifs.has('quart_manquant')) {
+      const q = Array.from(parDate[dates[0]].quarts).sort();
+      return 'quart' + (q.length > 1 ? 's ' : ' ') + liste(q) + ' du ' + jourMois(dates[0]) + (q.length > 1 ? ' manquants' : ' manquant');   // libellé VALIDÉ pour un quart
+    }
+    const vus = dates.slice(0, 3).map(jourMois), reste = dates.length - 3;
+    return 'ventes manquantes : ' + (reste > 0 ? vus.join(', ') + ' et ' + reste + ' autre' + (reste > 1 ? 's jours' : ' jour') : liste(vus));   // PROPOSÉ (fiche 6)
+  }
   // Mention de période PARTIELLE (au-dessus du montant). Valeurs tirées de `r.partiel` (fonction pure), jamais relues dans une phrase.
   function mentionsPartielles(r) {
     const P = r.partiel; if (!P || !P.actif) return [];
@@ -77,18 +90,7 @@
       const noms = nomsMois(nc.map(x => x.mois), r.moisPer);
       out.push('Marge partielle \u00b7 ' + P.mois.calculables + (P.mois.calculables > 1 ? ' mois' : ' mois') + ' sur ' + P.mois.total + ' \u00b7 ' + majuscule(liste(noms)) + (nc.length > 1 ? ' non calculables' : ' non calculable'));
     }
-    if (P.jours.length) {
-      const parDate = {};
-      P.jours.forEach(j => { const o = parDate[j.date] = parDate[j.date] || { quarts: new Set(), motifs: new Set() }; j.quarts.forEach(q => o.quarts.add(String(q))); o.motifs.add(j.motif); });
-      const dates = Object.keys(parDate).sort();
-      if (dates.length === 1 && parDate[dates[0]].motifs.size === 1 && parDate[dates[0]].motifs.has('quart_manquant')) {
-        const q = Array.from(parDate[dates[0]].quarts).sort();
-        out.push('Marge partielle \u00b7 quart' + (q.length > 1 ? 's ' : ' ') + liste(q) + ' du ' + jourMois(dates[0]) + (q.length > 1 ? ' manquants' : ' manquant'));   // libellé VALIDÉ pour un quart
-      } else {
-        const vus = dates.slice(0, 3).map(jourMois), reste = dates.length - 3;
-        out.push('Marge partielle \u00b7 ventes manquantes : ' + (reste > 0 ? vus.join(', ') + ' et ' + reste + ' autre' + (reste > 1 ? 's jours' : ' jour') : liste(vus)));   // PROPOSÉ (fiche 6)
-      }
-    }
+    const jm = textesJoursManquants(r); if (jm) out.push('Marge partielle \u00b7 ' + jm);
     return out;
   }
   // Lignes de JAUGEAGE à vérifier (validé, décision 2) : « GO · Jaugeage du 1er déc. à vérifier : −300 L (−3,75 %). » ; jamais le mot « perte ».
@@ -97,7 +99,10 @@
     return (r.jaugeages || []).map(g => {
       const jour = Number(g.date.slice(8, 10)), d = (jour === 1 ? '1er' : String(jour)) + ' ' + MOIS_COURTS_AFF[Number(g.date.slice(5, 7)) - 1];
       const nom = M.NOM_CARBURANT[g.cle];
-      if (g.ecartL && typeof g.ecartL === 'object') return nom + ' \u00b7 Jaugeage du ' + d + ' à vérifier : entre ' + litresSignes(g.ecartL.min) + ' et ' + litresSignes(g.ecartL.max) + '.';   // relevé pris pendant un quart (PROPOSÉ)
+      if (g.ecartL && typeof g.ecartL === 'object') {   // relevé pris pendant un quart : intervalle, avec les deux pourcentages de la fonction pure (PROPOSÉ, même forme que le libellé validé)
+        const p = g.ecartPct && typeof g.ecartPct === 'object' ? g.ecartPct : {}; const pc = (v) => (v == null ? '' : ' (' + pctSigne(v) + ')');
+        return nom + ' \u00b7 Jaugeage du ' + d + ' à vérifier : entre ' + litresSignes(g.ecartL.min) + pc(p.min) + ' et ' + litresSignes(g.ecartL.max) + pc(p.max) + '.';
+      }
       return nom + ' \u00b7 Jaugeage du ' + d + ' à vérifier : ' + litresSignes(g.ecartL) + (g.ecartPct == null ? '' : ' (' + pctSigne(g.ecartPct) + ')') + '.';
     });
   }
@@ -158,7 +163,7 @@
       // Un total PARTIEL n'est jamais comparé à une période complète (décision 5) : aucun montant de variation, la raison est dite (phrases PROPOSÉES, fiche 6).
       const causes = []; const nc = r.partiel.mois.nonCalculables;
       if (nc.length) causes.push(liste(nomsMois(nc.map(x => x.mois), r.moisPer)) + (nc.length > 1 ? ' non calculables' : ' non calculable'));
-      if (r.partiel.jours.length) causes.push('ventes manquantes le ' + liste(Array.from(new Set(r.partiel.jours.map(j => j.date))).sort().map(jourMois)));
+      if (r.partiel.jours.length) causes.push(textesJoursManquants(r));
       return '<section class="marge-carte" aria-labelledby="marge-t-var"><div class="marge-tete"><h3 id="marge-t-var" class="marge-carte-titre">Variation de la marge</h3>'
         + '<div class="marge-gros marge-nul" data-etat="indisponible">Comparaison indisponible</div>'
         + '<div class="marge-ligne" data-etat="partiel">' + esc('Total partiel : ' + causes.join(' ; ') + '. La variation n\'est pas calculée.') + '</div></div>'
@@ -191,7 +196,9 @@
 
   // Détail de chaque carte : un lien dans SA carte, une destination réelle (méthode, écart d'arrondi, couverture, exclusions).
   const lienDetail = (libelle, parts, apres) => '<details class="marge-detail"><summary class="marge-lien">' + libelle + ' \u203a</summary><ul class="marge-liste">' + parts.join('') + '</ul>' + (apres || '') + '</details>';
-  const METHODE_MARGE = '<li>' + esc('Méthode : la marge est le prix de vente moins le coût moyen du stock, multiplié par les litres vendus, calculée quart par quart puis additionnée.') + '</li>';
+  // Méthode (libellé PROPOSÉ, recette de Guardian 8294560379, point 1) : le coût des ventes part du stock du 1er du mois ; l'ancienne phrase (coût moyen du stock, quart par quart) est fausse depuis le lot 2.
+  const TXT_METHODE = 'Méthode : le coût des ventes part du stock du 1er du mois, en premier entré, premier sorti pour le GO et le SP95, en prix moyen pondéré pour le GNR. La marge est le prix de vente moins ce coût, multipliée par les litres vendus.';
+  const METHODE_MARGE = '<li>' + esc(TXT_METHODE) + '</li>';
 
   function detailMarge(r, couv) {
     const A = r.analyse, M = MG(), parts = [];
@@ -238,10 +245,16 @@
     const e = r.effetTarif, M = MG(); if (!e) return [];
     const out = [];
     out.push(e.disponible ? 'Effet cumulé des changements de tarif sur la marge : ' + eurosSignes(e.marge) + ', par rapport au tarif d\'achat du mois de vente.' : 'Effet des changements de tarif sur la marge : non disponible sur cette période.');
-    Object.keys(e.parCarburant).forEach(c => e.parCarburant[c].parMois.forEach(x => {
-      const nom = M.NOM_CARBURANT[c], mois = NOMS_MOIS_LONGS[Number(x.mois.slice(5, 7)) - 1];
-      out.push(nom + ' \u00b7 ' + (x.disponible ? 'Effet des changements de tarif sur la marge : ' + eurosSignes(x.marge) + ' en ' + mois + (x.source && x.source.libelle ? ' (' + x.source.libelle + ')' : '') + '.' : 'Effet des changements de tarif : non disponible en ' + mois + (x.motif === 'tarif_du_mois_absent' ? ' (tarif d\'achat du mois absent).' : '.')));
-    }));
+    Object.keys(e.parCarburant).forEach(c => {
+      const nom = M.NOM_CARBURANT[c], longues = [];
+      e.parCarburant[c].parMois.forEach(x => {
+        const mois = NOMS_MOIS_LONGS[Number(x.mois.slice(5, 7)) - 1], s = x.source;
+        const court = s ? (SOURCE_COURTE[s.code] || s.libelle) : null;
+        if (s && s.libelle && s.libelle !== court && longues.indexOf(s.libelle) < 0) longues.push(s.libelle);   // la source LONGUE se donne UNE fois par carburant
+        out.push(nom + ' \u00b7 ' + (x.disponible ? 'Effet des changements de tarif sur la marge : ' + eurosSignes(x.marge) + ' en ' + mois + (court ? ' (' + court + ')' : '') + '.' : 'Effet des changements de tarif : non disponible en ' + mois + (x.motif === 'tarif_du_mois_absent' ? ' (tarif d\'achat du mois absent).' : '.')));
+      });
+      longues.forEach(l => out.push(nom + ' \u00b7 ' + l + '.'));
+    });
     return out;
   }
 
@@ -267,7 +280,7 @@
   }
 
   // ---------- MARGE-DETAIL : motif réel du total indisponible, détail par carburant toujours accessible ----------
-  const MOTIFS_JOUR = { quart_manquant: 'audit absent', litrage_non_renseigne: 'litrages non saisis', suspicion_duplication: 'quarts identiques (doublon possible)' };
+  const MOTIFS_JOUR = { quart_manquant: 'caisse non saisie', litrage_non_renseigne: 'litrages non saisis', suspicion_duplication: 'quarts identiques (doublon possible)' };
   const NOMS_MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   const jjmm = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
   const nomsEt = (l) => (l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' et ' + l[l.length - 1]);
@@ -293,6 +306,13 @@
     return ' <span class="marge-mention' + (estimee ? '' : ' marge-confirme') + '" data-etat="' + (estimee ? 'estime' : 'confirme') + '">' + (estimee ? ['estimée', 'estimé'] : ['confirmée', 'confirmé'])[genre === 'm' ? 1 : 0] + '</span>';
   }
 
+  // Causes d'estimation d'un carburant : libellés de la fonction pure (synthese.libellesCauses) de chaque mois de la période, sans doublon. Aucune cause n'est déduite ici.
+  function causesEstimees(r, c) {
+    const syn = (r.syntheses && r.syntheses[c]) || {}, out = [];
+    (r.moisPer || Object.keys(syn)).forEach(m => { const s = syn[m]; if (s && Array.isArray(s.libellesCauses)) s.libellesCauses.forEach(l => { if (out.indexOf(l) < 0) out.push(l); }); });
+    return out;
+  }
+
   function blocCarburant(r, c) {
     const M = MG(), info = r.parCarburant[c], nom = M.NOM_CARBURANT[c];
     const sig = (r.signaux || []).filter(x => x.cle === c);
@@ -313,8 +333,11 @@
         h += '<p class="marge-detail-ligne">Marge sur les ventes valorisées : <strong>' + eurosTexte(v.marge) + '</strong>' + etatMontant(v.estimee, 'f')
           + ' \u00b7 <strong>' + ctTexte(ct) + '</strong>' + etatMontant(v.estimee, 'm') + ' (sur ' + litresTexte(v.V) + ' valorisés, ' + litresTexte(info.litresVendusPer) + ' vendus).</p>';
         if (v.estimee) {
-          const causes = [v.coutEstime ? 'coût repris ou estimé' : null, v.prixEstime ? 'prix de vente déduit' : null].filter(Boolean);
-          h += '<p class="marge-detail-ligne marge-detail-part">Part estimée : ' + causes.join(' et ') + '. Part confirmée : ' + litresTexte(v.litresConfirmes) + ' sur ' + litresTexte(v.V) + ' valorisés.</p>';
+          // La CAUSE vient des libellés de la fonction pure (causes de chaque mois de la période) : origine du prix à confirmer, écart de jauge, relevé pendant un quart, ventes manquantes, chaîne interrompue, etc.
+          // Repli (cas d'estimation propres au noyau) seulement si la fonction pure ne donne aucune cause.
+          const vrais = causesEstimees(r, c);
+          const causes = vrais.length ? vrais : [v.coutEstime ? 'coût repris ou estimé' : null, v.prixEstime ? 'prix de vente déduit' : null].filter(Boolean);
+          h += '<p class="marge-detail-ligne marge-detail-part">Part estimée : ' + causes.map(esc).join(' ; ') + '. Part confirmée : ' + litresTexte(v.litresConfirmes) + ' sur ' + litresTexte(v.V) + ' valorisés.</p>';
         }
       } else {
         h += '<p class="marge-detail-ligne">Aucune vente valorisée sur la période.</p>';
@@ -338,7 +361,7 @@
   const SOURCE_COURTE = { gros_maximal_lettre: 'Prix de gros maximal', gros_maximal_bareme: 'Prix de gros maximal', facture_fournisseur: 'Facture fournisseur', origine_a_confirmer: 'Origine du prix à confirmer' };
   const NOMS_CARB_PIED = { go: 'GO', sp95: 'SP95', gnr: 'GNR' };
   const dateJJMMAAAA = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4);
-  const prixLitre = (v) => F().nombre(Number(v), 3) + '\u00a0\u20ac/L';
+  const prixLitre = (v) => F().nombre(Number(v), 5) + '\u00a0\u20ac/L';   // 5 décimales : le prix d'achat comme sur les lettres et les factures, et le prix de vente comme le noyau le compte (décision 5 du lot D)
   function piedTarifs(lignes, prixVente) {
     return '<div class="historique-souszone">Tarifs en vigueur</div>' + lignes.map(l => {
       const nom = NOMS_CARB_PIED[l.cle] || l.cle, pv = prixVente && prixVente[l.cle] != null ? prixLitre(prixVente[l.cle]) : 'Indisponible';

@@ -137,7 +137,7 @@ function epreuves(srcNoyau, srcAff) {
     const tt = texte(A.rendre({ type: '3m', resultat: run(CAPTURE()) }));
     ['GO', 'SP95', 'GNR'].forEach((n) => assert.ok(new RegExp(n + ' (89 jours valorisés sur 91|Marge non calculable)').test(tt), n));
     assert.ok(/Marge sur les ventes valorisées : [^.]*€ estimée · [^.]*ct\/L estimé/.test(tt), 'montants estimés');
-    assert.ok(tt.includes('17/09 · quart 2 · audit absent') && tt.includes('04/11 · quart 1 · litrages non saisis'), 'dates en clair');
+    assert.ok(tt.includes('17/09 · quart 2 · caisse non saisie') && tt.includes('04/11 · quart 1 · litrages non saisis'), 'dates en clair');
     assert.ok(!/marge du mois/i.test(tt), 'jamais « marge du mois »');
     const r = run(CAPTURE()); const v = r.parCarburant.go.valorise; assert.ok(v.V > 0n && v.estimee);
     assert.ok(tt.includes(MG.arrondirEuros(v.marge).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' €') || tt.includes('€'), 'montant du noyau');
@@ -159,9 +159,9 @@ function epreuves(srcNoyau, srcAff) {
     const conf = A.rendre({ type: 'mois', resultat: run({}) });   // LOT 2 : un quart manquant rend la chaîne des couches « estimée » (ventes manquantes) ; la scène confirmée est donc la recette complète
     const tc = texte(conf); assert.ok(/Marge sur les ventes valorisées : [^.]*€ confirmée · [^.]*ct\/L confirmé/.test(tc), 'confirmé'); assert.ok(!/Part estimée/.test(tc.split('Détail des marges')[1].split('Variation')[0] || ''), 'pas de part estimée affichée');
     const est = texte(A.rendre({ type: '3m', resultat: run(CAPTURE()) }));
-    assert.ok(/Part estimée : coût repris ou estimé\. Part confirmée : [\d ]+ L sur [\d ]+ L valorisés\./.test(est), 'part estimée dite : ' + est.slice(est.indexOf('Part estim') - 30, est.indexOf('Part estim') + 140));
+    assert.ok(/Part estimée : Marge partielle : des jours de ventes manquent\. Part confirmée : [\d ]+ L sur [\d ]+ L valorisés\./.test(est), 'part estimée dite : ' + est.slice(est.indexOf('Part estim') - 30, est.indexOf('Part estim') + 140));
     const inst = O.instantaneRecette(); inst.receptions.push({ id: 'rec-gnr-1210', date_visite: '2026-12-10', heure_debut: '14:00', carburant: 'gnr', quantite_mesuree_l: 5000, cout_achat_par_litre: 1.1, jaugeage_avant_l: null });   // GNR livré un jour de vente : coût estimé
-    const t2 = texte(A.rendre({ type: 'mois', resultat: run({ instantane: inst }) })); assert.ok(/Part estimée : coût repris ou estimé\. Part confirmée : [\d ]+ L sur/.test(t2), t2.slice(t2.indexOf('Part estimée') - 80, t2.indexOf('Part estimée') + 120));
+    const t2 = texte(A.rendre({ type: 'mois', resultat: run({ instantane: inst }) })); assert.ok(/Part estimée : livraison reçue pendant le même quart que la vente \(ordre inconnu\)\. Part confirmée : [\d ]+ L sur/.test(t2), t2.slice(t2.indexOf('Part estimée') - 80, t2.indexOf('Part estimée') + 120));
   });
   t('4 : signal « saisi à 0 » : GO ou SP95 à 0 alors que l\'autre est vendu sur ce quart ; le GNR n\'est ni porteur ni référence ; le litrage reste compté à 0', () => {
     const r = run(CAPTURE()); assert.deepStrictEqual(r.signaux, [{ cle: 'sp95', date: '2026-10-05', quart: '2', motif: 'saisi_a_zero' }]);
@@ -233,7 +233,8 @@ const MUT_AFF = [
   ['1 ter détail absent quand le total est indisponible', "lienDetail('Détail des marges', [METHODE_MARGE], sectionCarburants(r))", "''"],
   ['2 « confirmée » jamais écrit', "(estimee ? ['estimée', 'estimé'] : ['confirmée', 'confirmé'])[genre === 'm' ? 1 : 0]", "(estimee ? ['estimée', 'estimé'] : ['', ''])[genre === 'm' ? 1 : 0]"],
   ['2 bis tout est dit estimé', "etatMontant(v.estimee, 'f')", "etatMontant(true, 'f')"],
-  ['2 ter la part estimée ne dit pas laquelle', "const causes = [v.coutEstime ? 'coût repris ou estimé' : null, v.prixEstime ? 'prix de vente déduit' : null].filter(Boolean);", "const causes = [];"],
+  ['2 ter la part estimée ne dit pas laquelle (cause de la fonction pure ignorée)', "const vrais = causesEstimees(r, c);", "const vrais = [];"],
+  ['2 ter bis cause fausse « coût repris ou estimé » pour tout', "const causes = vrais.length ? vrais : [", "const causes = true ? ['coût repris ou estimé'] : ["],
   ['2 quater carburant sans coût : litres non écrits', "litresTexte(info.litresVendusPer) + ' vendus sur les jours retenus.</p>'", "'</p>'"],
   ['2 quinquies dates à vérifier absentes', "concat(info.joursEcartes.map(", "concat([].map("],
   ['4 signal absent de l\'affichage', ".concat(sig.map(x =>", ".concat([].map(x =>"],
