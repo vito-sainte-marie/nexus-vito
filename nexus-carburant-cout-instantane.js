@@ -118,6 +118,17 @@ function tarifDuMois(o, c, mois) {
   const trace = plusRecent(o.traces.filter((t) => t.cible_type === 'tarif_achat' && t.tarif_id === meilleure.id), 'created_at');
   return { prix: meilleure.prix_achat_par_litre, sourceType: meilleure.source_type, traceSource: trace ? trace.source : null, referenceTarif: (trace && trace.reference_tarif) || meilleure.reference_tarif || null };
 }
+// TARIFS EN VIGUEUR un jour donné (pied « Tarifs en vigueur » de Pilotage, Brief, Rapport) : par carburant, le tarif d'achat le plus récent à cette date (même règle de choix que tarifDuMois), avec sa date d'effet
+// et sa SOURCE (même fonction que l'effet des changements de tarif : sourceDuTarif). Une lecture, aucun coût moyen, aucune valeur de stock. Carburant sans tarif : { disponible: false }.
+function tarifsEnVigueur(o, jour, cles) {
+  return (cles || CARBURANTS).map((c) => {
+    const c0 = (o.tarifs || []).filter((t) => t.carburant === c && t.date_effet <= jour && (t.date_fin == null || t.date_fin >= jour));
+    if (!c0.length) return { cle: c, disponible: false, prix: null, dateEffet: null, source: null };
+    const m = c0.slice().sort((x, y) => (x.date_effet === y.date_effet ? String(y.created_at || '').localeCompare(String(x.created_at || '')) : y.date_effet.localeCompare(x.date_effet)))[0];   // le plus récent d'abord
+    const trace = plusRecent((o.traces || []).filter((t) => t.cible_type === 'tarif_achat' && t.tarif_id === m.id), 'created_at');
+    return { cle: c, disponible: true, prix: m.prix_achat_par_litre, dateEffet: m.date_effet, source: C.sourceDuTarif({ sourceType: m.source_type, traceSource: trace ? trace.source : null, referenceTarif: (trace && trace.reference_tarif) || m.reference_tarif || null }) };
+  });
+}
 // Livraison du jour du point zéro : comparée à l'instant de la mesure (borne incluse : une livraison à l'instant exact de la mesure est postérieure). Sans heure de mesure ou sans heure de livraison : inconnue.
 function positionLivraison(o, graine, r) {
   if (!graine || r.date_visite !== graine.date || !o.pointZero.mesure_le || r.heure_debut == null) return null;
@@ -207,7 +218,7 @@ function calculer(o, options) {
   return { site: o.site, lignes, ignores, cumuls };
 }
 
-const API = { joursFermes, stockDepartIncoherentLigne, FORMAT, CARBURANTS, COLONNE_VENTES, validerInstantane, lireInstantane, entreesDuMois, calculer, joursDuMois, tarifDuMois, moisPrecedent };
+const API = { joursFermes, stockDepartIncoherentLigne, FORMAT, CARBURANTS, COLONNE_VENTES, validerInstantane, lireInstantane, entreesDuMois, calculer, joursDuMois, tarifDuMois, tarifsEnVigueur, moisPrecedent };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 global.NexusCarburantCoutInstantane = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -35,12 +35,12 @@
 <script defer src="nexus-carburant-jour-ferme.js?v=20261231-statut1"></script>
 <!-- 30/12/2026, lot MARGE-STOCK-CARBURANT (#789) : la rubrique « Marge et stock carburant » (lecture seule). Noyau de calcul (copie de la référence de la fiche),
      lectures par plage de dates, rendu. Après le moteur carburant (CMP) et le module des formats (chargé plus haut). -->
-<script defer src="nexus-carburant-cout-couches.js?v=20270102-lot2h"></script>
-<script defer src="nexus-carburant-cout-instantane.js?v=20270101-lot2f"></script>
+<script defer src="nexus-carburant-cout-couches.js?v=20270102-lot3h"></script>
+<script defer src="nexus-carburant-cout-instantane.js?v=20270101-lot3"></script>
 <script defer src="nexus-carburant-cout-chargement.js?v=20270101-lot2f"></script>
-<script defer src="nexus-carburant-marge.js?v=20270102-lot2g"></script>
+<script defer src="nexus-carburant-marge.js?v=20270102-lot3i"></script>
 <script defer src="nexus-carburant-marge-donnees.js?v=20270101-lot2"></script>
-<script defer src="nexus-carburant-marge-affichage.js?v=20261231-lotd2"></script>
+<script defer src="nexus-carburant-marge-affichage.js?v=20270102-lot3i"></script>
 <!-- Moteur Commande Carburant (24/08/2026) — après nexus-carburant-moteur.js/
      nexus-carburant-donnees.js (nexus-carburant-commande-donnees.js réutilise
      chargerCuvesConfig/chargerControleJour, Article 11), avant tout appel à
@@ -587,6 +587,10 @@
   .marge-ct{font-size:14px; color:var(--text-mid); font-variant-numeric:tabular-nums; white-space:nowrap;}
   .marge-ligne-bas{display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; column-gap:12px;}
   .marge-gros, .marge-ecart{white-space:nowrap;}
+  .marge-gros[data-etat="indisponible"]{white-space:normal;}   /* « Comparaison indisponible » passe à la ligne à 320 px au lieu de déborder */
+  .marge-mention-partielle{font-size:12px; font-weight:600; color:var(--amber); margin:0 0 6px; line-height:1.35; white-space:normal;}
+  .marge-jaugeage{color:var(--amber); white-space:normal;}
+  .marge-effet-tarif{white-space:normal;}
   .marge-gros{font-size:26px; font-weight:700; font-variant-numeric:tabular-nums; line-height:1.2;}
   .marge-ligne{font-size:12px; color:var(--text-mid); margin-top:4px; font-variant-numeric:tabular-nums;}
   .marge-pos{color:var(--green);} .marge-neg{color:var(--red-texte);} .marge-nul{color:var(--text);} .marge-ambre{color:var(--amber);}
@@ -1142,9 +1146,8 @@
     <div class="accordion-body" id="bodyEconomie">
       <div id="margeZone" class="marge-rubrique"><div class="loading">Chargement…</div></div>
       <div class="marge-pied">
-        <button type="button" class="marge-pied-btn" id="btnMargePied" aria-expanded="false" aria-controls="margePied">Tarifs et coût moyen du stock <span aria-hidden="true">›</span></button>
+        <button type="button" class="marge-pied-btn" id="btnMargePied" aria-expanded="false" aria-controls="margePied">Tarifs en vigueur <span aria-hidden="true">›</span></button>
         <div id="margePied" hidden>
-          <div class="section-note">Marge potentielle du stock en cuve, non réalisée : les lignes ci-dessous valorisent le stock actuel, elles ne mesurent pas les ventes.</div>
           <div id="economieZone"><div class="loading">Chargement…</div></div>
           <div class="lien-historique-neutralise"><a href="#" id="lienGererTarifs">Gérer les tarifs carburants</a></div>
           <div class="historique-neutralise-detail" id="tarifsPanel" style="display:none;"></div>
@@ -5683,6 +5686,8 @@ function htmlEtatCommande(cle, opts) {
   // saisie de tarif.
   let TARIFS_HISTORIQUE = null;
 
+  // PIED « Tarifs en vigueur » (lot 3, décision 7 du gérant) : par carburant, prix d'achat, prix de vente, date d'effet, source du tarif. L'ancien coût moyen pondéré, la valeur du stock et
+  // « l'effet prix du stock » sont RETIRÉS (le coût vient de la fonction pure du lot 2, pas de cet ancien calcul). Lecture seule, avec la session du compte, filtrée par site.
   async function chargerEtRendreEconomie() {
     const zone = document.getElementById('economieZone');
     if (!zone) return;
@@ -5690,78 +5695,17 @@ function htmlEtatCommande(cle, opts) {
     const cles = M.CLES_CARBURANT.filter(cle => !CUVES_CONFIG || !CUVES_CONFIG[cle] || CUVES_CONFIG[cle].actif);
     const prix = await NexusCarburantDonnees.chargerPrixCarburantsCourant(nexusClient, SITE_ID);
     TARIFS_HISTORIQUE = await NexusCarburantDonnees.chargerHistoriqueTarifsAchatTousCarburants(nexusClient, SITE_ID);
-    const donnees = {};
-    await Promise.all(cles.map(async cle => {
-      const livraisons = await NexusCarburantDonnees.chargerLivraisonsCouteesCarburant(nexusClient, SITE_ID, cle, 60);
-      const cmpData = M.calculerCmpProgressif(livraisons);
-      const stockActuelL = (CONTROLE_CTX && CONTROLE_CTX.parCarburant && CONTROLE_CTX.parCarburant[cle]) ? CONTROLE_CTX.parCarburant[cle].stockPhysiqueAffiche : null;
-      const prixVente = prix ? prix[cle] : null;
-      const effet = M.calculerEffetPrixStockHerite({ cmp: cmpData.cmp, coutRemplacementActuel: cmpData.coutRemplacementActuel, prixVenteDuMois: prixVente, stockPhysiqueActuelL: stockActuelL });
-      donnees[cle] = { cmpData, effet, stockActuelL };
-    }));
-    renderEconomie(donnees, cles, prix);
-  }
-
-  // Cahier "Vocabulaire & intégration du prix d'achat" (17/08/2026), §8
-  // "UX recommandée — section Économie" : Tarifs actifs / Coût moyen du
-  // stock / Effet prix, dans cet ordre — le prix d'achat de référence est
-  // désormais le sujet principal de la section (§1 : "Le prix concerné
-  // dans la section Économie est le prix d'achat du carburant"), le prix
-  // de vente reste une donnée complémentaire, jamais un substitut.
-  function renderEconomie(donnees, cles, prix) {
-    const zone = document.getElementById('economieZone');
-    if (!zone) return;
-    const M = NexusCarburantMoteur;
-
-    // Sous-bloc "Tarifs actifs" — le tarif le plus récent avec date_effet
-    // <= aujourd'hui, par carburant (même règle que le trigger serveur qui
-    // fige le snapshot à la création d'une réception — ici uniquement pour
-    // l'affichage, jamais pour écrire quoi que ce soit).
-    const tarifsHTML = cles.map(cle => {
-      const actif = TARIFS_HISTORIQUE ? M.resoudreTarifActifParmi(TARIFS_HISTORIQUE[cle], todayISO()) : null;
-      const prixVenteTxt = prix && prix[cle] != null ? ` · Prix de vente : ${Number(prix[cle]).toFixed(3)} €/L` : '';
-      return `<div class="controle-ligne"><span>${NOM_CARBURANT[cle]}</span><span>${M.libelleTarifActif(actif)}${actif ? prixVenteTxt : ''}</span></div>`;
-    }).join('');
-
-    const blocs = cles.map(cle => {
-      const { cmpData, effet, stockActuelL } = donnees[cle];
-      if (!cmpData.suffisant) {
-        return `
-          <div class="controle-carburant-bloc">
-            <div class="controle-carburant-titre"><span>${NOM_CARBURANT[cle]}</span></div>
-            <div class="controle-vide" style="margin:0;">${M.libelleCmp(cmpData)}</div>
-          </div>`;
-      }
-      const ligneMarge = effet.suffisant && effet.margeReelleStockHerite != null
-        ? `<div class="controle-ligne"><span>Marge réelle du stock actuel</span><span>${effet.margeReelleStockHerite.toFixed(3)} €/L</span></div>
-           <div class="controle-ligne"><span>Marge de référence (dernier coût)</span><span>${effet.margeReference.toFixed(3)} €/L</span></div>`
-        : '';
-      const valeurStock = stockActuelL != null
-        ? `<div class="controle-ligne"><span>Valeur du stock actuel</span><span>${fmtL(stockActuelL)} × ${cmpData.cmp.toFixed(3)} €/L ≈ ${Math.round(stockActuelL * cmpData.cmp).toLocaleString('fr-FR')} €</span></div>`
-        : '';
-      return `
-        <div class="controle-carburant-bloc">
-          <div class="controle-carburant-titre"><span>${NOM_CARBURANT[cle]}</span></div>
-          <div class="controle-ligne"><span>Coût moyen pondéré (CMP)</span><span>${cmpData.cmp.toFixed(3)} €/L</span></div>
-          <div class="controle-ligne"><span>Dernier coût d'achat connu</span><span>${cmpData.coutRemplacementActuel.toFixed(3)} €/L</span></div>
-          ${valeurStock}
-          ${ligneMarge}
-          <div class="controle-cause">${M.libelleEffetPrixStockHerite(effet)}</div>
-        </div>`;
-    }).join('');
-
-    zone.innerHTML = `
-      <div class="historique-souszone">Tarifs actifs</div>
-      ${tarifsHTML}
-      <div class="historique-souszone">Coût moyen du stock & effet prix</div>
-      ${blocs}
-      <div class="section-note">Le prix d'achat appliqué à chaque réception est résolu automatiquement depuis le tarif actif du mois — jamais ressaisi par l'employé, jamais recalculé rétroactivement si le tarif change ensuite. Sans tarif actif ni coût saisi, cette section reste silencieuse, jamais un montant fabriqué. "Dernier coût d'achat connu" n'est pas un prix de marché en temps réel, seulement la dernière livraison coûtée sur ce site.</div>
-    `;
+    const R = window.NexusCarburantMargeAffichage;
+    if (!NexusCarburantCoutChargement.lectureAutorisee(MANAGER_COURANT, SITE_ID)) { zone.innerHTML = R.piedIndisponible(true); return; }
+    const jour = NexusPeriodes.dateDuJourStation(new Date(), FUSEAU_STATION);   // le jour de la STATION, jamais l'horloge de l'appareil
+    const inst = await NexusCarburantCoutChargement.chargerInstantane(nexusClient, SITE_ID, { jusquAu: jour, moteur: M, compte: MANAGER_COURANT });
+    if (!inst.instantane) { console.warn('Tarifs en vigueur : lecture échouée (' + inst.erreurs.join(', ') + ')'); zone.innerHTML = R.piedIndisponible(false); return; }
+    zone.innerHTML = R.piedTarifs(NexusCarburantCoutInstantane.tarifsEnVigueur(inst.instantane, jour, cles), prix);
   }
 
   // ------------------------------------------------------------
   // MARGE ET STOCK CARBURANT (#789, 30/12/2026) : la rubrique REMPLACE l'ancien titre « Économie du stock carburant » ; l'ancien contenu
-  // (tarifs actifs, coût moyen, effet prix du stock) vit dans le pied replié « Tarifs et coût moyen du stock ». LECTURE SEULE : aucune écriture.
+  // (tarifs actifs, coût moyen, effet prix du stock) vit dans le pied replié « Tarifs en vigueur ». LECTURE SEULE : aucune écriture.
   // Le jour d'aujourd'hui est celui de la STATION (fuseau de la station, jamais l'horloge de l'appareil).
   // ------------------------------------------------------------
   let MARGE_TYPE = 'mois';
@@ -5782,14 +5726,14 @@ function htmlEtatCommande(cle, opts) {
       const fenetre = NexusCarburantMarge.fenetres(type, aujourdhui);
       const cles = NexusCarburantMoteur.CLES_CARBURANT.filter(cle => !CUVES_CONFIG || !CUVES_CONFIG[cle] || CUVES_CONFIG[cle].actif);
       // La base refuse EN SILENCE (0 ligne) les ventes à un compte qui n'est ni gérant ni manager du site lu : le rôle est vérifié AVANT toute lecture, jamais déduit d'une absence de ventes.
-      if (!NexusCarburantCoutChargement.lectureAutorisee(MANAGER_COURANT, SITE_ID)) { zone.innerHTML = R.rendre({ type, erreur: 'lecture impossible (lecture_non_autorisee), réessayez plus tard.' }); return; }
+      if (!NexusCarburantCoutChargement.lectureAutorisee(MANAGER_COURANT, SITE_ID)) { zone.innerHTML = R.rendre({ type, erreur: 'lecture_non_autorisee' }); return; }
       const d = await NexusCarburantMargeDonnees.chargerDonneesMarge(nexusClient, SITE_ID, fenetre);
       if (seq !== MARGE_SEQ) return;
-      if (d.erreurs.length) { zone.innerHTML = R.rendre({ type, erreur: 'lecture impossible (' + d.erreurs.join(', ') + '), réessayez plus tard.' }); return; }
+      if (d.erreurs.length) { console.warn('Marge et stock carburant : lecture échouée (' + d.erreurs.join(', ') + ')'); zone.innerHTML = R.rendre({ type, erreur: 'lecture_echouee', code: d.erreurs.join(', ') }); return; }
       // Le coût des ventes vient du stock du 1er du mois (instantané lu avec la session du compte, filtré par site), par la fonction pure partagée avec l'outil de lecture seule.
       const inst = await NexusCarburantCoutChargement.chargerInstantane(nexusClient, SITE_ID, { jusquAu: fenetre.fin, moteur: NexusCarburantMoteur, compte: MANAGER_COURANT });
       if (seq !== MARGE_SEQ) return;
-      if (!inst.instantane) { zone.innerHTML = R.rendre({ type, erreur: 'lecture impossible (' + inst.erreurs.join(', ') + '), réessayez plus tard.' }); return; }
+      if (!inst.instantane) { console.warn('Marge et stock carburant : lecture échouée (' + inst.erreurs.join(', ') + ')'); zone.innerHTML = R.rendre({ type, erreur: 'lecture_echouee', code: inst.erreurs.join(', ') }); return; }
       const resultat = NexusCarburantMarge.analyserMarge({ aujourdhui, type, quarts: d.quarts, quartsAttendus: d.quartsAttendus, tarifs: d.tarifs, instantane: inst.instantane, I: NexusCarburantCoutInstantane, cles, M: NexusCarburantMoteur, Q: NexusCarburantsQualification });
       zone.innerHTML = R.rendre({ type, resultat, avertissement: (d.tronque || inst.tronque) ? 'Lecture tronquée : certaines lignes n\'ont pas pu être lues, la marge peut être incomplète.' : null });
     } catch (e) {
@@ -6035,7 +5979,7 @@ function htmlEtatCommande(cle, opts) {
     });
 
     // "Gérer les tarifs carburants" — lien statique de #bodyEconomie,
-    // en dehors de #economieZone donc jamais recréé par renderEconomie() ;
+    // en dehors de #economieZone donc jamais recréé par chargerEtRendreEconomie() ;
     // wiré une seule fois ici, comme btnPointZeroToggle ci-dessus.
     const lienTarifs = document.getElementById('lienGererTarifs');
     if (lienTarifs) {

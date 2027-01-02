@@ -269,7 +269,10 @@ const LP = chargerModule(SRC);
     const pages = fs.readdirSync(__dirname).filter((f) => /^NEXUS-.*\.html$/.test(f) && /nexus-lecture-partagee\.js/.test(lire(f)));
     egal(pages, ['NEXUS-App-v1.html']);
     const h = lire('NEXUS-App-v1.html'); assert.ok(h.indexOf('nexus-auth.js') < h.indexOf('nexus-lecture-partagee.js') && h.indexOf('nexus-lecture-partagee.js') < h.indexOf('nexus-carburant-donnees.js'));
-    assert.ok(/client && client\.__lecturePartagee && cles\.length > 1/.test(lire('nexus-brief-donnees.js')));
+    // LOT 3c : ancien attendu « le Brief prépare les livraisons coûtées partagées (client.__lecturePartagee && cles.length > 1) » ; nouvel attendu : le Brief ne lit PLUS de livraisons (l'ancien coût moyen est retiré), donc ne prépare et ne lit rien de partagé.
+    const bd = lire('nexus-brief-donnees.js'); assert.ok(!/__lecturePartagee|preparerLivraisonsCoutees|chargerLivraisonsCouteesCarburant/.test(bd), 'le Brief ne lit plus de livraisons coûtées');
+    // mutant : le Brief qui retrouverait la préparation des livraisons partagées est vu
+    assert.ok(/__lecturePartagee|preparerLivraisonsCoutees|chargerLivraisonsCouteesCarburant/.test(bd + ' client.__lecturePartagee && cles.length > 1'), 'mutant : préparation réintroduite');
   });
   await t('toute écriture des tables partagées passe par le client enveloppé : aucune requête REST directe vers elles dans les fichiers chargés par l\'accueil', async () => {
     const h = lire('NEXUS-App-v1.html'); const fichiers = new Set(['NEXUS-App-v1.html']);

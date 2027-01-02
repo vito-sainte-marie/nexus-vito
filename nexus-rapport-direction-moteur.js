@@ -312,13 +312,10 @@
     if (!carburantsDetail || !carburantsDetail.disponible) {
       return { disponible: false, raison: (carburantsDetail && carburantsDetail.raison) || 'Aucune vente carburant sur cette période.' };
     }
-    // Task #480 (18/08/2026) : "Économie carburant" branchée sur le résumé
-    // effet-prix-stock-hérité déjà calculé par l'appelant (Sprint C8) —
-    // reste "non disponible" tant qu'aucun coût d'achat n'a été saisi nulle
-    // part (Article 5 : jamais un chiffre fabriqué). L'autonomie de
-    // stock/livraisons (stockDisponible) reste un chantier séparé, non
-    // couvert par cette tâche.
-    const effetPrixResume = carburantsDetail.effetPrixResume || null;
+    // L'autonomie de stock/livraisons (stockDisponible) reste un chantier séparé, non couvert ici.
+    // LOT 3c (décision 8 du gérant, 01/01/2027) : la ligne devient « Effet des changements de tarif sur la marge » : le résumé de la marge (montant, période, état) est transmis tel quel par l'appelant,
+    // jamais recalculé ici ; absent = « Indisponible » (jamais 0 €). L'ancien effet prix du stock en cuve (coût moyen) n'est plus lu.
+    const effetTarifMarge = carburantsDetail.effetTarifMarge || { disponible: false, motif: 'non_lu' };
     return {
       disponible: true,
       mix: carburantsDetail.mix, evolution: carburantsDetail.evolution,
@@ -326,10 +323,7 @@
       couvertureIncertaine: carburantsDetail.couvertureIncertaine,
       stockDisponible: false,
       stockNote: "Autonomie de stock et livraisons : chantier non construit dans cette version (Carburants Phase 2).",
-      economieDisponible: !!effetPrixResume,
-      economieCle: effetPrixResume ? effetPrixResume.cle : null,
-      economieEffet: effetPrixResume ? effetPrixResume.effet : null,
-      economieNote: effetPrixResume ? null : "Aucun coût d'achat saisi pour l'instant — impossible de valoriser l'effet du stock sur la marge.",
+      effetTarifMarge,
     };
   }
 

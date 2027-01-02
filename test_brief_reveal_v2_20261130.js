@@ -68,7 +68,8 @@ async function lancer(cb, delaiDe, echecs, prechargerJournal) {
   ctx.localStorage = { getItem() { return null; }, setItem() {} };
   vm.createContext(ctx);
   SRCS.forEach(s => vm.runInContext(fs.readFileSync(path.join(D, s), 'utf8'), ctx, { filename: s }));
-  Object.assign(ctx, { nexusClient: fauxClient(jeu(), delaiDe, echecs), SITE_ACTUEL: 's-fictif', SITE_SECTEURS_CONFIG: { type_commerce: 'station-service' }, ROLE_REEL_COURANT: 'gerant', FUSEAU_STATION: 'Europe/Paris', DIAG_PERF: false, SUR_AXES_PARTIELS: null, DIAG_FINS: [], ANIMATION_CHARGEMENT: null, SEUIL_MIN_POINTAGES_EQUIPE: 3, MOTEUR_SOURCE: 'test' });
+  // LOT 3c : V2 enchaîne chargerEffetTarifMarge (ligne « Effet des changements de tarif sur la marge », lecture d'un module testé à part) ; V1 figée ne l'a pas. Écart DÉCLARÉ : la doublure rend la donnée telle quelle, pour comparer le reste octet pour octet.
+  Object.assign(ctx, { chargerEffetTarifMarge: async (carb) => carb, nexusClient: fauxClient(jeu(), delaiDe, echecs), SITE_ACTUEL: 's-fictif', SITE_SECTEURS_CONFIG: { type_commerce: 'station-service' }, ROLE_REEL_COURANT: 'gerant', FUSEAU_STATION: 'Europe/Paris', DIAG_PERF: false, SUR_AXES_PARTIELS: null, DIAG_FINS: [], ANIMATION_CHARGEMENT: null, SEUIL_MIN_POINTAGES_EQUIPE: 3, MOTEUR_SOURCE: 'test' });
   const auth = fs.readFileSync(path.join(D, 'nexus-auth.js'), 'utf8');
   vm.runInContext(auth.slice(auth.indexOf('/* NEXUS-FUSEAU-METIER:DEBUT'), auth.indexOf('/* NEXUS-FUSEAU-METIER:FIN */')), ctx);
   vm.runInContext(JOURNAL_SRC, ctx);

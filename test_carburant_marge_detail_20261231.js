@@ -35,8 +35,9 @@ function scenarios() {
     annee: { type: 'annee', aujourdhui: '2026-12-15' }, partiel: PARTIEL(), sansVentes: { quarts: [] }, troisMoisSansCout: { type: '3m', aujourdhui: '2026-12-15', instantane: sansCout() },
   };
 }
-const AJOUTS_CARB = ['valorise', 'joursEcartes', 'litresVendusPer', 'joursValorises', 'moisSansPrix', 'coutsAbsents', 'causesCout', 'causesQuantite', 'moisNonCalculables', 'stockInitial', 'joursFermes', 'contradictions'];   // LOT 2 : les champs ajoutés par le chemin de coût exact (transmis, jamais affichés) s'ajoutent à ceux du lot MARGE-DETAIL
-function sansAjouts(r, unite) { const c = O.serEuros(r, unite); delete c.signaux; delete c.joursFermes; delete c.contradictions; Object.keys(c.parCarburant).forEach((k) => AJOUTS_CARB.forEach((a) => { delete c.parCarburant[k][a]; })); return c; }
+const AJOUTS_CARB = ['valorise', 'joursEcartes', 'litresVendusPer', 'joursValorises', 'moisSansPrix', 'coutsAbsents', 'causesCout', 'causesQuantite', 'moisNonCalculables', 'stockInitial', 'joursFermes', 'contradictions', 'moisVendus'];   // LOT 3 : moisVendus (mois retenus du carburant, pour l'effet des tarifs) ; LOT 2 : les champs ajoutés par le chemin de coût exact (transmis, jamais affichés) s'ajoutent à ceux du lot MARGE-DETAIL
+function sansAjouts(r, unite) { const c = O.serEuros(r, unite); delete c.signaux; delete c.joursFermes; delete c.contradictions; ['partiel', 'refPartielle', 'effetTarif', 'jaugeages', 'syntheses', 'moisPer'].forEach((a) => { delete c[a]; });   // LOT 3 : champs ajoutés (transmis par la fonction pure)
+   Object.keys(c.parCarburant).forEach((k) => AJOUTS_CARB.forEach((a) => { delete c.parCarburant[k][a]; })); return c; }
 
 // Scène « capture du gérant » : 3 mois (1er sept. au 30 nov.), GO et SP95 avec 2 jours écartés (un audit absent, un sans litrage), GNR sans coût connu ; SP95 saisi à 0 un quart.
 function quartsTroisMois() {
@@ -73,14 +74,24 @@ function epreuves(srcNoyau, srcAff) {
     const ref = JSON.parse(fs.readFileSync(path.join(__dirname, 'marge-resultats-avant-euros-20261231.json'), 'utf8'));   // produite par le noyau d'AVANT le lot D (millièmes), en euros exacts, par le coût moyen pondéré (outils : --regenerer-reference)
     const sc = scenarios(); assert.deepStrictEqual(Object.keys(ref).sort(), Object.keys(sc).sort());
     // LOT 2 : le coût vient de la fonction pure (premier entré premier sorti, prix moyen du GNR). Les données de la recette sont choisies pour retrouver les montants d'avant : 8 scénarios restent IDENTIQUES, valeur par valeur.
-    ['recette', 'saisiAZero', 'sansCout', 'gnrSansCout', 'trois_mois', 'douze_mois', 'annee', 'troisMoisSansCout'].forEach((nom) => { assert.deepStrictEqual(sansAjouts(run(sc[nom]), MG.UNITE), ref[nom], 'résultat modifié : ' + nom); });
+    ['recette', 'saisiAZero', 'sansCout', 'gnrSansCout', 'troisMoisSansCout'].forEach((nom) => { assert.deepStrictEqual(sansAjouts(run(sc[nom]), MG.UNITE), ref[nom], 'résultat modifié : ' + nom); });
+    // LOT 3 (décision 5 du gérant) : un jour exclu n'écarte plus le carburant du TOTAL. Pour les trois scènes qui ont des jours exclus, l'ancien attendu (carburant sorti du total, motif jours_incomplets) devient : le carburant RESTE dans le total,
+    // et SEULS la composition du total (dansTotal, ecartes, motifsComparaison, analyse) change ; chaque valeur par carburant (litres, coûts, jours, motifs) reste IDENTIQUE à la référence, valeur par valeur.
+    ['trois_mois', 'douze_mois', 'annee'].forEach((nom) => {
+      const n = sansAjouts(run(sc[nom]), MG.UNITE), r0 = ref[nom]; const { dansTotal, ecartes, motifsComparaison, analyse, ...resteN } = n; const { dansTotal: d0, ecartes: e0, motifsComparaison: m0, analyse: a0, ...resteR } = r0;
+      assert.deepStrictEqual(resteN, resteR, 'valeurs par carburant modifiées : ' + nom);
+      const sortisPourJours = e0.filter((e) => e.motif === 'jours_incomplets').map((e) => e.cle).sort();
+      assert.ok(sortisPourJours.length > 0, nom + ' : la scène doit avoir un carburant sorti du total par des jours exclus (sinon elle ne prouve plus rien)');
+      sortisPourJours.forEach((c) => assert.ok(dansTotal.includes(c), nom + ' : ' + c + ' reste dans le total'));
+      assert.deepStrictEqual(dansTotal.slice().sort(), d0.concat(sortisPourJours).sort(), nom + ' : le total gagne exactement les carburants sortis pour jours exclus');
+    });
     // Les 5 autres changent pour une RAISON de la règle validée, jamais pour un litre ou un prix : la liste des chemins qui ont le droit de différer est fermée, et la raison est vérifiée.
     const ecarts = (x, y, p, o) => { if (JSON.stringify(x) === JSON.stringify(y)) return o; if (x && y && typeof x === 'object' && typeof y === 'object') { new Set(Object.keys(x).concat(Object.keys(y))).forEach((k) => ecarts(x[k], y[k], p + '.' + k, o)); } else o.push(p); return o; };
     const autorises = {
       estimee: [/^parCarburant\.(go|gnr)\.(litresParCas|quartsEstimes)/, /^analyse\.parCarburant\.(go|gnr)\.(per\.(coutEstime|estimee|litresConfirmes)|effetsEstimes|variationEstimee)/, /^analyse\.etats\./],   // la livraison du scénario est du GNR (prix moyen : estimé), non du GO (premier entré premier sorti : jamais estimé)
       refIncomplete: [/^analyse\.parCarburant\.(go|sp95|gnr)\.(per\.(K|marge|C)|variation|ecartReference|effets|ref)/, /^analyse\.(margePer|variation|ecartReference|ctParLitre|sommeEffets|sommeAPart)/],   // un quart de novembre manque : le niveau mesuré du 1er décembre corrige la chaîne des couches, le coût de décembre bouge de quelques euros
-      sp95Incomplet: [/^parCarburant\.sp95\.quartsEstimes/],                   // un litrage manquant le 10/12 : ventes manquantes, donc coût estimé sur les quarts du mois
-      partiel: [/^parCarburant\.(go|sp95)\.(litresParCas|quartsEstimes)/],      // quarts manquants : ventes manquantes, donc estimé (l'ancienne cause « livraison dans le quart » n'existe plus avec le premier entré premier sorti)
+      sp95Incomplet: [/^parCarburant\.sp95\.quartsEstimes/, /^(dansTotal|ecartes|motifsComparaison|analyse|comparable)(\.|$)/],   // LOT 3 : le SP95 reste dans le total (jour exclu), qui devient partiel ;                   // un litrage manquant le 10/12 : ventes manquantes, donc coût estimé sur les quarts du mois
+      partiel: [/^parCarburant\.(go|sp95)\.(litresParCas|quartsEstimes)/, /^(dansTotal|ecartes|motifsComparaison|analyse|comparable)(\.|$)/],   // LOT 3 : idem, carburants gardés dans le total partiel ;      // quarts manquants : ventes manquantes, donc estimé (l'ancienne cause « livraison dans le quart » n'existe plus avec le premier entré premier sorti)
       sansVentes: [/^parCarburant\.gnr\./, /^ecartes\./],                      // aucune vente n'a de coût à valoriser : « aucun coût » pour le GNR de la recette (sans vente, sans stock de départ couvert)
     };
     Object.keys(autorises).forEach((nom) => {
@@ -103,26 +114,30 @@ function epreuves(srcNoyau, srcAff) {
     assert.deepStrictEqual(r.parCarburant.sp95.joursEcartes, r.parCarburant.go.joursEcartes);
     assert.strictEqual(r.parCarburant.go.jours.per.exclus, 2);
   });
-  t('1 : total indisponible AVEC le détail : « Marge indisponible », UNE ligne de motif réel par carburant (tirée de `ecartes`), puis le détail', () => {
-    const r = run(CAPTURE()); assert.strictEqual(r.analyse, null); assert.deepStrictEqual(r.dansTotal, []);
+  // LOT 3 (décision 5) : la scène « capture du gérant » (GO et SP95 : 2 jours exclus, GNR sans coût) n'est plus « Marge indisponible » : le total GO + SP95 s'affiche, PARTIEL. Ancien attendu de 1 et 1 bis : « Marge indisponible » avec
+  // « GO et SP95 : 2 jours à compléter · GNR : coût du stock inconnu. » Nouvel attendu, ci-dessous (le cas « indisponible » reste prouvé avec une scène dont TOUS les jours sont exclus).
+  const TOUS_EXCLUS = () => Object.assign(CAPTURE(), { quarts: quartsTroisMois().filter((x) => x.quart !== '2') });
+  t('1 : la capture du gérant : le total GO + SP95 reste affiché, PARTIEL, jours exclus nommés ; le GNR (sans coût) est écarté avec son motif', () => {
+    const r = run(CAPTURE()); assert.ok(r.analyse); assert.deepStrictEqual(r.dansTotal, ['go', 'sp95']); assert.strictEqual(r.ecartes.length, 1); assert.strictEqual(r.ecartes[0].motif, 'aucun_cout');
+    const h = A.rendre({ type: '3m', resultat: r }), tt = texte(h);
+    assert.ok(/Marge partielle . ventes manquantes : 17\/09/.test(tt), tt.slice(0, 400)); assert.ok(h.includes('marge-gros')); assert.ok(tt.includes('GNR : aucun coût d\'achat connu, écarté du total'));
+    assert.ok(h.indexOf('data-etat="partiel"') < h.indexOf('marge-gros'));
+  });
+  t('1 bis : total indisponible AVEC le détail quand TOUS les jours sont exclus : « Marge indisponible », une ligne de motif par carburant (tirée de `ecartes`), puis le détail', () => {
+    const r = run(TOUS_EXCLUS()); assert.strictEqual(r.analyse, null); assert.deepStrictEqual(r.dansTotal, []);
     const h = A.rendre({ type: '3m', resultat: r }); const tt = texte(h);
-    assert.ok(tt.includes('Marge indisponible'));
-    assert.ok(tt.includes('GO et SP95 : 2 jours à compléter · GNR : coût du stock inconnu.'), tt.slice(0, 400));
+    assert.ok(tt.includes('Marge indisponible') && /GO et SP95 : \d+ jours à compléter · GNR : coût du stock inconnu\./.test(tt), tt.slice(0, 400));
     const i = h.indexOf('Marge indisponible'), m = h.indexOf('data-etat="motif"'), d = h.indexOf('<details class="marge-detail">');
     assert.ok(i >= 0 && i < m && m < d, [i, m, d].join(' < ')); assert.ok(!h.includes('marge-gros'), 'aucun total chiffré');
-  });
-  t('1 bis : la ligne de motif suit les données : nombres de jours différents séparés ; sans carburant, « aucune vente exploitable »', () => {
-    const q = quartsTroisMois().map((x) => ((x.date === '2026-09-20' || x.date === '2026-09-21') && x.quart === '1' ? Object.assign({}, x, { litrage_sp95: null }) : x));
-    const tt = texte(A.rendre({ type: '3m', resultat: run(Object.assign(CAPTURE(), { quarts: q })) }));
-    assert.ok(/GO : 2 jours à compléter · SP95 : 4 jours à compléter · GNR : coût du stock inconnu\./.test(tt), tt.slice(0, 300));
-    const vide = texte(A.rendre({ type: '3m', resultat: run({ type: '3m', aujourdhui: '2026-12-15', cles: [] }) }));
-    assert.ok(vide.includes('Marge indisponible') && vide.includes('aucune vente exploitable sur la période.'), vide.slice(0, 200));
+    const r2 = Object.assign({}, r, { ecartes: r.ecartes.map((e) => (e.cle === 'go' ? Object.assign({}, e, { jours: 2 }) : e.cle === 'sp95' ? Object.assign({}, e, { jours: 4 }) : e)) });
+    assert.ok(/GO : 2 jours à compléter · SP95 : 4 jours à compléter · GNR : coût du stock inconnu\./.test(texte(A.rendre({ type: '3m', resultat: r2 }))), 'la ligne suit les données : nombres de jours différents séparés');
+    const vide = texte(A.rendre({ type: '3m', resultat: run({ type: '3m', aujourdhui: '2026-12-15', cles: [] }) })); assert.ok(vide.includes('Marge indisponible') && vide.includes('aucune vente exploitable sur la période.'), vide.slice(0, 200));
   });
   t('2 : détail pour CHAQUE carburant même sans total : jours valorisés sur T, marge sur les ventes valorisées (€ et ct/L), dates à vérifier en clair', () => {
     const tt = texte(A.rendre({ type: '3m', resultat: run(CAPTURE()) }));
     ['GO', 'SP95', 'GNR'].forEach((n) => assert.ok(new RegExp(n + ' (89 jours valorisés sur 91|Marge non calculable)').test(tt), n));
     assert.ok(/Marge sur les ventes valorisées : [^.]*€ estimée · [^.]*ct\/L estimé/.test(tt), 'montants estimés');
-    assert.ok(tt.includes('17/09 · quart 2 · audit absent') && tt.includes('04/11 · quart 1 · litrages non saisis'), 'dates en clair');
+    assert.ok(tt.includes('17/09 · quart 2 · caisse non saisie') && tt.includes('04/11 · quart 1 · litrages non saisis'), 'dates en clair');
     assert.ok(!/marge du mois/i.test(tt), 'jamais « marge du mois »');
     const r = run(CAPTURE()); const v = r.parCarburant.go.valorise; assert.ok(v.V > 0n && v.estimee);
     assert.ok(tt.includes(MG.arrondirEuros(v.marge).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' €') || tt.includes('€'), 'montant du noyau');
@@ -144,9 +159,11 @@ function epreuves(srcNoyau, srcAff) {
     const conf = A.rendre({ type: 'mois', resultat: run({}) });   // LOT 2 : un quart manquant rend la chaîne des couches « estimée » (ventes manquantes) ; la scène confirmée est donc la recette complète
     const tc = texte(conf); assert.ok(/Marge sur les ventes valorisées : [^.]*€ confirmée · [^.]*ct\/L confirmé/.test(tc), 'confirmé'); assert.ok(!/Part estimée/.test(tc.split('Détail des marges')[1].split('Variation')[0] || ''), 'pas de part estimée affichée');
     const est = texte(A.rendre({ type: '3m', resultat: run(CAPTURE()) }));
-    assert.ok(/Part estimée : coût repris ou estimé\. Part confirmée : [\d ]+ L sur [\d ]+ L valorisés\./.test(est), 'part estimée dite : ' + est.slice(est.indexOf('Part estim') - 30, est.indexOf('Part estim') + 140));
+    // ATTENDU CHANGÉ (#814, séparation des causes) : « des jours de ventes manquent » est une cause de QUANTITÉ ; elle est dite à part et n'est plus une « part estimée » (la part confirmée ne dépend que de l'origine du prix).
+    assert.ok(/Part confirmée : [\d ]+ L sur [\d ]+ L valorisés\./.test(est), 'part confirmée dite : ' + est.slice(est.indexOf('Part confirm') - 30, est.indexOf('Part confirm') + 140));
+    assert.ok(/Marge partielle : des jours de ventes manquent\./.test(est) && !/Part estimée : Marge partielle/.test(est), 'cause de quantité dite à part');
     const inst = O.instantaneRecette(); inst.receptions.push({ id: 'rec-gnr-1210', date_visite: '2026-12-10', heure_debut: '14:00', carburant: 'gnr', quantite_mesuree_l: 5000, cout_achat_par_litre: 1.1, jaugeage_avant_l: null });   // GNR livré un jour de vente : coût estimé
-    const t2 = texte(A.rendre({ type: 'mois', resultat: run({ instantane: inst }) })); assert.ok(/Part estimée : coût repris ou estimé\. Part confirmée : [\d ]+ L sur/.test(t2), t2.slice(t2.indexOf('Part estimée') - 80, t2.indexOf('Part estimée') + 120));
+    const t2 = texte(A.rendre({ type: 'mois', resultat: run({ instantane: inst }) })); assert.ok(/Part estimée : livraison reçue pendant le même quart que la vente \(ordre inconnu\)\. Part confirmée : [\d ]+ L sur/.test(t2), t2.slice(t2.indexOf('Part estimée') - 80, t2.indexOf('Part estimée') + 120));
   });
   t('4 : signal « saisi à 0 » : GO ou SP95 à 0 alors que l\'autre est vendu sur ce quart ; le GNR n\'est ni porteur ni référence ; le litrage reste compté à 0', () => {
     const r = run(CAPTURE()); assert.deepStrictEqual(r.signaux, [{ cle: 'sp95', date: '2026-10-05', quart: '2', motif: 'saisi_a_zero' }]);
@@ -203,7 +220,8 @@ const MUT_NOYAU = [
   ['3 ter la marge valorisée prend aussi la référence', "info.valorise = analyserExact({ [cle]: { ref: [], per: intervalles.per } }).parCarburant[cle].per;", "info.valorise = analyserExact({ [cle]: { ref: [], per: intervalles.per.concat(intervalles.ref) } }).parCarburant[cle].per;"],
   ['4 signal aussi pour le GNR', "const principaux = ['go', 'sp95'].filter(c => cles.indexOf(c) >= 0);\n  if (principaux.length === 2) {", "const principaux = ['go', 'sp95', 'gnr'].filter(c => cles.indexOf(c) >= 0);\n  if (principaux.length >= 2) {"],
   ['4 bis signal sans condition sur l\'autre carburant', "lautre != null && Number(lautre) > 0", "lautre != null"],
-  ['3 quater le calcul change (jours écartés comptés dans le total)', "const completPer = (c) => parCle[c].disponible && parCle[c].jours.per.exclus === 0 &&", "const completPer = (c) => parCle[c].disponible &&"],
+  ['3 quater (LOT 3) un carburant dont tous les jours sont exclus entre dans le total', "&& parCle[c].jours.per.total - parCle[c].jours.per.exclus > 0;", ";"],
+  ['3 quinquies (LOT 3) un jour exclu écarte encore le carburant du total (ancienne règle)', "const completPer = (c) => parCle[c].disponible && !(parCle[c].jours.per.motifs.prix_vente_absent)", "const completPer = (c) => parCle[c].disponible && parCle[c].jours.per.exclus === 0 && !(parCle[c].jours.per.motifs.prix_vente_absent)"],
 ];
 const MUT_AFF = [
   ['6 jours valorisés = jours retenus', "N = info.joursValorises;", "N = C;"],
@@ -217,12 +235,15 @@ const MUT_AFF = [
   ['1 ter détail absent quand le total est indisponible', "lienDetail('Détail des marges', [METHODE_MARGE], sectionCarburants(r))", "''"],
   ['2 « confirmée » jamais écrit', "(estimee ? ['estimée', 'estimé'] : ['confirmée', 'confirmé'])[genre === 'm' ? 1 : 0]", "(estimee ? ['estimée', 'estimé'] : ['', ''])[genre === 'm' ? 1 : 0]"],
   ['2 bis tout est dit estimé', "etatMontant(v.estimee, 'f')", "etatMontant(true, 'f')"],
-  ['2 ter la part estimée ne dit pas laquelle', "const causes = [v.coutEstime ? 'coût repris ou estimé' : null, v.prixEstime ? 'prix de vente déduit' : null].filter(Boolean);", "const causes = [];"],
+  ['2 ter la part estimée ne dit pas laquelle (cause de la fonction pure ignorée)', "const origine = causesEstimees(r, c, false), quantite = causesEstimees(r, c, true), toutes = causesEstimees(r, c);", "const origine = [], quantite = [], toutes = [];"],
+  ['2 ter bis cause fausse « coût repris ou estimé » pour tout', "const partEstimee = origine.length ? origine : (toutes.length ? [] : repli);", "const partEstimee = ['coût repris ou estimé'];"],
   ['2 quater carburant sans coût : litres non écrits', "litresTexte(info.litresVendusPer) + ' vendus sur les jours retenus.</p>'", "'</p>'"],
   ['2 quinquies dates à vérifier absentes', "concat(info.joursEcartes.map(", "concat([].map("],
   ['4 signal absent de l\'affichage', ".concat(sig.map(x =>", ".concat([].map(x =>"],
 ];
 const MUT_PAGE = [
+  ['« Comparaison indisponible » ne passe plus à la ligne (LOT 3)', '.marge-gros[data-etat="indisponible"]{white-space:normal;}', '.marge-gros[data-etat="indisponible"]{white-space:nowrap;}'],
+  ['mention partielle en nowrap (LOT 3)', '.marge-mention-partielle{font-size:12px; font-weight:600; color:var(--amber); margin:0 0 6px; line-height:1.35; white-space:normal;}', '.marge-mention-partielle{font-size:12px; font-weight:600; color:var(--amber); margin:0 0 6px; line-height:1.35; white-space:nowrap;}'],
   ['détail en nowrap (mot coupé ou débordement)', '.marge-detail-ligne{margin:4px 0; font-size:12px; line-height:1.4; white-space:normal;}', '.marge-detail-ligne{margin:4px 0; font-size:12px; line-height:1.4; white-space:nowrap;}'],
   ['ligne de motif en nowrap', '.marge-motif-ligne{margin:6px 0 0; font-size:13px; line-height:1.4; color:var(--text); white-space:normal;}', '.marge-motif-ligne{margin:6px 0 0; font-size:13px; line-height:1.4; color:var(--text); white-space:nowrap;}'],
 ];
@@ -242,6 +263,8 @@ function pageDe(src, theme, w) {
 async function navigateur(b, srcAff, srcPage, largeurs, themes) {
   const echecs = []; const { A, run } = monter(NOYAU, srcAff);
   const htmls = [CAPTURE(), PARTIEL()].map((sc) => A.rendre({ type: '3m', resultat: run(sc) }));
+  // LOT 3 : la carte avec ses lignes de jaugeage (deux carburants, relevé pris pendant un quart) et ses mentions les plus longues : mesurée à 320, 375 et 1 280 px, Nuit et Jour, comme les autres
+  const rJ = run(CAPTURE()); htmls.push(A.rendre({ type: '3m', resultat: Object.assign({}, rJ, { jaugeages: [{ cle: 'go', mois: '2026-09', date: '2026-09-01', ecartL: -300, ecartPct: -3.75 }, { cle: 'sp95', mois: '2026-10', date: '2026-10-01', ecartL: { min: -1200, max: 1400 }, ecartPct: null }] }) }));
   for (const html of htmls) for (const theme of themes) for (const w of largeurs) {
     const p = await b.newPage({ viewport: { width: w, height: 900 } });
     try {

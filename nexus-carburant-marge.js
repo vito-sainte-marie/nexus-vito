@@ -393,6 +393,14 @@ function analyserMarge(entrees) {
   const dansFenetre = (d) => d >= f.refDebut && d <= f.fin;
   const fermes = I && typeof I.joursFermes === 'function' ? I.joursFermes(instantane) : {};
   const ligneAVendu = (r) => CLES.some(c => r[CHAMP_LITRAGE[c]] != null && Number(r[CHAMP_LITRAGE[c]]) > 0);
+  // MOIS NON CALCULABLES (décision 5 du gérant, 01/01 : « Marge partielle · 5 mois sur 6 · Novembre non calculable »). Un mois dont le coût n'est pas calculable sort de la période POUR TOUS LES CARBURANTS
+  // (les litres, la marge par litre et l'effet des tarifs portent alors sur les MÊMES mois). Un carburant sans aucun mois calculable reste écarté du total (motif « aucun coût »), comme avant.
+  const moisDeFenetre = (d1, d2) => { const o = []; let [a, m] = d1.slice(0, 7).split('-').map(Number); const fin = d2.slice(0, 7); for (;;) { const k = a + '-' + pad(m); o.push(k); if (k >= fin) break; m++; if (m > 12) { m = 1; a++; } } return o; };
+  const moisPer = moisDeFenetre(f.debut, f.fin);
+  const moisAvecVentes = (cle, d1, d2) => { const s = new Set(); Object.keys(parDate).forEach(d => { if (d >= d1 && d <= d2 && parDate[d].some(r => r[CHAMP_LITRAGE[cle]] != null && Number(r[CHAMP_LITRAGE[cle]]) > 0)) s.add(d.slice(0, 7)); }); return Array.from(s).sort(); };
+  const ncPer = {}, aucunCoutPer = {}, exclusPer = new Set(), qui = {};
+  cles.forEach(c => { const cpc = coutsParVente(calcul, c), mv = moisAvecVentes(c, f.debut, f.fin); ncPer[c] = mv.filter(m => cpc.moisNonCalculables[m]); aucunCoutPer[c] = mv.length > 0 && ncPer[c].length === mv.length; });
+  cles.filter(c => !aucunCoutPer[c]).forEach(c => ncPer[c].forEach(m => { exclusPer.add(m); (qui[m] = qui[m] || []).push(c); }));
 
   cles.forEach(cle => {
     const champ = CHAMP_LITRAGE[cle];
@@ -407,6 +415,7 @@ function analyserMarge(entrees) {
     const ventes = [];
     [['per', f.debut, f.fin], ['ref', f.refDebut, f.refFin]].forEach(([cote, d1, d2]) => {
       joursDe(d1, d2).forEach(d => {
+        if (cote === 'per' && exclusPer.has(d.slice(0, 7))) return;   // mois non calculable : hors période pour tous les carburants (voir exclusPer)
         const rows = parDate[d] || [];
         // FERMETURE DÉCLARÉE (station_fermetures, ligne non annulée) : ce jour n'a ni caisse, ni shift, ni relevé. Il n'est PAS attendu : ni « quart manquant », ni jour compté, ni caisse à zéro créée.
         // Des ventes malgré la fermeture sont une CONTRADICTION : transmise (jamais ignorée en silence) ; le jour est alors traité comme un jour ordinaire (aucune vente n'est écartée sans le dire).
@@ -437,7 +446,7 @@ function analyserMarge(entrees) {
     if (!Object.keys(cp.parVente).length) { info.disponible = false; info.motifIndisponible = 'aucun_cout'; parCle[cle] = info; return; }
     const intervalles = { per: [], ref: [] };
     let sansPrix = 0;
-    const parJour = {}, parMois = {}, causes = new Set(), causesQte = new Set();   // MARGE-DETAIL : par jour de la période, quarts retenus et quarts valorisés ; par mois, quarts sans prix de vente
+    const parJour = {}, parMois = {}, causes = new Set(), causesQte = new Set(), moisVendus = new Set();   // MARGE-DETAIL : par jour de la période, quarts retenus et quarts valorisés ; par mois, quarts sans prix de vente
     ventes.forEach(v => {
       if (v.cote === 'per') { const pj = parJour[v.date] = parJour[v.date] || { n: 0, ok: 0 }; pj.n++; }
       const c = cp.parVente[v.date + '#' + v.quartTexte];
@@ -465,9 +474,10 @@ function analyserMarge(entrees) {
       info.quartsTotal++;
       if ((uniques.length || iv.coutEstime) && v.litres.n > 0n) { info.quartsEstimes++; uniques.forEach(x => { info.litresParCas[x] = (info.litresParCas[x] || 0) + Number(v.litres); }); }
       intervalles[v.cote].push(iv);
-      if (v.cote === 'per') parJour[v.date].ok++;
+      if (v.cote === 'per') { parJour[v.date].ok++; if (v.litres.n > 0n) moisVendus.add(v.date.slice(0, 7)); }
     });
     info.causesCout = Array.from(causes).sort();
+    info.moisVendus = Array.from(moisVendus).sort();   // les mois de la période où ce carburant a des ventes retenues (pour l'effet des tarifs)
     info.causesQuantite = Array.from(causesQte).sort();   // NOUVEAU : les causes de QUANTITÉ ou de STOCK (écart de jauge d'origine inconnue, relevé pendant un quart, ventes manquantes...), sous-ensemble de causesCout, dites à part
     if (info.coutsAbsents.per > 0) { info.disponible = false; info.motifIndisponible = 'aucun_cout'; parCle[cle] = info; return; }
     info.joursValorises = Object.keys(parJour).filter(d => parJour[d].ok === parJour[d].n).length;   // jours dont TOUS les quarts retenus sont entrés dans `valorise`
@@ -480,11 +490,18 @@ function analyserMarge(entrees) {
   });
 
   // 4. total : un carburant incomplet sur la période sort du total (jamais un total partiel présenté comme total de la station)
-  const completPer = (c) => parCle[c].disponible && parCle[c].jours.per.exclus === 0 && !(parCle[c].jours.per.motifs.prix_vente_absent);
+  // Un jour exclu (quart manquant, litrage non renseigné, doublon) n'écarte PLUS le carburant du total : le jour est hors marge, le total est dit PARTIEL (décision 5 et consigne de Guardian 8292394277).
+  const completPer = (c) => parCle[c].disponible && !(parCle[c].jours.per.motifs.prix_vente_absent) && parCle[c].jours.per.total - parCle[c].jours.per.exclus > 0;   // au moins un jour retenu : un carburant dont TOUS les jours sont exclus n'a aucune vente à compter
   const completRef = (c) => parCle[c].disponible && parCle[c].jours.ref.exclus === 0 && !(parCle[c].jours.ref.motifs.prix_vente_absent) && !parCle[c].coutsAbsents.ref;
-  const dansTotal = cles.filter(completPer);
-  const ecartes = cles.filter(c => !completPer(c)).map(c => ({ cle: c, nom: NOM_CARBURANT[c], motif: parCle[c].disponible ? 'jours_incomplets' : parCle[c].motifIndisponible, jours: parCle[c].jours.per.exclus, motifs: parCle[c].jours.per.motifs }));
-  const comparable = dansTotal.length > 0 && dansTotal.every(completRef);
+  const aucunMois = moisPer.length > 0 && exclusPer.size === moisPer.length;   // aucun mois calculable : « Marge indisponible »
+  const dansTotal = aucunMois ? [] : cles.filter(completPer);
+  const ecartes = cles.filter(c => dansTotal.indexOf(c) < 0).map(c => ({ cle: c, nom: NOM_CARBURANT[c], motif: parCle[c].disponible ? (aucunMois ? 'mois_non_calculables' : 'jours_incomplets') : parCle[c].motifIndisponible, jours: parCle[c].jours.per.exclus, motifs: parCle[c].jours.per.motifs }));
+  // PARTIEL (décision 5) : mois non calculables et jours exclus de la période. Un total partiel n'est JAMAIS comparé à une période complète (ni l'inverse) : la variation n'est pas calculée.
+  const joursExclus = [].concat(...dansTotal.map(c => parCle[c].joursEcartes.map(j => ({ cle: c, date: j.date, quarts: j.quarts, motif: j.motif, quartsSaisis: j.quartsSaisis, journeeEntiere: j.journeeEntiere }))));
+  const moisNonCalculables = Array.from(exclusPer).sort().map(m => ({ mois: m, cles: qui[m].slice(), motifs: qui[m].reduce((o, c) => { o[c] = (coutsParVente(calcul, c).moisNonCalculables || {})[m] || null; return o; }, {}) }));
+  const partiel = { actif: moisNonCalculables.length > 0 || joursExclus.length > 0, aucunMois, mois: { total: moisPer.length, calculables: moisPer.length - exclusPer.size, nonCalculables: moisNonCalculables }, jours: joursExclus };
+  const refPartielle = dansTotal.some(c => !completRef(c));
+  const comparable = dansTotal.length > 0 && !partiel.actif && dansTotal.every(completRef);
   const motifsComparaison = comparable ? [] : dansTotal.filter(c => !completRef(c)).map(c => ({ cle: c, nom: NOM_CARBURANT[c], jours: parCle[c].jours.ref.exclus, motifs: parCle[c].jours.ref.motifs }));
   let analyse = null;
   if (dansTotal.length) {
@@ -494,6 +511,37 @@ function analyserMarge(entrees) {
   }
   // MARGE-DETAIL : signal « à vérifier : saisi à 0 », sans effet sur le calcul. Un quart de la période où GO ou SP95 est saisi à 0 alors que l'autre (GO ou SP95)
   // est vendu sur ce même quart. Le GNR (ventes rares) n'est ni porteur du zéro ni référence. Le litrage reste compté à 0 ; une valeur absente (null) n'est jamais un zéro.
+  // EFFET DES CHANGEMENTS DE TARIF (décision 3) : addition, mois par mois, des effets EXACTS de la fonction pure (aucun calcul de coût ici), sur les mêmes mois que le total. Un effet non calculable : « Indisponible », jamais 0.
+  const FrN = (x) => new Fr(BigInt(x.n) * BigInt(UNITE), BigInt(x.d));   // euros exacts de la fonction pure -> cent-millièmes d'euro du noyau (changement d'unité, pas un calcul)
+  const parCarbEffet = {};
+  dansTotal.forEach(c => {
+    const syn = coutsParVente(calcul, c).syntheses || {};
+    // Une seule voix : la mention de source suit la CONFIRMATION couche par couche (trace `facture` de la ligne), jamais la source du tarif du mois. Classement sans calcul : 'facture' | 'partielle' | 'non_confirmee' | 'aucune_livraison'.
+    const classerSourceConfirmation = (pc) => {
+      const liv = (pc || []).filter(x => x.origine === 'livraison' && x.litres > 0), fact = liv.filter(x => x.source && x.source.code === 'facture_fournisseur'), autres = liv.filter(x => !(x.source && x.source.code === 'facture_fournisseur'));
+      if (!liv.length) return { etat: 'aucune_livraison', autre: null };
+      return { etat: !autres.length ? 'facture' : (fact.length ? 'partielle' : 'non_confirmee'), autre: autres.length ? autres[0].source : null };
+    };
+    const parMois = (parCle[c].moisVendus || []).map(m => { const s = syn[m], e = s && s.effetTarif; return e && e.disponible && e.exact ? { mois: m, disponible: true, marge: FrN(e.exact.margeEur), source: e.sourceTarif || null, parCouche: e.parCouche || null, confirmationSource: classerSourceConfirmation(e.parCouche) } : { mois: m, disponible: false, motif: e && e.motif ? e.motif : 'synthese_absente' }; });
+    const ok = parMois.length > 0 && parMois.every(x => x.disponible);
+    parCarbEffet[c] = { disponible: ok, marge: ok ? parMois.reduce((s, x) => s.plus(x.marge), ZERO) : null, parMois, motif: ok ? null : (parMois.length ? (parMois.find(x => !x.disponible) || {}).motif : 'aucune_vente') };
+  });
+  // RÈGLE (décision du gérant relayée par Guardian sur #817, 02/01/2027) : un carburant SANS VENTE sur la période (aucun mois vendu) sort du total de l'effet des tarifs comme des litres, il est NOMMÉ (`sansVente`),
+  // et il ne rend JAMAIS le total indisponible. « Indisponible » reste réservé au cas où AUCUN carburant vendu n'a d'effet calculable. Un carburant VENDU dont l'effet n'est pas calculable est NOMMÉ (`nonCalculables`,
+  // avec son motif) : le total est alors celui des autres carburants, marqué partiel (`partiel`), jamais un zéro ni un silence.
+  const nomDe = (c) => NOM_CARBURANT[c] || c;
+  const sansVente = dansTotal.filter(c => parCarbEffet[c].parMois.length === 0).map(c => ({ cle: c, nom: nomDe(c) }));
+  const vendus = dansTotal.filter(c => parCarbEffet[c].parMois.length > 0);
+  const calculables = vendus.filter(c => parCarbEffet[c].disponible);
+  const nonCalculables = vendus.filter(c => !parCarbEffet[c].disponible).map(c => ({ cle: c, nom: nomDe(c), motif: parCarbEffet[c].motif }));
+  // un carburant vendu mais écarté du total de la marge (jours incomplets, coût absent, mois non calculable) n'a pas d'effet calculable non plus : nommé lui aussi
+  cles.filter(c => dansTotal.indexOf(c) < 0 && parCle[c].litresVendusPer && Number(parCle[c].litresVendusPer) > 0).forEach(c => { const e = ecartes.find(x => x.cle === c); nonCalculables.push({ cle: c, nom: nomDe(c), motif: e ? e.motif : 'ecarte_du_total' }); });
+  const effetOk = calculables.length > 0;
+  const effetTarif = { disponible: effetOk, partiel: effetOk && nonCalculables.length > 0, marge: effetOk ? calculables.reduce((s, c) => s.plus(parCarbEffet[c].marge), ZERO) : null, parCarburant: parCarbEffet, sansVente, nonCalculables };
+  // JAUGEAGES à vérifier (écart de plus de 3 % du stock attendu, décision 2), par carburant et par mois de la période ; la date est celle du relevé du 1er
+  const jaugeages = [];
+  dansTotal.forEach(c => { const syn = coutsParVente(calcul, c).syntheses || {}; moisPer.filter(m => !exclusPer.has(m)).forEach(m => { const ee = syn[m] && syn[m].effetEcart; if (ee && ee.disponible && ee.jaugeageAVerifier) jaugeages.push({ cle: c, mois: m, date: m + '-01', ecartL: ee.ecartL, ecartPct: ee.ecartPct }); }); });
+  const syntheses = {}; cles.forEach(c => { syntheses[c] = coutsParVente(calcul, c).syntheses || {}; });
   const signaux = [];
   const principaux = ['go', 'sp95'].filter(c => cles.indexOf(c) >= 0);
   if (principaux.length === 2) {
@@ -507,7 +555,7 @@ function analyserMarge(entrees) {
   // Jours de fermeture déclarée et contradictions, une seule fois par jour (tous carburants confondus), transmis tels quels
   const uniques = (liste) => { const vus = {}; return liste.filter(x => { const k = x.cote + '#' + x.date; if (vus[k]) return false; vus[k] = true; return true; }).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)); };
   const joursFermes = uniques([].concat(...cles.map(c => parCle[c].joursFermes))), contradictions = uniques([].concat(...cles.map(c => parCle[c].contradictions)));
-  return { fenetre: f, cles, parCarburant: parCle, dansTotal, ecartes, comparable, motifsComparaison, analyse, quartsAttendus, retrouves, signaux, joursFermes, contradictions };
+  return { fenetre: f, cles, parCarburant: parCle, dansTotal, ecartes, comparable, motifsComparaison, partiel, refPartielle, effetTarif, jaugeages, syntheses, moisPer, analyse, quartsAttendus, retrouves, signaux, joursFermes, contradictions };
 }
 
 
@@ -574,9 +622,10 @@ function analyserExact(donnees, referenceCtParLitre) {
 // Un mois « estimé » rend estimées toutes ses ventes. Les causes nouvelles (chaîne interrompue, origine du prix à confirmer, écart de jauge, ventes manquantes) ne sont PAS des cas d'estimation
 // affichables : elles sont transmises dans `causes`, leurs libellés viendront avec la PR d'interface (décision B de Guardian).
 function coutsParVente(calcul, cle) {
-  const out = { parVente: {}, moisNonCalculables: {}, causesParMois: {} };
+  const out = { parVente: {}, moisNonCalculables: {}, causesParMois: {}, syntheses: {} };
   (calcul.lignes || []).filter(l => l.carburant === cle).forEach(l => {
     const r = l.resultat;
+    out.syntheses[l.mois] = r.synthese || null;   // transmise telle quelle (effet des tarifs, écart de jauge, solde, causes, motif) : la page n'en calcule rien
     if (r.statut !== 'ok') { out.moisNonCalculables[l.mois] = r.motif || 'non_calculable'; return; }
     const syn = r.synthese; out.causesParMois[l.mois] = syn.causesEstime.slice();
     r.ventes.forEach(v => {

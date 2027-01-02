@@ -28,33 +28,19 @@ function charger(fichiers, extra) {
     chargerPrixCarburantsCourant: async () => ({ go: 1.8, sp95: 1.95, gnr: 1.2 }),
     chargerLivraisonsCouteesCarburant: async (c, s, cle, lim) => { journal.push([cle, lim]); return LIV[cle]; },
   };
-  // Version de référence : l'enchaînement séquentiel d'origine, recopié.
-  async function sequentiel() {
-    const controle = await D.chargerControleJour();
-    const cuvesConfig = await D.chargerCuvesConfig();
-    const clesActives = M.CLES_CARBURANT.filter(cle => !cuvesConfig.config || !cuvesConfig.config[cle] || cuvesConfig.config[cle].actif);
-    const prixVente = await D.chargerPrixCarburantsCourant();
-    const effets = {};
-    await Promise.all(clesActives.map(async cle => {
-      const livraisons = await D.chargerLivraisonsCouteesCarburant(null, 's', cle, 60);
-      const cmp = M.calculerCmpProgressif(livraisons);
-      effets[cle] = M.calculerEffetPrixStockHerite({ cmp: cmp.cmp, coutRemplacementActuel: cmp.coutRemplacementActuel, prixVenteDuMois: prixVente ? prixVente[cle] : null, stockPhysiqueActuelL: controle.parCarburant[cle].stockPhysiqueAffiche });
-    }));
-    return M.resumerEffetPrixCarburants(effets);
-  }
   const g = charger(['nexus-brief-donnees.js'], {
     NexusCarburantMoteur: M, NexusCarburantDonnees: D,
     nexusDecalerJour: (j) => j, nexusAujourdhui: () => '2026-11-26',
   });
   const B = g.NexusBriefDonnees;
-  await t('chargerCarburantsBrief : effetPrixResume identique au séquentiel', async () => {
-    journal.length = 0;
-    const attendu = await sequentiel();
+  // LOT 3c (décision 8) : ancien attendu « effetPrixResume identique au séquentiel (une lecture de livraisons par carburant actif, limite 60) » ; nouvel attendu : le Brief ne lit plus aucune livraison
+  // pour le coût moyen, ne calcule plus l'effet prix du stock, et ne renvoie plus effetPrixResume (la ligne vient du résumé de la marge, lu par la page).
+  await t('chargerCarburantsBrief : plus de coût moyen : aucune lecture de livraisons, aucun effetPrixResume', async () => {
     journal.length = 0;
     const r = await B.chargerCarburantsBrief(null, 's', '2026-11-26', 'Europe/Paris');
-    assert.strictEqual(JSON.stringify(r.effetPrixResume), JSON.stringify(attendu));
-    assert.deepStrictEqual(journal.map(x => x[0]).sort(), ['go', 'sp95']);   // gnr inactif : pas de requête
-    assert.ok(journal.every(x => x[1] === 60));
+    assert.deepStrictEqual(journal, [], 'aucune lecture de livraisons coûtées');
+    assert.ok(!('effetPrixResume' in r), 'plus de champ effetPrixResume');
+    assert.strictEqual(r.volumeSemaine, 160);
   });
 
   // Tri déterministe des concentrations de marge.

@@ -122,14 +122,27 @@ function jeu(MG) {
     const q = O.quartsRecette().map(x => ({ ...x, litrage_gnr: 0 })); const t = O.tarifsRecette(); t.gnr = [];
     const r = run({ quarts: q, tarifs: t }); assert.ok(r.dansTotal.includes('gnr')); assert.strictEqual(r.analyse.parCarburant.gnr.per.vide, true); assert.strictEqual(r.analyse.etats.totalEstime, false);
   });
-  cas('litrage absent (null) : le carburant sort du total avec son motif, jamais compté comme zéro', () => {
+  // LOT 3 (décision 5 du gérant, 01/01) : un jour exclu n'écarte PLUS le carburant du total ; le jour est hors marge et le total est dit PARTIEL (jamais comparé à une période complète).
+  // Ancien attendu (lot 2) : « le carburant sort du total avec son motif » ; nouvel attendu : le carburant RESTE, sans le jour exclu, et le total est partiel. Les litres se recalculent à part (somme des quarts de la recette).
+  const litresDuJour = (q, date, champ) => q.filter(x => x.date === date).reduce((s, x) => s + x[champ], 0);
+  cas('litrage absent (null) : le jour est exclu du carburant (jamais compté comme zéro), le carburant reste dans le total, le total est partiel', () => {
     const q = O.quartsRecette(); q.find(x => x.date === '2026-12-10' && x.quart === '1').litrage_gazole = null;
-    const r = run({ quarts: q }); assert.ok(r.ecartes.some(e => e.cle === 'go' && e.motifs.litrage_non_renseigne === 1)); assert.ok(r.dansTotal.includes('sp95') && r.dansTotal.includes('gnr'), 'les autres carburants restent');
-    assert.strictEqual(r.comparable, true);
+    const r = run({ quarts: q }); assert.ok(r.dansTotal.includes('go') && r.dansTotal.includes('sp95') && r.dansTotal.includes('gnr'), 'les trois carburants restent');
+    const j = r.partiel.jours.filter(x => x.cle === 'go'); assert.strictEqual(j.length, 1); assert.strictEqual(j[0].date, '2026-12-10'); assert.strictEqual(j[0].motif, 'litrage_non_renseigne'); assert.strictEqual(j[0].journeeEntiere, true);
+    assert.strictEqual(r.partiel.actif, true); assert.strictEqual(r.comparable, false, 'un total partiel n\'est jamais comparé');
+    const sansJour = O.quartsRecette().filter(x => x.date >= '2026-12-01').reduce((s, x) => s + x.litrage_gazole, 0) - litresDuJour(O.quartsRecette(), '2026-12-10', 'litrage_gazole');
+    assert.strictEqual(Number(r.analyse.parCarburant.go.per.V), sansJour, 'les litres du GO sont ceux des jours retenus : ni zéro, ni le jour exclu');
   });
-  cas('quart manquant : le jour est écarté (jamais un zéro), motif quart_manquant, marge indisponible faute de jour complet', () => {
+  cas('quart manquant : le jour entier est exclu (jamais un zéro), motif quart_manquant, le quart saisi n\'entre pas non plus, le total reste affiché et partiel', () => {
     const r = run({ quarts: sansLigne(x => x.date === '2026-12-10' && x.quart === '2') });
-    assert.ok(r.ecartes.length === 3 && r.ecartes.every(e => e.motifs.quart_manquant === 1)); assert.strictEqual(r.analyse, null);
+    assert.strictEqual(r.partiel.jours.length, 3); assert.ok(r.partiel.jours.every(e => e.motif === 'quart_manquant' && e.date === '2026-12-10' && e.quarts.join() === '2' && e.quartsSaisis.join() === '1' && e.journeeEntiere === true));
+    assert.ok(r.analyse, 'le total reste affiché'); assert.strictEqual(r.ecartes.length, 0); assert.strictEqual(r.partiel.actif, true);
+    const sansJour = O.quartsRecette().filter(x => x.date >= '2026-12-01').reduce((s, x) => s + x.litrage_gazole, 0) - litresDuJour(O.quartsRecette(), '2026-12-10', 'litrage_gazole');
+    assert.strictEqual(Number(r.analyse.parCarburant.go.per.V), sansJour);
+  });
+  cas('tous les jours de la période exclus : aucun carburant dans le total (jamais une marge sur zéro jour), « marge indisponible »', () => {
+    const r = run({ quarts: sansLigne(x => x.date >= '2026-12-01' && x.quart === '2') });
+    assert.deepStrictEqual(r.dansTotal, []); assert.strictEqual(r.analyse, null); assert.strictEqual(r.ecartes.length, 3); assert.ok(r.ecartes.every(e => e.motif === 'jours_incomplets'));
   });
   cas('un quart qui vend du GNR compte dans la marge (litres de GO, de SP95 et de GNR)', () => {
     const q = O.quartsRecette(); const totalGo = q.filter(x => x.date >= '2026-12-01').reduce((s, x) => s + x.litrage_gazole, 0);
@@ -141,9 +154,11 @@ function jeu(MG) {
     const r = run({ quarts: sansLigne(x => x.date === '2026-11-10' && x.quart === '2') }); assert.strictEqual(r.comparable, false);
     assert.ok(r.analyse && r.analyse.margePer.egal(base.analyse.margePer)); assert.ok(r.motifsComparaison.length >= 1);
   });
-  cas('un carburant incomplet sur la période sort du total : le total ne le contient pas', () => {
+  cas('un carburant incomplet sur la période reste dans le total sans son jour exclu : le total est partiel et dit lequel', () => {
     const q = O.quartsRecette(); q.find(x => x.date === '2026-12-10' && x.quart === '1').litrage_sp95 = null;
-    const r = run({ quarts: q }); assert.ok(!r.dansTotal.includes('sp95')); assert.strictEqual(Number(r.analyse.litresPer), Number(base.analyse.parCarburant.go.per.V) + Number(base.analyse.parCarburant.gnr.per.V));
+    const r = run({ quarts: q }); assert.ok(r.dansTotal.includes('sp95')); assert.strictEqual(r.partiel.jours.filter(x => x.cle === 'sp95').length, 1);
+    const attendu = Number(base.analyse.parCarburant.go.per.V) + Number(base.analyse.parCarburant.gnr.per.V) + Number(base.analyse.parCarburant.sp95.per.V) - litresDuJour(O.quartsRecette(), '2026-12-10', 'litrage_sp95');
+    assert.strictEqual(Number(r.analyse.litresPer), attendu);
   });
   // ---- fenêtres et jour de la station (9) ----
   cas('la période se calcule sur le jour de la station passé en paramètre (31/12 à 21 h de la station = le 30/12 pour la période)', () => {
@@ -171,8 +186,10 @@ const MUTANTS = [
   ['livraison sans coût comptée comme zéro (jamais comptée)', "r.cout_achat_par_litre == null).length;", "r.cout_achat_par_litre == -1).length;"],
   ['livraison annulée comptée', "['en_cours', 'annulee_doublon'].indexOf(r.statut) < 0 && r.cout_achat_par_litre", "true && r.cout_achat_par_litre"],
   ['prix retrouvé non marqué estimé', "base.prixVente = r[cle]; cas.push('prix_retrouve_non_confirme'); }", "base.prixVente = r[cle]; }"],
-  ['comparaison toujours disponible', "const comparable = dansTotal.length > 0 && dansTotal.every(completRef);", "const comparable = dansTotal.length > 0;"],
-  ['un carburant incomplet reste dans le total', "const completPer = (c) => parCle[c].disponible && parCle[c].jours.per.exclus === 0 &&", "const completPer = (c) => parCle[c].disponible &&"],
+  ['comparaison toujours disponible', "const comparable = dansTotal.length > 0 && !partiel.actif && dansTotal.every(completRef);", "const comparable = dansTotal.length > 0;"],
+  ['un total partiel est comparé à une période complète', "const comparable = dansTotal.length > 0 && !partiel.actif && dansTotal.every(completRef);", "const comparable = dansTotal.length > 0 && dansTotal.every(completRef);"],
+  ['un jour exclu écarte le carburant du total (ancienne règle)', "const completPer = (c) => parCle[c].disponible && !(parCle[c].jours.per.motifs.prix_vente_absent) && parCle[c].jours.per.total - parCle[c].jours.per.exclus > 0;", "const completPer = (c) => parCle[c].disponible && parCle[c].jours.per.exclus === 0 && !(parCle[c].jours.per.motifs.prix_vente_absent);"],
+  ['un carburant dont tous les jours sont exclus reste dans le total', "&& parCle[c].jours.per.total - parCle[c].jours.per.exclus > 0;", ";"],
   ['vente nulle sans prix écartée', "if (v.litres.n === 0n) { base.prixVente = 0; base.coutExact = ZERO; }", "if (false) { base.prixVente = 0; base.coutExact = ZERO; }"],
   ['litrage absent compté comme zéro', "if (qj.ventes[cle] == null) {", "if (false) {"],
   ['aucun coût : marge fabriquée', "if (!Object.keys(cp.parVente).length) {", "if (false) {"],

@@ -75,45 +75,39 @@ function effet(sens, effetTotal, suffisant = true) {
 console.log('OK — resumerEffetPrixCarburants : 6/6 scénarios passent.');
 
 // ------------------------------------------------------------
-// construireChapitreCarburants — economieDisponible
+// construireChapitreCarburants : LOT 3c (décision 8 du gérant). Ancien attendu : economieDisponible / economieCle / economieEffet / economieNote reflétaient effetPrixResume (coût moyen).
+// Nouvel attendu : le chapitre transmet `effetTarifMarge` (résumé de la marge) TEL QUEL ; absent = « non lu », jamais un 0 € ; l'ancien effet prix du stock n'est plus lu.
 // ------------------------------------------------------------
-(() => {
-  const chapitre = R.construireChapitreCarburants({
-    disponible: true, mix: { go: { litres: 1000, pct: 1 }, total: 1000 }, evolution: 0.05,
-    produitMoteur: null, moteurEvolution: null, couvertureIncertaine: false,
-    effetPrixResume: null,
+const base = { disponible: true, mix: { go: { litres: 1000, pct: 1 }, total: 1000 }, evolution: 0.05, produitMoteur: null, moteurEvolution: null, couvertureIncertaine: false };
+function epreuves(R) {
+  const E = []; const t = (n, f) => E.push([n, f]);
+  t('résumé présent : transmis tel quel (même objet), aucun champ d\'économie ancien', () => {
+    const res = { disponible: true, marge: { n: 1620n, d: 1n }, periode: { libelle: 'du 1er au 15 déc. 2026' }, partiel: false, estime: true };
+    const c = R.construireChapitreCarburants(Object.assign({}, base, { effetTarifMarge: res }));
+    assert.strictEqual(c.effetTarifMarge, res); ['economieDisponible', 'economieCle', 'economieEffet', 'economieNote'].forEach((k) => assert.ok(!(k in c), k + ' supprimé'));
   });
-  assert.strictEqual(chapitre.economieDisponible, false, 'Aucun effetPrixResume -> economieDisponible false');
-  assert.ok(chapitre.economieNote, 'Une note explicative doit être présente quand indisponible');
-  assert.strictEqual(chapitre.economieCle, null);
-  assert.strictEqual(chapitre.economieEffet, null);
-})();
-
-(() => {
-  const effetGo = effet('defavorable', -420);
-  const chapitre = R.construireChapitreCarburants({
-    disponible: true, mix: { go: { litres: 1000, pct: 1 }, total: 1000 }, evolution: 0.05,
-    produitMoteur: null, moteurEvolution: null, couvertureIncertaine: false,
-    effetPrixResume: { cle: 'go', effet: effetGo },
+  t('résumé absent : « non lu », jamais disponible ni 0 €', () => {
+    const c = R.construireChapitreCarburants(Object.assign({}, base)); assert.strictEqual(c.effetTarifMarge.disponible, false); assert.ok(!('marge' in c.effetTarifMarge));
   });
-  assert.strictEqual(chapitre.economieDisponible, true, 'effetPrixResume présent -> economieDisponible true');
-  assert.strictEqual(chapitre.economieCle, 'go');
-  assert.strictEqual(chapitre.economieEffet, effetGo);
-  assert.strictEqual(chapitre.economieNote, null, 'Pas de note "insuffisant" quand une vraie donnée existe');
-  // Le reste du chapitre (mix/évolution/stockNote) doit rester inchangé —
-  // cette tâche ne touche jamais à la partie déjà construite (Article 11).
-  assert.strictEqual(chapitre.stockDisponible, false);
-  assert.ok(chapitre.stockNote.includes('Phase 2'));
-})();
-
-(() => {
-  // Chapitre non disponible (aucune vente carburant sur la période) ->
-  // court-circuit avant même d'atteindre economieDisponible, comportement
-  // inchangé.
-  const chapitre = R.construireChapitreCarburants({ disponible: false, raison: 'Aucune vente carburant ne couvre la période.' });
-  assert.strictEqual(chapitre.disponible, false);
-  assert.strictEqual(chapitre.economieDisponible, undefined, 'Chapitre indisponible -> pas de champ économie du tout, comportement inchangé');
-})();
-
-console.log('OK — construireChapitreCarburants : economieDisponible reflète bien effetPrixResume, reste inchangé sinon.');
-console.log('\nTous les tests "Task #480 — Brief/Rapport indicateurs économiques carburant" passent.');
+  t('l\'ancien effet prix du stock n\'est plus lu : effetPrixResume donné, ignoré', () => {
+    const c = R.construireChapitreCarburants(Object.assign({}, base, { effetPrixResume: { cle: 'go', effet: effet('defavorable', -420) } })); assert.strictEqual(c.effetTarifMarge.disponible, false); assert.ok(!JSON.stringify(c).includes('defavorable'));
+  });
+  t('le reste du chapitre est inchangé (mix, évolution, stock non construit) ; chapitre indisponible : court-circuit', () => {
+    const c = R.construireChapitreCarburants(base); assert.strictEqual(c.stockDisponible, false); assert.ok(c.stockNote.includes('Phase 2')); assert.strictEqual(c.evolution, 0.05);
+    const x = R.construireChapitreCarburants({ disponible: false, raison: 'Aucune vente.' }); assert.strictEqual(x.disponible, false); assert.strictEqual(x.effetTarifMarge, undefined);
+  });
+  return E;
+}
+const fs = require('fs'), SRC = fs.readFileSync(__dirname + '/nexus-rapport-direction-moteur.js', 'utf8');
+function jouer(src) { const g = {}; new Function('window', 'globalThis', 'module', src)(g, g, { exports: {} }); const R2 = g.NexusRapportDirectionMoteur || (g.window && g.window.NexusRapportDirectionMoteur); return epreuves(R2).map(([n, f]) => { try { f(); return null; } catch (e) { return n; } }).filter(Boolean); }
+const e0 = epreuves(R).map(([n, f]) => { f(); return n; }); e0.forEach((n) => console.log('OK ' + n));
+const MUT = [
+  ['résumé recalculé (ré-enveloppé)', "      effetTarifMarge,\n", "      effetTarifMarge: Object.assign({}, effetTarifMarge),\n"],
+  ['absent devient disponible', "{ disponible: false, motif: 'non_lu' }", "{ disponible: true, motif: 'non_lu' }"],
+  ['ancien effet prix relu', "const effetTarifMarge = carburantsDetail.effetTarifMarge ||", "const effetTarifMarge = (carburantsDetail.effetPrixResume ? { disponible: true } : null) || carburantsDetail.effetTarifMarge ||"],
+];
+const surv = [];
+MUT.forEach(([nom, a, b]) => { const n = SRC.split(a).length - 1; assert.strictEqual(n, 1, 'mutant « ' + nom + ' » : motif ' + n + ' fois'); let tue; try { tue = jouer(SRC.replace(a, b)).length > 0; } catch (e) { tue = true; } if (!tue) surv.push(nom); });
+assert.deepStrictEqual(surv, [], 'mutants survivants : ' + surv.join(' | '));
+console.log('OK ' + MUT.length + ' mutants tués');
+console.log('\nTous les tests « Brief/Rapport : effet des changements de tarif sur la marge » passent.');
