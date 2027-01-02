@@ -30,6 +30,7 @@ const egalFr = (x, y) => x.n * y.d === y.n * x.d;
 const enFr = (f) => OR.fr(f.n, f.d);
 
 // ---------- scènes de chaîne (recette de la station A fictive, trois mois, trois carburants) ----------
+const idNov = (c) => 'rec-' + c + '-2026-11-30', idDec = (c) => 'rec-' + c + '-2026-12-10';
 // Décembre vend le stock du 1er (livraison du 30/11) puis une livraison du 10/12 : des litres de deux origines dans le même mois.
 function scene(opt) {
   opt = opt || {};
@@ -38,6 +39,9 @@ function scene(opt) {
   const i = O.instantaneRecette({}, { quarts });
   const qte = { go: 20000, sp95: 20000, gnr: 6000 }, cout = { go: 1.62, sp95: 1.64, gnr: 1.2 };
   CLES.forEach((c) => i.receptions.push({ id: 'rec-' + c + '-2026-12-10', date_visite: '2026-12-10', heure_debut: '14:00', carburant: c, quantite_mesuree_l: qte[c], cout_achat_par_litre: cout[c], jaugeage_avant_l: null }));
+  // la recette porte une facture sur chaque ligne (tarif d'une lettre) ; les livraisons du 10/12 ajoutées ici aussi, sauf demande contraire
+  CLES.forEach((c) => i.traces.push({ cible_type: 'ligne_reception', ligne_id: idDec(c), source: 'facture', created_at: '2026-12-01T09:00:00Z' }));
+  if (opt.lettreSansFacture) i.traces = i.traces.filter((t) => t.cible_type !== 'ligne_reception');
   if (opt.bareme) { i.tarifs.forEach((t) => { t.source_type = 'bareme'; }); i.traces = []; }
   (opt.facture || []).forEach((id) => i.traces.push({ cible_type: 'ligne_reception', ligne_id: id, source: 'facture', created_at: '2026-12-01T10:00:00Z' }));
   if (opt.joursManquants) i.jusqu_au = '2026-12-31';
@@ -46,7 +50,6 @@ function scene(opt) {
   return { inst: i, quarts };
 }
 const D1 = '2026-12-01', D2 = '2026-12-28';
-const idNov = (c) => 'rec-' + c + '-2026-11-30', idDec = (c) => 'rec-' + c + '-2026-12-10';
 
 function jeu(mod) {
   const { C, I, MG, T } = mod; const CAS = []; const cas = (nom, f) => CAS.push([nom, f]);
@@ -64,7 +67,11 @@ function jeu(mod) {
   const litresDec = (s, cle) => { const o = OR.coutEntre(s.inst, cle, D1, D2).litres; return o; };
   const unites = (f) => Number(f.n) / Number(f.d);
 
-  cas('lettre du fournisseur partout (recette validée) : toute la période est confirmée, mois calculé, aucune cause', () => {
+  cas('une ligne au tarif d\'une LETTRE du fournisseur, sans facture, n\'est PAS confirmée (décision du gérant, fiche #813, réponse 4) : rien de confirmé, mois estimé par l\'origine du prix (GO, SP95)', () => {
+    const s = scene({ lettreSansFacture: true });
+    CLES.forEach((c) => { const t = trois(s, c); assert.strictEqual(unites(t.oracle), 0, c + ' oracle'); assert.strictEqual(t.synt.confirmationCout.litresConfirmes, 0, c + ' outil'); if (c !== 'gnr') { assert.strictEqual(t.synt.etat, 'estime', c); assert.ok(t.synt.causesOrigineCout.indexOf('origine_prix_a_confirmer') >= 0, c); } });
+  });
+  cas('facture sur chaque ligne (tarif d\'une lettre) : toute la période est confirmée, mois calculé, aucune cause', () => {
     const s = scene();
     // GNR : les ventes du jour de la livraison du 10/12 restent « estimées » (ordre inconnu, règle validée d'avant) : elles ne comptent pas comme confirmées
     const jourLivraison = s.inst.ventes.filter((v) => v.date === '2026-12-10').reduce((x, v) => x + (v.litrage_gnr || 0), 0);
@@ -187,9 +194,11 @@ const MUTANTS = [
   ['le moteur ne transmet pas les litres confirmés', 'marge', "litresConfirmes: confirmes };", "litresConfirmes: null };"],
   ['le prix de vente estimé n\'annule plus la confirmation', 'marge', "if (!estimePrix) { const c = litresExacts(i.litresConfirmesCout);", "if (true) { const c = litresExacts(i.litresConfirmesCout);"],
   ['l\'héritage passe une chaîne interrompue (la couche de reprise est confirmée)', 'couches', "cas: 'chaine_interrompue:' + e.chaineInterrompue.mois, origine: 'stock_du_1er', ligneId: null, partConfirmee: ZERO }];", "cas: 'chaine_interrompue:' + e.chaineInterrompue.mois, origine: 'stock_du_1er', ligneId: null, partConfirmee: UN }];"],
-  ['un barème confirme (toute livraison est confirmée)', 'couches', "(!!tarif && sourceDuTarif(tarif).code === 'gros_maximal_lettre')", "!!tarif"],
-  ['un tarif sans trace ni lettre confirme, un barème aussi, mais la facture ne compte plus', 'couches', "(!!l.ligneId && traces[l.ligneId] === 'facture')", "(!!l.ligneId && traces[l.ligneId] === 'x')"],
-  ['la facture d\'une autre ligne confirme', 'couches', "(!!l.ligneId && traces[l.ligneId] === 'facture')", "(!!l.ligneId && Object.keys(traces).some((k) => traces[k] === 'facture'))"],
+  ['une ligne au tarif d\'une lettre, sans facture, est comptée confirmée', 'couches', "confirmee: !estNul(l.cout) && !!l.ligneId && traces[l.ligneId] === 'facture', position", "confirmee: !estNul(l.cout) && ((!!l.ligneId && traces[l.ligneId] === 'facture') || (!!tarif && sourceDuTarif(tarif).code === 'gros_maximal_lettre')), position"],
+  ['la lettre du fournisseur ne rend plus le mois estimé', 'couches', "'saisie_non_etablie', 'gros_maximal_lettre'];", "'saisie_non_etablie'];"],
+  ['un barème confirme (toute livraison est confirmée)', 'couches', "&& !!l.ligneId && traces[l.ligneId] === 'facture', position", "&& (!!tarif || (!!l.ligneId && traces[l.ligneId] === 'facture')), position"],
+  ['un tarif sans trace ni lettre confirme, un barème aussi, mais la facture ne compte plus', 'couches', "&& !!l.ligneId && traces[l.ligneId] === 'facture', position", "&& !!l.ligneId && traces[l.ligneId] === 'x', position"],
+  ['la facture d\'une autre ligne confirme', 'couches', "&& !!l.ligneId && traces[l.ligneId] === 'facture', position", "&& Object.keys(traces).some((k) => traces[k] === 'facture'), position"],
   ['la couche de fin de mois perd son origine (tout redevient non confirmé)', 'couches', "cas: c.cas || null, partConfirmee: partDe(c) }));", "cas: c.cas || null, partConfirmee: ZERO }));"],
   ['la couche de fin de mois devient confirmée (l\'héritage confirme tout)', 'couches', "cas: c.cas || null, partConfirmee: partDe(c) }));", "cas: c.cas || null, partConfirmee: UN }));"],
   ['la fusion de couches voisines ignore leur origine', 'couches', " && l.partConfirmee.egal(partDe(c))) { l.litres", ") { l.litres"],

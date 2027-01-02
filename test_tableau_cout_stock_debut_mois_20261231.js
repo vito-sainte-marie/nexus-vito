@@ -96,12 +96,12 @@ ep('4 : sortie identique à la fonction pure : le tableau n\'ajoute aucune formu
   const nov = C.coutDesVentesDuMois({ carburant: 'go', mois: '2026-11', methode: C.METHODES_COUT_CARBURANT.go, grainePointZero: { date: '2026-11-01', litres: 10000, cout: 1.0 },
     livraisons: [{ date: '2026-11-05', litres: 10000, cout: 1.1, ligneId: 'lr-go-1' }, { date: '2026-11-12', litres: 10000, cout: 1.1, ligneId: 'lr-go-2' }],
     ventes: o.ventes.filter((r) => r.date.slice(0, 7) === '2026-11').map((r) => ({ id: r.date + '#1', date: r.date, quart: '1', litres: r.litrage_gazole, position: 'apres' })),
-    joursAttendus: Array.from({ length: 30 }, (_, i) => '2026-11-' + String(i + 1).padStart(2, '0')), tarifDuMois: { prix: 1.1, sourceType: 'facture_fournisseur', traceSource: 'lettre_fournisseur', referenceTarif: 'LETTRE-FICTIVE-B' }, tracesLignes: { 'lr-go-3': 'facture' } });
+    joursAttendus: Array.from({ length: 30 }, (_, i) => '2026-11-' + String(i + 1).padStart(2, '0')), tarifDuMois: { prix: 1.1, sourceType: 'facture_fournisseur', traceSource: 'lettre_fournisseur', referenceTarif: 'LETTRE-FICTIVE-B' }, tracesLignes: { 'lr-go-1': 'facture', 'lr-go-2': 'facture', 'lr-go-3': 'facture' } });
   assert.strictEqual(JSON.stringify(ligne(calc, '2026-11', 'go').resultat.synthese), JSON.stringify(nov.synthese), 'novembre : synthèse identique octet pour octet');
   const dec = C.coutDesVentesDuMois({ carburant: 'go', mois: '2026-12', methode: C.METHODES_COUT_CARBURANT.go, couchesAttendues: nov.couchesFin, couchesEnregistrees: nov.couchesFinEnregistrees, historiqueSoldes: nov.synthese.soldeAExpliquer.historique,
     releveDu1er: { litres: 8000, date: '2026-12-01', dateMesure: '2026-12-01' }, livraisons: [{ date: '2026-12-03', litres: 15000, cout: 1.2, ligneId: 'lr-go-3' }],
     ventes: o.ventes.filter((r) => r.date.slice(0, 7) === '2026-12').map((r) => ({ id: r.date + '#1', date: r.date, quart: '1', litres: r.litrage_gazole, position: r.date === '2026-12-01' ? 'avant' : 'apres' })),
-    joursAttendus: o.ventes.filter((r) => r.date.slice(0, 7) === '2026-12').map((r) => r.date), tarifDuMois: { prix: 1.2, sourceType: 'facture_fournisseur', traceSource: 'lettre_fournisseur', referenceTarif: 'LETTRE-FICTIVE-A' }, tracesLignes: { 'lr-go-3': 'facture' } });
+    joursAttendus: o.ventes.filter((r) => r.date.slice(0, 7) === '2026-12').map((r) => r.date), tarifDuMois: { prix: 1.2, sourceType: 'facture_fournisseur', traceSource: 'lettre_fournisseur', referenceTarif: 'LETTRE-FICTIVE-A' }, tracesLignes: { 'lr-go-1': 'facture', 'lr-go-2': 'facture', 'lr-go-3': 'facture' } });
   assert.strictEqual(JSON.stringify(ligne(calc, '2026-12', 'go').resultat.synthese), JSON.stringify(dec.synthese), 'décembre : synthèse identique octet pour octet');
   assert.strictEqual(ligne(calc, '2026-12', 'go').resultat.synthese.effetTarif.sourceTarif.code, 'gros_maximal_lettre');
   assert.strictEqual(ligne(calc, '2026-12', 'go').resultat.synthese.effetTarif.parCouche.find((c) => c.origine === 'livraison').source.code, 'facture_fournisseur');
@@ -174,7 +174,7 @@ ep('10 : le format est documenté : chaque champ lu par l\'outil figure dans la 
 });
 ep('11 : point zéro daté du 1er et mesuré le matin : la livraison de l\'après-midi du même jour est comptée, celle d\'avant la mesure non ; sans mesure_le : écartée et signalée', (T) => {
   const base = () => { const o = exemple(); o.mois = ['2026-11']; o.ventes.push({ date: '2026-11-01', quart: '1', litrage_gazole: 200, litrage_sp95: null, litrage_gnr: 0 }); return o; };   // mesure 05 h 00 locale : le quart 1 (05 h à 13 h) commence à la mesure
-  const av = (o, h) => { o.receptions.push({ id: 'lr-go-p', date_visite: '2026-11-01', heure_debut: h, statut: 'terminee', carburant: 'go', quantite_mesuree_l: 5000, cout_achat_par_litre: 1.1 }); return o; };
+  const av = (o, h) => { o.receptions.push({ id: 'lr-go-p', date_visite: '2026-11-01', heure_debut: h, statut: 'terminee', carburant: 'go', quantite_mesuree_l: 5000, cout_achat_par_litre: 1.1 }); o.traces.push({ cible_type: 'ligne_reception', ligne_id: 'lr-go-p', source: 'facture', created_at: '2026-11-02T08:00:00Z' }); return o; };   // ligne facturée : seule une facture confirme (fiche #813, réponse 4)
   const fin = (o) => { const r = ligne(T.calculer(o), '2026-11', 'go').resultat; return { r, litres: r.couchesFin.reduce((a, c) => a + require('./nexus-carburant-cout-couches.js').fr(c.litres).nombre(), 0) }; };
   const apres = fin(av(base(), '14:00')), avant = fin(av(base(), '04:00')), egal = fin(av(base(), '05:00')), sans = fin(av(base(), null));
   assert.strictEqual(apres.r.synthese.litresVendusConnus, 22200, 'les 200 L du quart 1 du 1er (commencé à la mesure) comptent');

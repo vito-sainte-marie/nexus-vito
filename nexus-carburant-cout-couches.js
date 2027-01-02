@@ -80,7 +80,7 @@ const LIBELLES_SOURCE_TARIF = Object.freeze({
   saisie_non_etablie: 'Saisie manager : source non établie',
   non_etablie: 'Source non établie',
 });
-const SOURCES_QUI_NE_CONFIRMENT_JAMAIS = ['gros_maximal_bareme', 'saisie_non_etablie'];
+const SOURCES_QUI_NE_CONFIRMENT_JAMAIS = ['gros_maximal_bareme', 'saisie_non_etablie', 'gros_maximal_lettre'];   // décision du gérant (fiche #813, réponse 4) : une lettre du fournisseur, un barème ou une saisie du manager ne confirment jamais ; seule une facture vérifiée confirme SES lignes
 const LIBELLES_CAUSES = Object.freeze({
   ecart_jaugeage: 'Marge estimée : écart de jauge d\'origine inconnue',
   prix_achat_manquant: LIBELLE_PRIX_ACHAT_MANQUANT,
@@ -156,8 +156,8 @@ function classerVentes(ventes, opt) {
 // couche : { litres: Fr, cout: Fr | null, cas: string | null, origine: 'stock_du_1er' | 'livraison', ligneId }
 const copierPile = (p) => p.map((c) => Object.assign({}, c));
 const litresDe = (pile) => sommeFr(pile.map((c) => c.litres));
-// CONFIRMATION D'UNE COUCHE (partConfirmee, fraction exacte entre 0 et 1) : 1 pour une couche de livraison dont la ligne porte la trace `facture` (ou dont le tarif du mois vient d'une lettre du fournisseur : règle VALIDÉE inchangée, test 37, le mois n'est pas estimé),
-// 0 pour toute autre livraison (barème, saisie du manager, tarif sans trace, source non établie : un barème ne confirme JAMAIS, Q16),
+// CONFIRMATION D'UNE COUCHE (partConfirmee, fraction exacte entre 0 et 1) : 1 pour une couche de livraison dont la ligne porte la trace `facture`, et SEULEMENT celle-là ;
+// 0 pour toute autre livraison (lettre du fournisseur, barème, saisie du manager, tarif sans trace, source non établie : seule une facture vérifiée confirme, Q16 et décision du gérant, fiche #813 réponse 4),
 // 0 pour une couche de reprise de chaîne interrompue (Q18) ; le stock du point zéro et une couche sans information d'origine gardent 1 (comportement d'avant, à arbitrer par le gérant). Chaque couche GARDE sa part d'un mois sur l'autre
 // (couchesFin -> couchesAttendues). Au prix moyen pondéré (GNR), la part est la fraction des litres du stock qui vient de couches confirmées.
 function partDeCouche(c) {
@@ -382,7 +382,7 @@ function coutDesVentesDuMois(e) {
   } else return refus('stock_initial_absent');
 
   // livraisons du mois (hors point zéro si premier mois)
-  const livraisonsBrutes = (e.livraisons || []).map((l) => ({ date: l.date, litres: fr(l.litres), cout: estNul(l.cout) ? null : fr(l.cout), cas: l.cas || (l.etat && l.etat !== 'confirme' ? l.etat : null) || null, ligneId: l.ligneId || null, confirmee: !estNul(l.cout) && ((!!l.ligneId && traces[l.ligneId] === 'facture') || (!!tarif && sourceDuTarif(tarif).code === 'gros_maximal_lettre')), position: l.position || null, jaugeAvantL: estNul(l.jaugeAvantL) ? null : fr(l.jaugeAvantL) }));
+  const livraisonsBrutes = (e.livraisons || []).map((l) => ({ date: l.date, litres: fr(l.litres), cout: estNul(l.cout) ? null : fr(l.cout), cas: l.cas || (l.etat && l.etat !== 'confirme' ? l.etat : null) || null, ligneId: l.ligneId || null, confirmee: !estNul(l.cout) && !!l.ligneId && traces[l.ligneId] === 'facture', position: l.position || null, jaugeAvantL: estNul(l.jaugeAvantL) ? null : fr(l.jaugeAvantL) }));
   // Point zéro (3.9) : une livraison POSTÉRIEURE à la mesure du point zéro compte ; une livraison d'avant la mesure est déjà dans le stock mesuré ; sans heure, elle est écartée et signalée.
   const livraisonComptee = (l) => !graine || l.date > graine.date || (l.date === graine.date && l.position === 'apres');
   const livraisonDuPointZero = graine ? livraisonsBrutes.some((l) => l.date === graine.date && l.position !== 'apres' && l.position !== 'avant') : false;

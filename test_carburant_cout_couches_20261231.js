@@ -33,6 +33,7 @@ function goNovembre(M, plus) {
     livraisons: [{ date: '2026-11-05', litres: 10000, cout: 1.1, ligneId: 'n1' }, { date: '2026-11-12', litres: 10000, cout: 1.1, ligneId: 'n2' }],
     ventes: rangees('2026-11', 2, 30, { '2026-11-03': 4000, '2026-11-08': 7000, '2026-11-20': 11000 }),
     joursAttendus: jours('2026-11', 1, 30), tarifDuMois: { prix: 1.1, sourceType: 'facture_fournisseur', traceSource: 'lettre_fournisseur' },
+    tracesLignes: { n1: 'facture', n2: 'facture' },   // ATTENDU CHANGÉ (fiche #813, réponse 4) : seule une facture vérifiée confirme ; la valeur de référence de la fiche est celle d'un mois dont les livraisons sont facturées
   }, plus || {}));
 }
 function goDecembre(M, nov, plus) {
@@ -43,6 +44,7 @@ function goDecembre(M, nov, plus) {
     livraisons: [{ date: '2026-12-03', litres: 15000, cout: 1.2, ligneId: 'd1' }],
     ventes: rangees('2026-12', 1, 31, { '2026-12-02': 3000, '2026-12-10': 14000 }, { '2026-12-01': 'avant' }),
     joursAttendus: jours('2026-12', 1, 31), tarifDuMois: { prix: 1.2, sourceType: 'facture_fournisseur', traceSource: 'lettre_fournisseur' },
+    tracesLignes: { d1: 'facture' },
   }, plus || {}));
 }
 // Décembre à l'échelle de la fiche 3.11 : stock du 1er en deux couches, une livraison, une seule vente de 17 000 L
@@ -52,7 +54,7 @@ function decembre311(M, plus) {
   const o = Object.assign({
     carburant: 'go', mois: '2026-12', methode: M.METHODES_COUT_CARBURANT.go, couchesAttendues: att,
     releveDu1er: { litres: 8000, date: '2026-12-01', dateMesure: '2026-12-01' },
-    livraisons: [{ date: '2026-12-03', litres: 15000, cout: liv }],
+    livraisons: [{ date: '2026-12-03', litres: 15000, cout: liv, ligneId: 'L0' }], tracesLignes: { L0: 'facture' },
     ventes: [{ id: 'v', date: '2026-12-10', quart: '1', litres: 17000, position: 'apres' }], tarifDuMois: { prix: liv, sourceType: 'facture_fournisseur', traceSource: 'lettre_fournisseur' },
   }, plus || {});
   delete o.baisse;
@@ -201,7 +203,7 @@ ep('13 : relevé pris APRÈS l\'ouverture (3.10) : seules les ventes postérieur
   assert.deepStrictEqual(cl.ventes.map((v) => v.position), ['avant', 'en_cours', 'avant', 'apres'], 'mesure à 10 h 00 locale : le quart 1 est clos, le quart 2 est en cours');
   const ventes = [{ id: 'q1', date: '2026-12-01', quart: '1', litres: 600, position: 'avant' }, { id: 'a', date: '2026-12-10', quart: '1', litres: 16400, position: 'apres' }];
   const r = M.coutDesVentesDuMois({ carburant: 'go', mois: '2026-12', methode: 'premier_entre_premier_sorti', couchesAttendues: [C(8000, 1.1)], releveDu1er: { litres: 7400, date: '2026-12-01', dateMesure: '2026-12-01' },
-    livraisons: [{ date: '2026-12-03', litres: 15000, cout: 1.2 }], ventes, tarifDuMois: { prix: 1.2, sourceType: 'facture_fournisseur', traceSource: 'lettre_fournisseur' } });
+    livraisons: [{ date: '2026-12-03', litres: 15000, cout: 1.2, ligneId: 'L1' }], tracesLignes: { L1: 'facture' }, ventes, tarifDuMois: { prix: 1.2, sourceType: 'facture_fournisseur', traceSource: 'lettre_fournisseur' } });   // ligne facturée : seule une facture confirme
   assert.strictEqual(r.synthese.effetEcart.ecartL, 0, 'niveau mesuré 7 400 - niveau attendu (8 000 - 600) = 0');
   assert.strictEqual(r.synthese.coutCalcule, 19600);
   assert.strictEqual(r.synthese.effetEcart.effetNonNul, false); assert.strictEqual(r.synthese.etat, 'calcule');
@@ -517,7 +519,8 @@ ep('34 : chaîne interrompue sans relevé du 1er : le mois reste non calculable,
 
 ep('35 : tarif « facture » par défaut sans trace : « Origine du prix à confirmer », le montant RESTE dans le calcul, le mois n\'est plus « calculé » ; « Facture fournisseur » pour la seule ligne dont la trace dit facture', (M) => {
   const sans = decembre311(M, { tarifDuMois: { prix: 1.2, sourceType: 'facture_fournisseur' }, livraisons: [{ date: '2026-12-03', litres: 5000, cout: 1.3, ligneId: 'L1' }, { date: '2026-12-04', litres: 4000, cout: 1.4, ligneId: 'L2' }], tracesLignes: { L1: 'facture' } });
-  const avec = decembre311(M, { tarifDuMois: { prix: 1.2, sourceType: 'facture_fournisseur', traceSource: 'lettre_fournisseur' }, livraisons: [{ date: '2026-12-03', litres: 5000, cout: 1.3, ligneId: 'L1' }, { date: '2026-12-04', litres: 4000, cout: 1.4, ligneId: 'L2' }], tracesLignes: { L1: 'facture' } });
+  // ATTENDU CHANGÉ (fiche #813, réponse 4) : `avec` garde la lettre du fournisseur MAIS les deux lignes vendues sont facturées ; avant, la ligne L2 sans facture passait sous la lettre sans rendre le mois estimé
+  const avec = decembre311(M, { tarifDuMois: { prix: 1.2, sourceType: 'facture_fournisseur', traceSource: 'lettre_fournisseur' }, livraisons: [{ date: '2026-12-03', litres: 5000, cout: 1.3, ligneId: 'L1' }, { date: '2026-12-04', litres: 4000, cout: 1.4, ligneId: 'L2' }], tracesLignes: { L1: 'facture', L2: 'facture' } });
   assert.strictEqual(sans.synthese.effetTarif.sourceTarif.libelle, 'Origine du prix à confirmer');
   assert.ok(sans.synthese.causesEstime.indexOf('origine_prix_a_confirmer') >= 0); assert.strictEqual(sans.synthese.etat, 'estime');
   assert.ok(sans.synthese.libellesCauses.indexOf('Origine du prix à confirmer') >= 0);
@@ -557,7 +560,7 @@ function jouer(M, texte) {
   return echecs;
 }
 // ---------- mutants : un remplacement textuel, une règle ----------
-ep('37 : un barème ou une saisie du manager ne CONFIRME JAMAIS un coût (Q16 et décision 4 du gérant) : « estimé », source « Prix de gros maximal » ; seule une facture sur la ligne confirme, et seulement cette ligne ; la lettre du fournisseur reste traitée comme avant', (M) => {
+ep('37 : un barème ou une saisie du manager ne CONFIRME JAMAIS un coût (Q16 et décision 4 du gérant) : « estimé », source « Prix de gros maximal » ; seule une facture sur la ligne confirme, et seulement cette ligne ; la lettre du fournisseur ne confirme pas non plus (décision du gérant, fiche #813, réponse 4)', (M) => {
   const liv = (cout, id) => [{ date: '2026-12-03', litres: 15000, cout, ligneId: id }];
   const bar = decembre311(M, { tarifDuMois: { prix: 1.2, sourceType: 'bareme' }, livraisons: liv(1.2, 'L1'), tracesLignes: {} });
   const livBar = bar.synthese.effetTarif.parCouche.find((c) => c.origine === 'livraison'); assert.ok(livBar && M.fr(livBar.cout).nombre() === 1.2, 'la ligne vendue coûte exactement le prix du barème : le mois est estimé quand même, ce n\'est pas un écart de prix qui le décide');
@@ -572,9 +575,12 @@ ep('37 : un barème ou une saisie du manager ne CONFIRME JAMAIS un coût (Q16 et
   // aucune livraison vendue : aucune ligne à confirmer, le stock du 1er n'a pas d'origine de tarif
   const sansLiv = decembre311(M, { tarifDuMois: { prix: 1.2, sourceType: 'bareme' }, livraisons: liv(1.2, 'L1'), ventes: [{ id: 'v', date: '2026-12-10', quart: '1', litres: 5000, position: 'apres' }], tracesLignes: {} });
   assert.strictEqual(sansLiv.synthese.etat, 'calcule', 'seul le stock du 1er est vendu : aucun coût de livraison en jeu');
-  // la lettre du fournisseur : inchangée par cette règle (décision de Q16 : elle n\'est pas une « origine à confirmer » au sens du calcul)
+  // ATTENDU CHANGÉ (fiche #813, réponse 4) : la lettre du fournisseur ne confirme pas ; une ligne vendue sans facture sous un tarif de lettre rend le mois « estimé » (avant : « calculé », « règle inchangée »)
   const lettre = decembre311(M, { tarifDuMois: { prix: 1.2, sourceType: 'facture_fournisseur', traceSource: 'lettre_fournisseur' }, livraisons: liv(1.2, 'L1'), tracesLignes: {} });
-  assert.strictEqual(lettre.synthese.etat, 'calcule');
+  assert.strictEqual(lettre.synthese.etat, 'estime'); assert.ok(lettre.synthese.causesEstime.indexOf('origine_prix_a_confirmer') >= 0); assert.strictEqual(lettre.synthese.effetTarif.sourceTarif.code, 'gros_maximal_lettre');
+  assert.strictEqual(lettre.synthese.confirmationCout.litresConfirmes, 8000, 'seuls les 8 000 L du stock du 1er (sans information d\'origine : confirmés par défaut, point en attente d\'arbitrage) ; les 9 000 L de la ligne sous lettre, sans facture, ne le sont pas');
+  const lettreFacturee = decembre311(M, { tarifDuMois: { prix: 1.2, sourceType: 'facture_fournisseur', traceSource: 'lettre_fournisseur' }, livraisons: liv(1.2, 'L1'), tracesLignes: { L1: 'facture' } });
+  assert.strictEqual(lettreFacturee.synthese.etat, 'calcule', 'la facture de la ligne la confirme, même sous un tarif de lettre');
 });
 ep('38 : un stock de départ incohérent rend NON CALCULABLE ce carburant seul, avec un motif nommé (jamais ignoré en silence, jamais un refus de tout)', (M) => {
   const r = M.coutDesVentesDuMois({ carburant: 'go', mois: '2026-11', methode: M.METHODES_COUT_CARBURANT.go, grainePointZero: null, stockDepartIncoherent: true, livraisons: [], ventes: rangees('2026-11', 2, 30, { '2026-11-03': 4000 }), joursAttendus: jours('2026-11', 1, 30), tarifDuMois: { prix: 1.1, sourceType: 'facture_fournisseur', traceSource: 'lettre_fournisseur' } });
@@ -647,8 +653,10 @@ const MUTANTS = [
   ['facture d\'une AUTRE ligne appliquée à celle-ci', "traces[c.ligneId] === 'facture'", "Object.keys(traces).some((k) => traces[k] === 'facture')", [35]],
   ['montant retiré du calcul quand l\'origine est à confirmer', "if (src.code === 'origine_a_confirmer' && !coutEurExact.egal(ZERO)) causes.add('origine_prix_a_confirmer');", "if (src.code === 'origine_a_confirmer' && !coutEurExact.egal(ZERO)) { causes.add('origine_prix_a_confirmer'); coutEurExact.litresRetires = 1; return { statut: 'non_calculable', motif: 'origine_prix_a_confirmer', synthese: { etat: 'non_calculable', coutCalcule: null } }; }", [35]],
   ['origine à confirmer sans effet sur l\'état du mois', "!coutEurExact.egal(ZERO)) causes.add('origine_prix_a_confirmer');", "!coutEurExact.egal(ZERO)) void 0;", [35]],
-  ['un barème confirme', "const SOURCES_QUI_NE_CONFIRMENT_JAMAIS = ['gros_maximal_bareme', 'saisie_non_etablie'];", "const SOURCES_QUI_NE_CONFIRMENT_JAMAIS = ['saisie_non_etablie'];", [37]],
-  ['une saisie du manager confirme', "const SOURCES_QUI_NE_CONFIRMENT_JAMAIS = ['gros_maximal_bareme', 'saisie_non_etablie'];", "const SOURCES_QUI_NE_CONFIRMENT_JAMAIS = ['gros_maximal_bareme'];", [37]],
+  ['un barème confirme', "const SOURCES_QUI_NE_CONFIRMENT_JAMAIS = ['gros_maximal_bareme', 'saisie_non_etablie', 'gros_maximal_lettre'];", "const SOURCES_QUI_NE_CONFIRMENT_JAMAIS = ['saisie_non_etablie', 'gros_maximal_lettre'];", [37]],
+  ['une saisie du manager confirme', "const SOURCES_QUI_NE_CONFIRMENT_JAMAIS = ['gros_maximal_bareme', 'saisie_non_etablie', 'gros_maximal_lettre'];", "const SOURCES_QUI_NE_CONFIRMENT_JAMAIS = ['gros_maximal_bareme', 'gros_maximal_lettre'];", [37]],
+  ['une ligne au tarif d\'une lettre, sans facture, est comptée non estimée (la lettre sort de la liste)', "const SOURCES_QUI_NE_CONFIRMENT_JAMAIS = ['gros_maximal_bareme', 'saisie_non_etablie', 'gros_maximal_lettre'];", "const SOURCES_QUI_NE_CONFIRMENT_JAMAIS = ['gros_maximal_bareme', 'saisie_non_etablie'];", [37]],
+  ['une ligne au tarif d\'une lettre, sans facture, est comptée confirmée', "confirmee: !estNul(l.cout) && !!l.ligneId && traces[l.ligneId] === 'facture', position", "confirmee: !estNul(l.cout) && ((!!l.ligneId && traces[l.ligneId] === 'facture') || (!!tarif && sourceDuTarif(tarif).code === 'gros_maximal_lettre')), position", [37]],
   ['la facture de la ligne ne confirme plus un barème', "c.origine === 'livraison' && c.litres > 0 && SOURCES_QUI_NE_CONFIRMENT_JAMAIS.indexOf(c.source.code) >= 0", "c.origine === 'livraison' && c.litres > 0 && SOURCES_QUI_NE_CONFIRMENT_JAMAIS.indexOf(src.code) >= 0", [37]],
   ['un stock de départ incohérent est ignoré', "if (e.stockDepartIncoherent) return refus('stock_depart_incoherent');", '', [38]],
   ['jaugeage avant livraison utilisé dans le calcul', 'const nouveauStock = stock.plus(l.litres);', 'const nouveauStock = (l.jaugeAvantL !== null ? l.jaugeAvantL : stock).plus(l.litres);', [36]],
