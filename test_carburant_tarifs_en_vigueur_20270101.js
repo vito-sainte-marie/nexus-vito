@@ -34,7 +34,7 @@ function epreuves(I, Aff) {
   });
   t('le pied : par carburant prix d\'achat, prix de vente, date d\'effet, source ; « Indisponible » sans tarif ; aucun coût moyen ni valeur de stock', () => {
     const lignes = I.tarifsEnVigueur({ tarifs, traces }, '2026-12-15'); const h = Aff.piedTarifs(lignes, { go: 1.754, sp95: 1.765, gnr: null }); const tt = h.replace(/<[^>]+>/g, ' ').replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ');
-    assert.ok(tt.includes('Tarifs en vigueur')); assert.ok(tt.includes('Prix d\'achat 1,620 €/L') && tt.includes('Prix de vente 1,754 €/L') && tt.includes('Date d\'effet 01/12/2026') && tt.includes('Source Prix de gros maximal'), tt);
+    assert.ok(tt.includes('Tarifs en vigueur')); assert.ok(tt.includes('Prix d\'achat 1,62000 €/L') && tt.includes('Prix de vente 1,75400 €/L') && tt.includes('Date d\'effet 01/12/2026') && tt.includes('Source Prix de gros maximal'), tt);
     assert.ok(tt.includes('SP95 Prix d\'achat Indisponible') && tt.includes('Aucun tarif d\'achat en vigueur.'), 'jamais 0'); assert.ok(tt.includes('GNR Prix d\'achat Indisponible Prix de vente Indisponible'));
     assert.ok(!/coût moyen|Coût moyen|CMP|Valeur du stock|marge potentielle/i.test(tt), 'aucun ancien calcul');
     assert.ok(!/Source Facture fournisseur/.test(tt), 'la facture n\'est jamais affirmée sans pièce');
@@ -57,6 +57,7 @@ const MUT_I = [
   ['prix absent inventé', "return { cle: c, disponible: false, prix: null,", "return { cle: c, disponible: false, prix: 0,"],
 ];
 const MUT_A = [
+  ['prix affichés à 3 décimales (5 attendues)', "F().nombre(Number(v), 5)", "F().nombre(Number(v), 3)"],
   ['prix de vente absent écrit 0', "pv = prixVente && prixVente[l.cle] != null ? prixLitre(prixVente[l.cle]) : 'Indisponible'", "pv = prixVente && prixVente[l.cle] != null ? prixLitre(prixVente[l.cle]) : prixLitre(0)"],
   ['date d\'effet retirée', "ligne('Date d\\'effet', dateJJMMAAAA(l.dateEffet)) + ", ""],
   ['source retirée', " + ligne('Source', esc(src))", ""],
