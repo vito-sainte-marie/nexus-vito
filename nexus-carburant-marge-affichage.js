@@ -333,6 +333,26 @@
     return '<div class="marge-detail-carburants">' + cles.map(c => blocCarburant(r, c)).join('') + quartNonRenseigne + '</div>';
   }
 
+  // ---------- PIED « Tarifs en vigueur » (décision 7 du gérant) : par carburant, prix d'achat, prix de vente, date d'effet, source. Aucun coût moyen, aucune valeur de stock. ----------
+  // `lignes` vient de NexusCarburantCoutInstantane.tarifsEnVigueur (fonction pure) ; `prixVente` : { go, sp95, gnr } (€/L) lu par la page ; rien n'est calculé ici.
+  const SOURCE_COURTE = { gros_maximal_lettre: 'Prix de gros maximal', gros_maximal_bareme: 'Prix de gros maximal', facture_fournisseur: 'Facture fournisseur', origine_a_confirmer: 'Origine du prix à confirmer' };
+  const NOMS_CARB_PIED = { go: 'GO', sp95: 'SP95', gnr: 'GNR' };
+  const dateJJMMAAAA = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4);
+  const prixLitre = (v) => F().nombre(Number(v), 3) + '\u00a0\u20ac/L';
+  function piedTarifs(lignes, prixVente) {
+    return '<div class="historique-souszone">Tarifs en vigueur</div>' + lignes.map(l => {
+      const nom = NOMS_CARB_PIED[l.cle] || l.cle, pv = prixVente && prixVente[l.cle] != null ? prixLitre(prixVente[l.cle]) : 'Indisponible';
+      const ligne = (k, v) => '<div class="controle-ligne"><span>' + k + '</span><span>' + v + '</span></div>';
+      if (!l.disponible) return '<div class="controle-carburant-bloc" data-carb="' + esc(l.cle) + '"><div class="controle-carburant-titre"><span>' + esc(nom) + '</span></div>' + ligne('Prix d\'achat', 'Indisponible') + ligne('Prix de vente', pv) + '<div class="controle-vide" style="margin:0;">Aucun tarif d\'achat en vigueur.</div></div>';
+      const src = l.source ? (SOURCE_COURTE[l.source.code] || l.source.libelle) : 'Source non établie';
+      return '<div class="controle-carburant-bloc" data-carb="' + esc(l.cle) + '"><div class="controle-carburant-titre"><span>' + esc(nom) + '</span></div>'
+        + ligne('Prix d\'achat', prixLitre(l.prix)) + ligne('Prix de vente', pv) + ligne('Date d\'effet', dateJJMMAAAA(l.dateEffet)) + ligne('Source', esc(src)) + '</div>';
+    }).join('');
+  }
+  function piedIndisponible(refus) {
+    return '<div class="historique-souszone">Tarifs en vigueur</div><div class="controle-vide" data-etat="' + (refus ? 'refuse' : 'erreur') + '">' + (refus ? 'Indisponible : lecture non autorisée pour ce compte.' : 'Indisponible : la lecture des tarifs a échoué. Réessayez plus tard.') + '</div>';
+  }
+
   const MESSAGE_REFUS = 'Marge indisponible : lecture non autorisée pour ce compte.';
   const MESSAGE_LECTURE = 'Marge indisponible : la lecture des données de carburant a échoué. Réessayez plus tard.';
   const AIDE_BASE = 'Prix sans taxe : la marge est la différence entre le prix de vente et le coût d\'achat, avant remises fournisseur.';
@@ -379,7 +399,7 @@
     racine.addEventListener('keydown', (e) => { if (e.key === 'Escape') { fermerTout(); racine.querySelectorAll('[data-marge-aide]').forEach(x => x.removeAttribute('data-ancre')); } });
   }
 
-  const API = { rendre, brancher, METHODE_A_PROVISOIRE, MESSAGE_REFUS, MESSAGE_LECTURE, mentionsPartielles, lignesJaugeage, texteEffetTarif, detailPartiel, detailEffetTarif, eurosTexte, eurosSignes, litresTexte, ctTexte, ctCourt, barrePeriodes, TXT_ESTIMEE, AIDE_BASE, BULLES, TYPES };
+  const API = { rendre, brancher, piedTarifs, piedIndisponible, METHODE_A_PROVISOIRE, MESSAGE_REFUS, MESSAGE_LECTURE, mentionsPartielles, lignesJaugeage, texteEffetTarif, detailPartiel, detailEffetTarif, eurosTexte, eurosSignes, litresTexte, ctTexte, ctCourt, barrePeriodes, TXT_ESTIMEE, AIDE_BASE, BULLES, TYPES };
   global.NexusCarburantMargeAffichage = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

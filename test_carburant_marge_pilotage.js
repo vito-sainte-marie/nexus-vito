@@ -10,15 +10,21 @@ function epreuves(H, SRC) {
     assert.ok(H.includes('data-accordion="economie"')); assert.ok(H.includes('<span class="accordion-titre">Marge et stock carburant</span>')); assert.ok(H.includes('<span class="accordion-sous">Marge sur les ventes et évolution par carburant</span>'));
     assert.ok(!H.includes('<span class="accordion-titre">Économie du stock carburant</span>'));
   });
-  t('l\'ancien contenu vit dans le pied replié « Tarifs et coût moyen du stock », étiqueté marge potentielle non réalisée', () => {
+  // LOT 3 (décision 7) : ancien attendu « pied Tarifs et coût moyen du stock, étiqueté marge potentielle non réalisée » ; nouvel attendu : pied « Tarifs en vigueur », sans coût moyen ni valeur de stock.
+  t('le pied replié s\'appelle « Tarifs en vigueur » : tarifs, panneau de gestion, aucun coût moyen ni valeur de stock', () => {
     const i = H.indexOf('id="margePied"'); assert.ok(i > 0); const pied = H.slice(i, H.indexOf('id="bodyEconomie"') > i ? H.length : H.length);
     assert.ok(/id="margePied" hidden>/.test(H)); assert.ok(H.indexOf('id="economieZone"') > i && H.indexOf('id="tarifsPanel"') > i && H.indexOf('id="lienGererTarifs"') > i, 'économie, panneau des tarifs et lien dans le pied');
-    assert.ok(H.includes('Marge potentielle du stock en cuve, non réalisée')); assert.ok(H.includes('aria-expanded="false" aria-controls="margePied">Tarifs et coût moyen du stock'));
+    assert.ok(!H.includes('Marge potentielle du stock en cuve')); assert.ok(H.includes('aria-expanded="false" aria-controls="margePied">Tarifs en vigueur')); assert.ok(!H.includes('Tarifs et coût moyen du stock'));
     assert.ok(pied.length > 0);
   });
   t('les autres analyses de la page ne changent pas : les huit accordéons existent toujours', () => {
     ['livraison', 'stock', 'ventes', 'repartition', 'moteur', 'analyse', 'economie', 'historique'].forEach(a => assert.ok(H.includes('data-accordion="' + a + '"'), a));
-    assert.ok(H.includes('async function chargerEtRendreEconomie()') && H.includes('function renderEconomie(') && H.includes('function renderTarifsPanel()'), 'les fonctions de l\'ancien contenu servent toujours (pied)');
+    assert.ok(H.includes('async function chargerEtRendreEconomie()') && H.includes('function renderTarifsPanel()'), 'le panneau de gestion des tarifs sert toujours (pied)');
+    const a = H.indexOf('async function chargerEtRendreEconomie()'), b = H.indexOf('let MARGE_TYPE'); const pied = H.slice(a, b);
+    assert.ok(!/calculerCmpProgressif|calculerEffetPrixStockHerite|libelleCmp|Coût moyen pondéré|Valeur du stock|chargerLivraisonsCouteesCarburant/.test(pied), 'aucun ancien calcul dans le pied');
+    assert.ok(pied.includes('NexusPeriodes.dateDuJourStation(new Date(), FUSEAU_STATION)') && !/todayISO\(|toISOString/.test(pied), 'le jour du pied est celui de la station');
+    assert.ok(pied.includes('NexusCarburantCoutInstantane.tarifsEnVigueur(') && pied.includes('piedTarifs(') && pied.includes('lectureAutorisee('), 'le pied lit la fonction pure et vérifie le rôle avant la lecture');
+    assert.ok(pied.indexOf('lectureAutorisee(') < pied.indexOf('chargerInstantane('), 'rôle vérifié AVANT la lecture');
   });
   t('trois scripts ajoutés, chacun avec ?v=, après le moteur carburant', () => {
     ['nexus-carburant-marge.js', 'nexus-carburant-marge-donnees.js', 'nexus-carburant-marge-affichage.js'].forEach(f => assert.ok(new RegExp('<script defer src="' + f.replace(/\./g, '\\.') + '\\?v=[^"]+"></script>').test(H), f));
@@ -64,8 +70,12 @@ const MUT = [
   ['ancien titre rétabli', '<span class="accordion-titre">Marge et stock carburant</span>', '<span class="accordion-titre">Économie du stock carburant</span>', 'H'],
   ['pied non replié', 'id="margePied" hidden>', 'id="margePied">', 'H'],
   ['script sans ?v=', H.match(/nexus-carburant-marge-donnees\.js\?v=[^"]+/)[0], 'nexus-carburant-marge-donnees.js', 'H'],   // le build réécrit le suffixe : on le lit dans l'arbre éprouvé
-  ['horloge de l\'appareil', 'NexusPeriodes.dateDuJourStation(new Date(), FUSEAU_STATION)', 'todayISO()', 'H'],
+  ['horloge de l\'appareil', 'const aujourdhui = NexusPeriodes.dateDuJourStation(new Date(), FUSEAU_STATION)', 'const aujourdhui = todayISO()', 'H'],
+  ['pied : horloge de l\'appareil', 'const jour = NexusPeriodes.dateDuJourStation(new Date(), FUSEAU_STATION)', 'const jour = new Date().toISOString().slice(0, 10)', 'H'],
   ['mots coupés de nouveau (cellules sans nowrap)', 'text-align:left; white-space:nowrap; position:relative;}', 'text-align:left; position:relative;}', 'H'],
+  ['ancien coût moyen rétabli dans le pied', "zone.innerHTML = R.piedTarifs(NexusCarburantCoutInstantane.tarifsEnVigueur(", "const cmp = M.calculerCmpProgressif([]); zone.innerHTML = R.piedTarifs(NexusCarburantCoutInstantane.tarifsEnVigueur(", 'H'],
+  ['pied sans vérification du rôle', "if (!NexusCarburantCoutChargement.lectureAutorisee(MANAGER_COURANT, SITE_ID)) { zone.innerHTML = R.piedIndisponible(true); return; }", "", 'H'],
+  ['ancien libellé du pied rétabli', 'aria-controls="margePied">Tarifs en vigueur', 'aria-controls="margePied">Tarifs et coût moyen du stock', 'H'],
   ['ancien accordéon supprimé', 'data-accordion="economie"', 'data-accordion="economie-retire"', 'H'],
   ['écriture dans le module de lectures', "const { data, error } = await client.from('station_config').select('horaires')", "await client.from('station_config').update({}); const { data, error } = await client.from('station_config').select('horaires')", 'donnees'],
   ['limite de 60 livraisons rétablie', ".lte('date_visite', fin)", ".lte('date_visite', fin).limit(60)", 'donnees'],
